@@ -35,10 +35,12 @@ or incompatible changes require the coordinated owner procedure below.
 
 Execution takes a transaction-scoped advisory lock and the existing Knex lock;
 it fails rather than clearing a retained lock. Before DDL, it admits the reviewed
-existing-table lock set with `NOWAIT`, including foreign-key parents. If a writer
-is busy, the entire attempt rolls back and releases any acquired locks instead
-of holding one table while waiting for another. An unchanged schema takes no
-DDL locks.
+existing-table lock set, including foreign-key parents. The first table lock queues
+under the existing five-second lock limit, before any application-table lock is
+held. This lets short overlapping worker transactions drain instead of starving
+every immediate attempt. Every later table uses `NOWAIT`: contention rolls back
+the entire attempt and releases acquired locks rather than holding one table while
+waiting for another. An unchanged schema takes no DDL locks.
 
 Only table-admission contention (`55P03`) and a confirmed deadlock during forward
 migrations (`40P01`) are retried, in fresh transactions after rollback. There are
@@ -78,8 +80,9 @@ Verification includes
 [`database-rollout.test.ts`](../../tests/src/database-rollout.test.ts) against
 disposable PostgreSQL 17 for populated 048→052 preservation, real non-owner RLS,
 batch rollback, busy writers on every admitted relation, released partial locks,
-real PostgreSQL deadlock recovery, bounded contention exhaustion, unchanged-schema
-admission, concurrent/stale locks, lost commit acknowledgement and replay.
+first-lock queueing behind a short non-owner worker transaction, real PostgreSQL
+deadlock recovery, bounded contention exhaustion, unchanged-schema admission,
+concurrent/stale locks, lost commit acknowledgement and replay.
 Release helper tests cover target/source guards, safe diagnostics and workflow
 ordering/secret scope. Hosted production configuration and execution remain
 separate acceptance checks.

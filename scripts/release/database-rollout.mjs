@@ -159,10 +159,16 @@ export async function rolloutMigrations(env, dependencies = {}) {
           if (!plan.pending.length) return receipt;
 
           phase = "migration table lock admission";
-          for (const { table, mode } of migrationLocks(plan.pending)) {
-            // Never hold one DDL lock while waiting for another live writer's table.
+          for (const [index, { table, mode }] of migrationLocks(
+            plan.pending,
+          ).entries()) {
+            // Queue once under lock_timeout before holding any application table
+            // lock, so overlapping short writers cannot starve every NOWAIT try.
+            // Later locks never wait while a partial DDL lock set is held.
             // All names/modes come from the reviewed policy, never environment input.
-            await trx.raw(`LOCK TABLE public.${table} IN ${mode} MODE NOWAIT`);
+            await trx.raw(
+              `LOCK TABLE public.${table} IN ${mode} MODE${index === 0 ? "" : " NOWAIT"}`,
+            );
           }
           phase = "transactional forward migrations";
           const [, applied] = await trx.migrate.latest();
