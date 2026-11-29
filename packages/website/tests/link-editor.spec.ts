@@ -63,6 +63,11 @@ for (const width of [1440, 390, 320]) {
     await expectSource(editor, source);
     await editor.press("Control+Shift+z");
     await expectSource(editor, linked);
+    // A save changes the captured version even when the text stays identical.
+    await expect.poll(() => state.records.get(note.id)?.content).toBe(linked);
+    await expect(
+      page.getByRole("status", { name: "Saves automatically" }),
+    ).toHaveText("Saved");
     await editor.press("Control+k");
     const edit = page.getByRole("dialog", { name: "Edit link", exact: true });
     await expect(
