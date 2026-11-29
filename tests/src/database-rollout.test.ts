@@ -15,8 +15,13 @@ import {
   type RolloutDependencies,
 } from "../../scripts/release/database-rollout.mjs";
 
-const baseline = migrations.slice(0, -4);
-const pending = migrations.slice(-4).map((migration) => migration.name);
+const baseline = migrations.slice(
+  0,
+  migrations.findIndex((m) => m.name === "20261127_049_note_capacity"),
+);
+const pending = migrations
+  .slice(baseline.length)
+  .map((migration) => migration.name);
 
 async function fixture(
   run: (f: {
@@ -87,7 +92,7 @@ async function fixture(
   }
 }
 
-test("automatic 048→052 preserves populated authored rows, history, counters and scoped runtime grants; replay is a no-op", async () => {
+test("automatic 048→053 preserves populated authored rows, consents, history, counters and scoped runtime grants; replay is a no-op", async () => {
   await fixture(async ({ owner, runtime, worker, env, dependencies }) => {
     const accountId = randomUUID(),
       otherId = randomUUID(),
@@ -121,12 +126,20 @@ test("automatic 048→052 preserves populated authored rows, history, counters a
       leaseId: randomUUID(),
       leaseUntil: new Date("2026-11-27T00:00:00Z"),
     });
+    await owner("proofing_consents").insert({
+      accountId,
+      scope: "grove-note-editor",
+      version: 1,
+      generation: randomUUID(),
+      automatic: true,
+    });
     const before = {
       notes: await owner("memories").select("*"),
       revisions: await owner("memory_revisions").select("*"),
       accounts: await owner("accounts").orderBy("id"),
       usage: await owner("action_usage").select("*"),
       history: await owner("knex_migrations").orderBy("id"),
+      consents: await owner("proofing_consents").select(),
     };
     await assert.rejects(probeDatabase(runtime), { code: "42P01" });
     const result = await rolloutMigrations(env, dependencies);
@@ -134,6 +147,15 @@ test("automatic 048→052 preserves populated authored rows, history, counters a
     assert.deepEqual(await owner("memories"), before.notes);
     assert.deepEqual(await owner("memory_revisions"), before.revisions);
     assert.deepEqual(await owner("action_usage"), before.usage);
+    assert.deepEqual(await owner("proofing_consents"), before.consents);
+    assert.equal(
+      (
+        await tenant(runtime, otherId, (trx) =>
+          trx("proofing_consents").select(),
+        )
+      ).length,
+      0,
+    );
     const accounts = await owner("accounts").orderBy("id");
     for (let i = 0; i < accounts.length; i++) {
       const { noteOrderVersion, ...retained } = accounts[i];
@@ -220,6 +242,7 @@ test("busy runtime and foreign-key parent tables yield before DDL, release parti
     "document_import_notes",
     "memory_revisions",
     "embedding_profiles",
+    "proofing_consents",
   ]) {
     await fixture(async ({ owner, runtime, worker, env, dependencies }) => {
       const writer = await worker.transaction();

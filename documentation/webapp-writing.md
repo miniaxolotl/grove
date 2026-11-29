@@ -92,7 +92,7 @@ immediately and stays on this device:
 
 ## Enhanced grammar in signed-in notes
 
-Where the private LanguageTool service is configured, signed-in writers can enable **Enhanced grammar** in Writing settings. It is off by default. An enhanced check sends one eligible paragraph to Grove's private checker; it never sends the complete note, a link destination or the personal dictionary. Masking Markdown is not anonymization: the words you wrote in the paragraph are still sent. Guests and the extension use local checks only.
+Where the private LanguageTool service is configured, signed-in writers can enable **Enhanced grammar** in Writing settings. It is off by default. An enhanced check sends one eligible paragraph to Grove's private checker; it never sends the complete note, a link destination or the personal dictionary. Masking Markdown is not anonymization: the words you wrote in the paragraph are still sent. Guests use local checks only. The [extension's enhanced checks](browser-extension.md#enhanced-spelling-and-grammar) require their own connection/site grant, independent of the webapp's account setting.
 
 When the private service is not configured, enhanced checks are unavailable and existing opt-ins can still be revoked in Settings.
 

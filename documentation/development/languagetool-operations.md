@@ -1,6 +1,6 @@
 # Operating the private LanguageTool checker
 
-Grove works with `LANGUAGETOOL_URL` empty. Starting a checker does not enroll writers or send their text. The only intended caller is Grove's API, for a masked paragraph from a consenting, signed-in note editor. Never configure the public LanguageTool API, route browsers directly to the checker, or publish its port.
+Grove works with `LANGUAGETOOL_URL` empty. Starting a checker does not enroll writers or send their text. The only intended caller is Grove's API, for a masked paragraph from a consenting, signed-in note editor or separately authorized browser extension. Never configure the public LanguageTool API, route browsers directly to the checker, or publish its port.
 
 ## Rehearse locally
 
@@ -71,5 +71,12 @@ The [production template](../../.do/app.json) has no checker. The flagged releas
 ## Cutover and rollback
 
 After qualification, set **only the API component's** `LANGUAGETOOL_URL=http://languagetool:8081` (base origin), recreate/redeploy the API, and verify an opted-out, signed-out or expired session makes zero checks. Offer manual checks first to consenting writers; automatic checks require the separate user choice. Before expanding, run a mixed-paragraph soak alongside saves on the intended limits. Record aggregate dispatch-to-editor p95, busy/timeout counts, stale drops, RSS and restarts without drafts, corrections, account IDs or request IDs. A local smoke test is not a hosted latency or privacy result.
+
+The extension requires migration `053` and `/v1/browser/proofing/*`; do not relax
+the webapp's session-only `/v1/proofing/*` routes. Browser checks share the same
+one-active, zero-queue admission and private adapter. Their separate consent is
+scoped to account, OAuth connection and exact-site hash. Both paths exclude
+request telemetry and never persist draft work. Verify updated installed packages
+and store versions separately; enabling the API does not update an old extension.
 
 To stop transmission, clear the API URL, roll the API and verify old instances have drained. Check edits in flight, no late replacements, Harper local suggestions, saves and undo. In Compose, then `docker compose --profile proofing stop languagetool` (do not tear down shared volumes). On DigitalOcean, after approval either remove just the checker from the current private spec or re-propose its last qualified digest with the **current** Grove digest. Read back generation, routes and readiness again. Removing the URL alone does not stop billing. Do not reverse database migrations or roll back unrelated services to recover the checker.

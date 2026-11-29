@@ -28,6 +28,12 @@ const online = new Map([
     },
   ],
   ["20261127_052_share_navigation", {}],
+  // Widens only the consent metadata CHECK; old editor reads/writes and cleanup
+  // keep their existing key and RLS. No retained prose or provider records change.
+  [
+    "20261129_053_browser_proofing_consent",
+    { proofing_consents: "ACCESS EXCLUSIVE" },
+  ],
 ]);
 
 export function migrationLocks(pending) {

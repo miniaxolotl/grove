@@ -48,9 +48,14 @@ export const privacy: LegalDocument = {
             <li>
               <strong>Writing checks:</strong> spelling and grammar run locally
               by default. If you sign in and enable Enhanced grammar in the note
-              editor, Grove sends the paragraph being checked to its private
-              LanguageTool service. You can turn this off in Writing settings.
-              Guest and extension checks stay on your device.
+              editor, or allow Enhanced checks for a site or the notes editor in
+              the extension, Grove sends the paragraph being checked to its
+              private LanguageTool service. Automatic enhanced checks require a
+              separate choice. Consent is separate for the webapp and each
+              extension connection/site. Turn this off in Writing settings or
+              the extension’s Enhanced checks settings; this cannot recall text
+              already sent. Paragraphs and corrections are processed briefly,
+              not saved. Guest checks stay on your device.
             </li>
             <li>
               <strong>Search information:</strong> recall queries and the memory

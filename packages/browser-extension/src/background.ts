@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  proofingCheckSchema,
+  proofingConsentSchema,
+  proofingConsentStatusSchema,
+} from "@lib/shared/proofing-contract";
 import { checkLocally } from "./writing/local-check.ts";
 import { reviewActionSchema } from "./writing/review.ts";
 import {
@@ -36,6 +41,18 @@ const local = storageAdapter(host.storage.local),
   session = storageAdapter(host.storage.session);
 const oauth = new BrowserOAuth(config, local, session, host.identity);
 const client = new ExtensionClient(config, local, session, oauth);
+const proofingPending = new Map<
+  string,
+  { id: string; abort: AbortController }
+>();
+const proofingSettingsPending = new Map<
+  string,
+  { writing: boolean; abort: AbortController }
+>();
+function abortProofing() {
+  for (const pending of proofingPending.values()) pending.abort.abort();
+  proofingPending.clear();
+}
 const writing = new WritingPreferencesStore(local, config.apiOrigin, () =>
   host.storage.local.get(null),
 );
@@ -458,6 +475,7 @@ async function fenceWritingEffects(
   state?: Awaited<ReturnType<typeof writing.read>>,
   removedPermissions = false,
 ) {
+  abortProofing();
   const identity = (await session.get("identity")) as
     | { accountId: string; connectionId: string }
     | undefined;
@@ -505,6 +523,243 @@ async function fenceWritingEffects(
     }
     binding.active = [];
     await session.set(key, binding);
+  }
+}
+async function enhancedWriting(
+  raw: unknown,
+  sender: MessageSender,
+  panel: boolean,
+) {
+  await ready;
+  const message = z
+    .strictObject({
+      kind: z.enum([
+        "writingEnhancedState",
+        "writingEnhancedConsent",
+        "writingEnhancedCheck",
+        "writingEnhancedEligible",
+        "writingEnhancedCancel",
+      ]),
+      windowId: z.int().nonnegative().optional(),
+      accountId: z.uuid().optional(),
+      connectionId: z.uuid().optional(),
+      payload: z.strictObject({
+        target: z.enum(["editor", "site"]).optional(),
+        expectedSite: z.string().max(300).optional(),
+        id: z.uuid().optional(),
+        consent: proofingConsentSchema.optional(),
+        input: proofingCheckSchema.optional(),
+        mode: z.enum(["manual", "automatic"]).optional(),
+      }),
+    })
+    .parse(raw);
+  if (
+    !panel &&
+    ["writingEnhancedState", "writingEnhancedConsent"].includes(message.kind)
+  )
+    throw new Error("Open Grove settings to change enhanced checks.");
+  const owner = panel
+    ? `panel:${message.windowId}`
+    : `site:${sender.tab?.id}:${sender.documentId ?? sender.url}`;
+  const previous = proofingPending.get(owner);
+  if (message.kind === "writingEnhancedCancel") {
+    if (previous && previous.id === message.payload.id) {
+      previous.abort.abort();
+      proofingPending.delete(owner);
+    }
+    return true;
+  }
+  const pending = {
+    id: message.payload.id ?? "",
+    abort: new AbortController(),
+  };
+  let settingsKey: string | undefined;
+  let settingsOperation:
+    | { writing: boolean; abort: AbortController }
+    | undefined;
+  if (message.kind === "writingEnhancedCheck") {
+    previous?.abort.abort();
+    if (!previous && proofingPending.size >= 8)
+      throw new Error("Please wait for the current check.");
+    proofingPending.set(owner, pending);
+  }
+  try {
+    const identity = (await session.get("identity")) as
+      | { accountId: string; connectionId: string }
+      | undefined;
+    if (
+      !identity ||
+      (panel &&
+        (message.accountId !== identity.accountId ||
+          message.connectionId !== identity.connectionId))
+    ) {
+      if (
+        message.kind === "writingEnhancedCheck" ||
+        message.kind === "writingEnhancedEligible"
+      )
+        return message.kind === "writingEnhancedEligible" ? false : null;
+      throw new Error("Sign in to use enhanced checks.");
+    }
+    let site = "grove-extension-editor";
+    if (!panel) {
+      const origin = writingSenderOrigin(sender, host.runtime.id);
+      if (!origin) throw new Error("Website access is unavailable.");
+      site = origin;
+    } else if (message.payload.target === "site") {
+      const [tab] = await host.tabs.query({
+        active: true,
+        windowId: message.windowId,
+      });
+      if (!tab?.url || tab.incognito !== false || !/^https?:\/\//.test(tab.url))
+        throw new Error("Open a website to change its enhanced checks.");
+      site = new URL(tab.url).origin;
+    }
+    const key = `enhanced:${config.apiOrigin}:${identity.accountId}:${identity.connectionId}:${site}`;
+    const verify = async () => {
+      const current = (await session.get("identity")) as typeof identity;
+      if (
+        current?.accountId !== identity.accountId ||
+        current?.connectionId !== identity.connectionId
+      )
+        throw new Error("Account changed. Reopen Grove.");
+      if (
+        site !== "grove-extension-editor" &&
+        !(await host.permissions?.contains({
+          origins: [writingSitePattern(site, config.target)],
+        }))
+      )
+        throw new Error("Allow Grove on this website first.");
+    };
+    await verify();
+    if (
+      ["writingEnhancedState", "writingEnhancedConsent"].includes(message.kind)
+    ) {
+      const previousSettings = proofingSettingsPending.get(key);
+      if (previousSettings?.writing)
+        throw new Error("Enhanced settings are saving. Refresh to check.");
+      if (!previousSettings && proofingSettingsPending.size >= 8)
+        throw new Error("Please wait for the current settings change.");
+      previousSettings?.abort.abort();
+      settingsKey = key;
+      settingsOperation = {
+        writing: message.kind === "writingEnhancedConsent",
+        abort: new AbortController(),
+      };
+      proofingSettingsPending.set(key, settingsOperation);
+    }
+    const currentSettings = () => {
+      if (
+        !settingsOperation ||
+        proofingSettingsPending.get(key) !== settingsOperation
+      )
+        throw new Error("Enhanced settings changed. Refresh to check.");
+      settingsOperation.abort.signal.throwIfAborted();
+    };
+    if (message.kind === "writingEnhancedState") {
+      const consent = await client.proofingConsent(
+        site,
+        undefined,
+        settingsOperation!.abort.signal,
+      );
+      await serial(async () => {
+        await verify();
+        currentSettings();
+        await local.set(key, consent);
+      });
+      currentSettings();
+      return { site, ...consent };
+    }
+    if (message.kind === "writingEnhancedConsent") {
+      if (message.payload.expectedSite !== site)
+        throw new Error("The website changed. Refresh to check.");
+      const next = proofingConsentSchema.parse(message.payload.consent);
+      abortProofing();
+      // Fail closed even when a remote update's acceptance is uncertain.
+      await serial(async () => {
+        currentSettings();
+        await local.remove(key);
+      });
+      const consent = await client.proofingConsent(
+        site,
+        next,
+        settingsOperation!.abort.signal,
+      );
+      await serial(async () => {
+        await verify();
+        currentSettings();
+        await local.set(key, consent);
+      });
+      currentSettings();
+      await refreshWritingTabs();
+      return { site, ...consent };
+    }
+    const mode = z.enum(["manual", "automatic"]).parse(message.payload.mode);
+    if (proofingSettingsPending.get(key)?.writing)
+      return message.kind === "writingEnhancedEligible" ? false : null;
+    const cached = proofingConsentStatusSchema.safeParse(await local.get(key));
+    if (
+      !cached.success ||
+      !cached.data.enabled ||
+      cached.data.available === false ||
+      (mode === "automatic" && !cached.data.automatic)
+    )
+      return message.kind === "writingEnhancedEligible" ? false : null;
+    if (message.kind === "writingEnhancedEligible") return true;
+    const input = proofingCheckSchema.parse(message.payload.input);
+    z.uuid().parse(message.payload.id);
+    const before = await writing.read(identity.accountId);
+    const allowed = async () => {
+      await verify();
+      const current = await writing.read(identity.accountId);
+      const settings =
+        site === "grove-extension-editor"
+          ? current.settings
+          : writingSettingsFor(current, site);
+      if (
+        current.version !== before.version ||
+        proofingSettingsPending.get(key)?.writing ||
+        !(await preferences()).enabled ||
+        !settings.enabled ||
+        (mode === "automatic" && !settings.automatic)
+      )
+        throw new Error("Writing checks are paused.");
+      return settings;
+    };
+    const settings = await allowed();
+    // Page code cannot override the user's disabled rules.
+    for (const rule of Object.keys(input.rules) as (keyof typeof input.rules)[])
+      input.rules[rule] =
+        input.rules[rule] &&
+        (rule === "spelling"
+          ? settings.spelling
+          : settings.grammar && settings.rules[rule]);
+    pending.abort.signal.throwIfAborted();
+    const result = await client.proofingCheck(
+      site,
+      mode,
+      input,
+      pending.abort.signal,
+    );
+    await allowed();
+    pending.abort.signal.throwIfAborted();
+    const currentConsent = proofingConsentStatusSchema.safeParse(
+      await local.get(key),
+    );
+    if (
+      !currentConsent.success ||
+      currentConsent.data.enabled !== cached.data.enabled ||
+      currentConsent.data.automatic !== cached.data.automatic ||
+      currentConsent.data.available !== cached.data.available
+    )
+      throw new Error("Enhanced settings changed.");
+    return result;
+  } finally {
+    if (
+      settingsKey &&
+      proofingSettingsPending.get(settingsKey) === settingsOperation
+    )
+      proofingSettingsPending.delete(settingsKey);
+    if (proofingPending.get(owner) === pending) proofingPending.delete(owner);
   }
 }
 async function aiWriting(raw: unknown, sender: MessageSender, panel: boolean) {
@@ -803,13 +1058,15 @@ host.runtime.onMessage.addListener((message, sender, respond) => {
       kind ?? "",
     )
       ? reviewForPanel(message)
-      : typeof kind === "string" && kind.startsWith("writingAI")
-        ? aiWriting(message, sender, panel)
-        : !panel
-          ? websiteWriting(message, sender)
-          : kind === "writingCheck"
-            ? localWriting(message)
-            : serial(() => dispatch(message))
+      : typeof kind === "string" && kind.startsWith("writingEnhanced")
+        ? enhancedWriting(message, sender, panel)
+        : typeof kind === "string" && kind.startsWith("writingAI")
+          ? aiWriting(message, sender, panel)
+          : !panel
+            ? websiteWriting(message, sender)
+            : kind === "writingCheck"
+              ? localWriting(message)
+              : serial(() => dispatch(message))
   ).then(
     (data) => respond({ ok: true, data }),
     (error) =>
@@ -895,8 +1152,10 @@ host.storage.onChanged.addListener((changes, area) => {
   if (
     (area === "local" && (changes.preferences || changes[writingBrowserKey])) ||
     (area === "session" && identityChanged)
-  )
+  ) {
+    abortProofing();
     void serial(syncWritingSites).catch(() => {});
+  }
 });
 async function menus() {
   enabled = (await preferences()).enabled;
