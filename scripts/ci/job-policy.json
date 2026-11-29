@@ -18,7 +18,7 @@
     },
     {
       "prefix": "packages/website/",
-      "jobs": ["website", "website-quality"]
+      "jobs": ["website", "website-quality", "image"]
     },
     {
       "prefix": "packages/api/",
