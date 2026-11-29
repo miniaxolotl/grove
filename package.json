@@ -47,7 +47,7 @@
     "lint:website": "pnpm --filter website lint",
     "check-types:website": "pnpm --filter website check-types",
     "test:website": "pnpm --filter website test",
-    "test:website:unit": "tsx --tsconfig packages/website/tsconfig.json --test packages/website/tests/unit/*.test.ts",
+    "test:website:unit": "tsx --tsconfig packages/website/tsconfig.json --test --test-timeout=30000 packages/website/tests/unit/*.test.ts",
     "test:website:webkit": "pnpm --filter website exec playwright test --config playwright.qualification-webkit.config.ts",
     "lint": "eslint lib packages/api/src packages/mcp/src packages/grove-opencode-plugin/src packages/browser-extension/src scripts tests/src tests/browser-extension-artifacts.test.ts tests/browser-extension-runtime.test.mjs tests/browser-extension-host.test.mjs tests/browser-extension-margin.test.mjs tests/browser-extension-smoke.test.mjs",
     "lint:fix": "pnpm lint --fix",

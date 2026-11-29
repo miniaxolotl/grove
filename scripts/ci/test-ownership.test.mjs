@@ -39,4 +39,12 @@ test("browser-free website units run once in Website Quality", () => {
     .split("  website-quality:\n")[1]
     .split("  extension:\n")[0];
   assert.match(quality, /run: pnpm test:website:unit/);
+  const manifest = JSON.parse(
+    readFileSync(new URL("../../package.json", import.meta.url), "utf8"),
+  );
+  assert.match(
+    manifest.scripts["test:website:unit"],
+    /--test-timeout=30000(?: |$)/,
+    "Moving cases out of Playwright must retain its 30-second test deadline",
+  );
 });

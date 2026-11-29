@@ -6864,8 +6864,12 @@ test("Settings follows notebooks without crowding the main workspace controls", 
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await openWorkspaceNavigation(page);
-    const target = (await settings.boundingBox())!;
-    expect(target.height).toBeGreaterThanOrEqual(width < 1024 ? 44 : 40);
+    // CSS responds to the resize before React finishes moving the navigation
+    // between its desktop container and mobile dialog. Measure the live link,
+    // not a possibly detached node during that handoff.
+    await expect
+      .poll(async () => (await settings.boundingBox())?.height ?? 0)
+      .toBeGreaterThanOrEqual(width < 1024 ? 44 : 40);
     await expect(settings).toBeInViewport();
     await expect(
       sidebar.getByRole("link", { name: "New note", exact: true }),

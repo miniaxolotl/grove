@@ -1,4 +1,4 @@
-/* global URL, Headers, Response, crypto, console, chrome */
+/* global URL, Headers, Response, crypto, console, chrome, document */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRequire } from "node:module";
@@ -44,6 +44,7 @@ for (const target of ["chrome", "edge"])
       const manifest = await worker.evaluate(() =>
         chrome.runtime.getManifest(),
       );
+      assert.deepEqual(manifest.side_panel, { default_path: "panel.html" });
       for (const key of [
         "name",
         "version",
@@ -144,6 +145,42 @@ for (const target of ["chrome", "edge"])
           .filter((call) => call.path === "/v1/browser/captures")
           .map((call) => call.body.content),
         [content],
+      );
+      // Loading panel.html as a tab alone cannot prove that this package can
+      // open its native side panel. Keep that target-specific boundary even
+      // when the complete shared journey runs only for the Chrome package.
+      await page.evaluate(async () => {
+        const window = await chrome.windows.getCurrent();
+        chrome.sidePanel.onOpened.addListener((info) => {
+          globalThis.smokePanelOpened = info;
+        });
+        const button = document.createElement("button");
+        button.textContent = "Open installed side panel";
+        button.onclick = () => {
+          void chrome.sidePanel.open({ windowId: window.id }).then(
+            () => {
+              globalThis.smokePanelResult = "accepted";
+            },
+            (error) => {
+              globalThis.smokePanelResult = error.message;
+            },
+          );
+        };
+        document.body.prepend(button);
+      });
+      await page
+        .getByRole("button", { name: "Open installed side panel", exact: true })
+        .click();
+      await page.waitForFunction(() => globalThis.smokePanelResult);
+      assert.equal(
+        await page.evaluate(() => globalThis.smokePanelResult),
+        "accepted",
+      );
+      await page.waitForFunction(() => globalThis.smokePanelOpened);
+      assert.ok(
+        (await page.evaluate(() => globalThis.smokePanelOpened.path)).endsWith(
+          "/panel.html",
+        ),
       );
       assert.deepEqual(errors, []);
       passed = true;

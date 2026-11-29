@@ -385,6 +385,9 @@ test("optional projects failure leaves compact approval usable and retries prese
     page.getByRole("button", { name: "Connect OpenCode", exact: true }),
   ).toBeInViewport({ ratio: 1 });
   await expect(
+    page.getByRole("button", { name: "Cancel", exact: true }),
+  ).toBeInViewport({ ratio: 1 });
+  await expect(
     page.getByText("Use the same Grove account", { exact: false }),
   ).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("approval-320.png") });

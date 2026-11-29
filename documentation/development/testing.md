@@ -20,7 +20,8 @@ pnpm test:website:unit
 
 `test:website:unit` runs in-process app/cache/proofing contracts with the Node
 runner, without starting a browser or fixture server. Website Quality owns these
-checks; browser discovery excludes `packages/website/tests/unit/`.
+checks; browser discovery excludes `packages/website/tests/unit/`. The Node
+command preserves the browser runner's 30-second per-test deadline.
 
 Run relevant backend/browser tests as well. Focused commands are alternatives to
 their owning full suite, not additional suites to stack after it. For

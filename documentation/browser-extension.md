@@ -644,7 +644,7 @@ and grammar check. The installed margin fixture additionally exercises prose inp
 DOM rich-text formatting/Undo, CSS-hidden projection barriers, open shadow roots,
 field pause, category filtering and scoped sidebar actions. Default CI runs the
 complete shared journey once with the Chrome package, plus short installed-worker,
-manifest/permission, panel and capture-message smoke checks for both Chrome and
+manifest/permission, native side-panel and capture-message smoke checks for both Chrome and
 Edge packages. All-target artifact and native Firefox checks remain distinct.
 Both installed packages use Playwright Chromium by default; this is package
 qualification, not evidence from branded browsers. Use
