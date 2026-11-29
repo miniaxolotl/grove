@@ -56,6 +56,12 @@ sign-in. Their live Clerk client IDs match the saved private inventory:
 | Microsoft | `4772cb1f-a86c-423b-b123-a3efb67e7f4f`                                                      |
 | Apple     | `cloud.usegrove.web` (Services ID; retain the existing primary App ID `cloud.usegrove.app`) |
 
+The live website's sign-in form initializes without page errors. All four provider
+actions generate authorization requests with these client IDs and
+`https://clerk.grovenote.app/v1/oauth_callback`. The 18:15 UTC browser check
+intercepts navigation before provider sign-in; it verifies the website's outgoing
+configuration, not the provider's full registration or a completed login.
+
 Unauthenticated Google and Apple authorization requests reach sign-in with both
 the new callback and the legacy `https://clerk.usegrove.cloud/v1/oauth_callback`.
 An unregistered diagnostic path on the new host is rejected: Google reports
