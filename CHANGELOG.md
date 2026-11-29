@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.41](https://github.com/miniaxolotl/grove/compare/v1.11.40...v1.11.41) (2026-11-29)
+
+
+### Bug Fixes
+
+* **release:** recover safely from migration contention ([#369](https://github.com/miniaxolotl/grove/issues/369)) ([3c22c2a](https://github.com/miniaxolotl/grove/commit/3c22c2aed4ae9cf0870f395b720e93c9a0a88a80))
+
 ## [1.11.40](https://github.com/miniaxolotl/grove/compare/v1.11.39...v1.11.40) (2026-11-28)
 
 
