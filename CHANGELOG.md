@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.42](https://github.com/miniaxolotl/grove/compare/v1.11.41...v1.11.42) (2026-11-29)
+
+
+### Bug Fixes
+
+* **release:** queue the first migration admission lock ([#373](https://github.com/miniaxolotl/grove/issues/373)) ([96478fb](https://github.com/miniaxolotl/grove/commit/96478fb5438dd6d96721d40ac5a3bc426aa99f28))
+
 ## [1.11.41](https://github.com/miniaxolotl/grove/compare/v1.11.40...v1.11.41) (2026-11-29)
 
 

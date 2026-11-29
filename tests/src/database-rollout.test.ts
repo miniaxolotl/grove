@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
+import { setTimeout } from "node:timers/promises";
 import {
   createDatabase,
   migrationSource,
@@ -253,6 +254,58 @@ test("busy runtime and foreign-key parent tables yield before DDL, release parti
       }
     });
   }
+});
+
+test("the first admission lock queues behind a short worker transaction instead of exhausting NOWAIT retries", async () => {
+  await fixture(async ({ owner, runtime, worker, env, dependencies }) => {
+    const writer = await worker.transaction();
+    await writer.raw("LOCK TABLE accounts IN ROW SHARE MODE");
+    let finished = false;
+    let released = false;
+    const outcome = rolloutMigrations(env, {
+      ...dependencies,
+      wait: async () => {},
+    }).then(
+      (result) => {
+        finished = true;
+        return { result, error: undefined };
+      },
+      (error: Error) => {
+        finished = true;
+        return { result: undefined, error };
+      },
+    );
+    try {
+      let queued = false;
+      for (let poll = 0; poll < 100 && !finished; poll++) {
+        const locks = await owner.raw(
+          "SELECT 1 FROM pg_locks WHERE relation='public.accounts'::regclass AND mode='AccessExclusiveLock' AND NOT granted",
+        );
+        if (locks.rows.length) {
+          queued = true;
+          break;
+        }
+        await setTimeout(10);
+      }
+      assert.equal(
+        queued,
+        true,
+        "admission must queue before its first table lock",
+      );
+      await writer.rollback();
+      released = true;
+      const { result, error } = await outcome;
+      if (error) throw error;
+      assert.equal(result!.attempts, 1);
+      assert.deepEqual(result!.applied, pending);
+      await probeDatabase(runtime);
+      await probeDatabase(worker);
+      assert.equal((await owner("knex_migrations_lock").first()).isLocked, 0);
+    } finally {
+      if (!released) await writer.rollback();
+      await outcome;
+    }
+  });
 });
 
 test("a real PostgreSQL deadlock rolls back the batch before a bounded fresh-transaction retry", async () => {

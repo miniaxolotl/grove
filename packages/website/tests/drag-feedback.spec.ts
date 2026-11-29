@@ -20,7 +20,10 @@ for (const kind of ["note", "notebook"] as const) {
     await page.goto(`${base}/app`);
     const source =
       kind === "note"
-        ? page.locator(".memory-row .drag-handle")
+        ? page.getByRole("button", {
+            name: "Move Review preferences with drag or keyboard",
+            exact: true,
+          })
         : page.locator(
             `.notebook-explorer [data-destination="${project.id}"] .notebook-drag-handle`,
           );
@@ -75,7 +78,10 @@ test("keyboard pickup keeps announcements and target feedback without a coloured
 }) => {
   const state = await fixture(page, [note]);
   await page.goto(`${base}/app`);
-  const handle = page.locator(".memory-row .drag-handle");
+  const handle = page.getByRole("button", {
+    name: "Move Review preferences with drag or keyboard",
+    exact: true,
+  });
   await handle.focus();
   await page.keyboard.press("Space", { delay: 50 });
   await expect(page.locator(".drag-cancel-target")).toBeVisible();
