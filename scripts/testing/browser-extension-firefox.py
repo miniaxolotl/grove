@@ -124,11 +124,22 @@ try:
       const host=window.browser,background=await host.runtime.getBackgroundPage();
       const key=`oauth:https://api.grovenote.app|https://clerk.grovenote.app|${host.identity.getRedirectURL()}`;
       await host.storage.session.set({[`${key}:tokens`]:{access_token:"fixture-token",token_type:"Bearer",expires_in:3600},[`${key}:expires`]:Date.now()+3600000});
-      const accountId="00000000-0000-4000-a000-000000000001",connectionId="00000000-0000-4000-a000-000000000002",notes=[];
+      const accountId="00000000-0000-4000-a000-000000000001",connectionId="00000000-0000-4000-a000-000000000002",notes=[],proofing=new Map();
+      background.proofingInputs=[];
       background.fetch=async(input,init)=>{
         const path=new URL(String(input)).pathname;let data;
         if(path==="/v1/browser/connect")data={accountId,connectionId,capabilities:["memory:read","memory:write"],grant:{personal:true,allProjects:false,projectIds:[]}};
         else if(path==="/v1/tools/notebooks")data={items:[],nextCursor:null};
+        else if(path==="/v1/browser/proofing/consent"){
+          const body=JSON.parse(init.body);
+          if(init.method==="PUT")proofing.set(body.site,{enabled:body.enabled,automatic:body.automatic});
+          data=proofing.get(body.site)??{enabled:false,automatic:false};
+        }else if(path==="/v1/browser/proofing/check"){
+          const body=JSON.parse(init.body);background.proofingInputs.push(body);
+          if(!proofing.get(body.site)?.enabled)throw new Error("Enhanced consent required");
+          const from=body.text.indexOf("your");
+          data={revision:body.revision,complete:true,issues:from<0?[]:[{id:`confusion:${from}:${from+4}`,rule:"confusion",message:"confusion",from,to:from+4,original:"your",replacements:["you're"]}]};
+        }
         else if(path==="/v1/browser/captures"){
           const body=JSON.parse(init.body);data={id:crypto.randomUUID(),projectId:null,content:body.content,kind:"fact",version:1,status:"active",source:{agent:"api"},taskId:null,expiresAt:null,purgeAt:null,indexing:"pending",createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};notes.push(data);
         }else if(path==="/v1/memories/search"||path==="/v1/browser/pages")data={items:notes,nextCursor:null};
@@ -146,8 +157,29 @@ try:
     assert asynchronous('return (await browser.runtime.sendMessage({kind:"configure",windowId:(await browser.windows.getCurrent()).id,payload:{enabled:true}})).ok;') is True
     wait_for('document.getElementById("extension-toggle").getAttribute("aria-checked")==="true"')
     wait_for('!document.querySelector("[data-nav=search]").disabled')
+    script('document.querySelector("[data-nav=settings]").click();')
+    wait_for('!document.getElementById("enhanced-enabled").disabled')
+    element = call("WebDriver:FindElement", {"using": "css selector", "value": "#enhanced-enabled"})
+    call("WebDriver:ElementClick", {"id": element["value"]["element-6066-11e4-a52e-4f735466cecf"]})
+    wait_for('document.getElementById("enhanced-status").textContent==="Enhanced checks allowed here."')
+    assert script('return document.getElementById("enhanced-automatic").checked;') is False
     script('document.querySelector("[data-nav=capture]").click(); return true;')
     wait_for('!document.getElementById("workspace").hidden')
+    script('document.getElementById("note").value="Private first paragraph.\\n\\nI hope your well. sentnce";document.getElementById("note").setSelectionRange(55,55);document.getElementById("note").dispatchEvent(new Event("input",{bubbles:true}));')
+    wait_for('!document.getElementById("writing-review").hidden')
+    assert asynchronous('return (await browser.runtime.getBackgroundPage()).proofingInputs.length;') == 0
+    element = call("WebDriver:FindElement", {"using": "css selector", "value": "#writing-review"})
+    call("WebDriver:ElementClick", {"id": element["value"]["element-6066-11e4-a52e-4f735466cecf"]})
+    wait_for('Array.from(document.querySelectorAll("[data-grove-writing-ui]")).some(host=>host.shadowRoot?.querySelector(\'.issue-label[data-original="your"]\'))')
+    proofing = asynchronous('return (await browser.runtime.getBackgroundPage()).proofingInputs;')
+    assert len(proofing) == 1 and proofing[0]["mode"] == "manual" and proofing[0]["site"] == "grove-extension-editor"
+    assert proofing[0]["text"] == "I hope your well. sentnce"
+    script('document.querySelector("[data-nav=settings]").click();')
+    wait_for('!document.getElementById("enhanced-enabled").disabled')
+    element = call("WebDriver:FindElement", {"using": "css selector", "value": "#enhanced-enabled"})
+    call("WebDriver:ElementClick", {"id": element["value"]["element-6066-11e4-a52e-4f735466cecf"]})
+    wait_for('document.getElementById("enhanced-status").textContent==="Enhanced checks are off here."')
+    script('document.querySelector("[data-nav=capture]").click();')
     script('document.getElementById("note").value="# Native Firefox note\\n\\n- **Readable**";document.getElementById("note").dispatchEvent(new Event("input",{bubbles:true}));document.getElementById("capture-form").requestSubmit();')
     wait_for('document.getElementById("save-state").textContent.includes("Saved.")')
     script('document.querySelector("[data-nav=search]").click();document.getElementById("query").value="native Firefox";document.getElementById("query").dispatchEvent(new Event("input",{bubbles:true}));')
@@ -166,7 +198,7 @@ try:
     call("Marionette:SetContext", {"value": "chrome"})
     sidebar = script("return {open:window.SidebarController.isOpen,id:window.SidebarController.currentID};")
     assert sidebar == {"open": True, "id": "grove_usegrove_cloud-sidebar-action"}, sidebar
-    print("PASS Firefox", session["capabilities"]["browserVersion"], "temporary install, signed-out offline Harper spelling and grammar, native sidebar, capture, formatted search, reader/copy (synthetic HTTP/auth)")
+    print("PASS Firefox", session["capabilities"]["browserVersion"], "temporary install, offline Harper, separate enhanced consent, bounded manual paragraph and rendered correction, native sidebar, capture/search/reader (synthetic HTTP/auth)")
     call("Marionette:Quit", {"flags": ["eAttemptQuit"]})
 finally:
     try:

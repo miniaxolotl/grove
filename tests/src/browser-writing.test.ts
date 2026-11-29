@@ -1,6 +1,14 @@
 import { test } from "node:test";
+import { enhancedParagraph } from "../../packages/browser-extension/src/writing/enhanced.ts";
 import assert from "node:assert/strict";
 import { WritingPreferencesStore } from "../../packages/browser-extension/src/writing/preferences.ts";
+
+test("enhanced paragraphs never escape the bounded local review window or truncate a paragraph", () => {
+  const long = `${"A ".repeat(3000)}\n\nI hope your well.`;
+  assert.equal(enhancedParagraph(long, long.length), null);
+  const crossing = `${"A ".repeat(2900)}\n\n${"b".repeat(400)}`;
+  assert.equal(enhancedParagraph(crossing, 5900), null);
+});
 
 const modulePath = new URL(
   "../../packages/browser-extension/src/writing/core.ts",

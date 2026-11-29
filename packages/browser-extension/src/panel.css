@@ -313,6 +313,12 @@ textarea::placeholder {
 #writing-settings-status {
   min-height: 20px;
 }
+#enhanced-status {
+  min-height: 36px;
+}
+#enhanced-scope {
+  overflow-wrap: anywhere;
+}
 #writing-view {
   display: flex;
   flex-direction: column;

@@ -1,9 +1,208 @@
-/* global URL, URLSearchParams, TextEncoder, TextDecoder, AbortSignal, performance, console, structuredClone */
+/* global URL, URLSearchParams, TextEncoder, TextDecoder, AbortSignal, AbortController, Headers, Response, performance, console, structuredClone */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createContext, runInContext } from "node:vm";
 import { webcrypto } from "node:crypto";
+
+test("packaged enhanced transport never lets a late settings read restore revoked transmission", async () => {
+  const events = {},
+    areas = { session: new Map(), local: new Map() };
+  const event = (name) => ({
+    addListener(fn) {
+      events[name] = fn;
+    },
+  });
+  const area = (name) => ({
+    async get(key) {
+      return key === null
+        ? Object.fromEntries(areas[name])
+        : { [key]: areas[name].get(key) };
+    },
+    async set(values) {
+      for (const [key, value] of Object.entries(values))
+        areas[name].set(key, structuredClone(value));
+    },
+    async remove(keys) {
+      for (const key of typeof keys === "string" ? [keys] : keys)
+        areas[name].delete(key);
+    },
+    async setAccessLevel() {},
+  });
+  const host = {
+    storage: {
+      session: area("session"),
+      local: area("local"),
+      onChanged: event("storage"),
+    },
+    runtime: {
+      id: "fixture",
+      getURL: (path) => `chrome-extension://fixture/${path}`,
+      onMessage: event("message"),
+      onInstalled: event("installed"),
+      onStartup: event("startup"),
+      async sendMessage() {},
+    },
+    identity: { getRedirectURL: () => "https://fixture.chromiumapp.org/" },
+    action: {
+      onClicked: event("action"),
+      async setBadgeText() {},
+      async setBadgeBackgroundColor() {},
+      async setTitle() {},
+    },
+    contextMenus: {
+      onClicked: event("menu"),
+      async removeAll() {},
+      create() {},
+    },
+    windows: { onRemoved: event("removed") },
+    tabs: {
+      async query() {
+        return [];
+      },
+    },
+  };
+  const accountId = "00000000-0000-4000-a000-000000000001",
+    connectionId = "00000000-0000-4000-a000-000000000002";
+  const oauth =
+    "oauth:https://api.grovenote.app|https://clerk.grovenote.app|https://fixture.chromiumapp.org/";
+  areas.session.set("identity", { accountId, connectionId });
+  areas.session.set(`${oauth}:tokens`, {
+    access_token: "fixture-token",
+    token_type: "Bearer",
+    expires_in: 3600,
+  });
+  areas.session.set(`${oauth}:expires`, Date.now() + 3600000);
+  let consent = { enabled: false, automatic: false },
+    hold = false,
+    checks = 0;
+  let entered, release;
+  const arrival = new Promise((resolve) => {
+    entered = resolve;
+  });
+  const blocked = new Promise((resolve) => {
+    release = resolve;
+  });
+  const context = createContext(
+    {
+      chrome: host,
+      URL,
+      URLSearchParams,
+      TextEncoder,
+      TextDecoder,
+      crypto: webcrypto,
+      AbortSignal,
+      AbortController,
+      Headers,
+      Response,
+      performance,
+      console,
+      async fetch(url, init) {
+        assert.equal(
+          new Headers(init.headers).get("authorization"),
+          "Bearer fixture-token",
+        );
+        const body = JSON.parse(init.body);
+        if (String(url).endsWith("/consent")) {
+          if (init.method === "PUT")
+            consent = { enabled: body.enabled, automatic: body.automatic };
+          const snapshot = structuredClone(consent);
+          if (hold && init.method === "POST") {
+            entered();
+            await blocked;
+          }
+          return Response.json({ success: true, data: snapshot });
+        }
+        assert.ok(String(url).endsWith("/check"));
+        checks++;
+        return Response.json({
+          success: true,
+          data: { revision: body.revision, complete: true, issues: [] },
+        });
+      },
+    },
+    { codeGeneration: { strings: false, wasm: false } },
+  );
+  runInContext(
+    await readFile(
+      new URL(
+        "../packages/browser-extension/dist/chrome/background.js",
+        import.meta.url,
+      ),
+      "utf8",
+    ),
+    context,
+  );
+  const sender = {
+    id: "fixture",
+    url: "chrome-extension://fixture/panel.html",
+  };
+  const send = (kind, payload) =>
+    new Promise((resolve) => {
+      assert.equal(
+        events.message(
+          { kind, windowId: 7, accountId, connectionId, payload },
+          sender,
+          resolve,
+        ),
+        true,
+      );
+    });
+  assert.equal(
+    (
+      await send("writingEnhancedConsent", {
+        target: "editor",
+        expectedSite: "grove-extension-editor",
+        consent: { enabled: true, automatic: false },
+      })
+    ).ok,
+    true,
+  );
+  hold = true;
+  const late = send("writingEnhancedState", { target: "editor" });
+  await arrival;
+  assert.equal(
+    (
+      await send("writingEnhancedConsent", {
+        target: "editor",
+        expectedSite: "grove-extension-editor",
+        consent: { enabled: false, automatic: false },
+      })
+    ).ok,
+    true,
+  );
+  release();
+  await late;
+  await send("writingEnhancedCheck", {
+    target: "editor",
+    id: webcrypto.randomUUID(),
+    mode: "manual",
+    input: {
+      revision: 1,
+      text: "I hope your well.",
+      rules: Object.fromEntries(
+        [
+          "spelling",
+          "brackets",
+          "quotes",
+          "articles",
+          "repetition",
+          "spacing",
+          "capitalization",
+          "redundancy",
+          "agreement",
+          "plurals",
+          "confusion",
+        ].map((rule) => [rule, true]),
+      ),
+    },
+  });
+  assert.equal(
+    checks,
+    0,
+    "a late GET must not restore the device's ability to transmit after revocation",
+  );
+});
 
 test("packaged background rejects outside senders, fences accounts and avoids read/write feedback loops", async () => {
   const events = {},

@@ -12,6 +12,17 @@ const names = [
 ];
 const registry = names.map((name) => ({ name }));
 
+test("browser consent scope expansion is additive and locks only consent metadata", async () => {
+  const { migrationLocks } = await import("./migration-policy.mjs");
+  const name = "20261129_053_browser_proofing_consent";
+  assert.deepEqual(migrationPlan([...registry, { name }], names).pending, [
+    name,
+  ]);
+  assert.deepEqual(migrationLocks([name]), [
+    { table: "proofing_consents", mode: "ACCESS EXCLUSIVE" },
+  ]);
+});
+
 test("reviewed pending migrations declare all existing DDL and foreign-key lock targets without locking an unchanged schema", async () => {
   const { migrationLocks } = await import("./migration-policy.mjs");
   assert.deepEqual(migrationLocks([]), []);

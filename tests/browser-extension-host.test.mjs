@@ -380,6 +380,7 @@ for (const target of ["chrome", "edge"])
           const notes = [],
             operations = new Map();
           const writingOperations = new Map();
+          const proofingConsents = new Map();
           let writingConsented = false;
           const writingAvailability = () => ({
             available: true,
@@ -393,6 +394,8 @@ for (const target of ["chrome", "edge"])
           globalThis.fixtureNotes = notes;
           globalThis.fixtureCaptureRequests = [];
           globalThis.fixtureWritingInputs = [];
+          globalThis.fixtureProofingInputs = [];
+          globalThis.fixtureProofingAborts = 0;
           globalThis.fixtureSearchQueries = [];
           globalThis.fixtureSharingAllowed = true;
           globalThis.fixtureShareWrites = [];
@@ -429,7 +432,69 @@ for (const target of ["chrome", "edge"])
                   sharingEnabled: globalThis.fixtureSharingAllowed,
                 },
               };
-            else if (path === "/v1/browser/writing/consent") {
+            else if (path === "/v1/browser/proofing/consent") {
+              if (init?.method === "PUT")
+                proofingConsents.set(body.site, {
+                  enabled: body.enabled,
+                  automatic: body.automatic,
+                });
+              data = proofingConsents.get(body.site) ?? {
+                enabled: false,
+                automatic: false,
+              };
+              if (init?.method === "POST" && globalThis.fixtureConsentHold)
+                await new Promise((resolve) => {
+                  globalThis.fixtureConsentRelease = resolve;
+                });
+            } else if (path === "/v1/browser/proofing/check") {
+              globalThis.fixtureProofingInputs.push(body);
+              if (globalThis.fixtureProofingHold)
+                await new Promise((resolve, reject) => {
+                  globalThis.fixtureProofingRelease = resolve;
+                  init.signal.addEventListener(
+                    "abort",
+                    () => {
+                      globalThis.fixtureProofingAborts++;
+                      reject(new Error("Fixture aborted"));
+                    },
+                    { once: true },
+                  );
+                });
+              const consent = proofingConsents.get(body.site);
+              if (
+                !consent?.enabled ||
+                (body.mode === "automatic" && !consent.automatic)
+              )
+                return Response.json(
+                  {
+                    success: false,
+                    error: {
+                      code: "proofing_consent_required",
+                      message: "Review enhanced checks.",
+                    },
+                  },
+                  { status: 403 },
+                );
+              const from = body.text.indexOf("your");
+              data = {
+                revision: body.revision,
+                complete: true,
+                issues:
+                  from < 0
+                    ? []
+                    : [
+                        {
+                          id: `confusion:${from}:${from + 4}`,
+                          rule: "confusion",
+                          message: "confusion",
+                          from,
+                          to: from + 4,
+                          original: "your",
+                          replacements: ["you're"],
+                        },
+                      ],
+              };
+            } else if (path === "/v1/browser/writing/consent") {
               writingConsented = body.accepted;
               data = writingAvailability();
             } else if (path === "/v1/browser/writing/requests") {
@@ -797,7 +862,124 @@ for (const target of ["chrome", "edge"])
         writingTimings.p95 < 150,
         "installed warm local-check latency regression; this is not a universal frame-time guarantee",
       );
+      await page.locator('[data-nav="settings"]').click();
+      await expect(page.locator("#enhanced-enabled")).toBeEnabled();
+      await expect(page.locator("#enhanced-enabled")).not.toBeChecked();
+      await page.locator("#enhanced-enabled").check();
+      await expect(page.locator("#enhanced-status")).toHaveText(
+        "Enhanced checks allowed here.",
+      );
+      await expect(page.locator("#enhanced-automatic")).not.toBeChecked();
+      for (const width of [320, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        assert.equal(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth > innerWidth,
+          ),
+          false,
+        );
+        if (process.env.EXTENSION_SCREENSHOTS)
+          await page.screenshot({
+            path: join(
+              process.env.EXTENSION_SCREENSHOTS,
+              `${target}-enhanced-settings-${width}.png`,
+            ),
+            fullPage: true,
+          });
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.locator('[data-nav="capture"]').click();
+      const enhancedDraft =
+        "Private first paragraph.\n\nI hope your well. sentnce";
+      await page.locator("#note").fill(enhancedDraft);
+      await expect(page.locator("#writing-review")).toContainText("suggestion");
+      assert.equal(
+        await worker.evaluate(() => globalThis.fixtureProofingInputs.length),
+        0,
+        "manual consent cannot start typing checks",
+      );
+      await page.locator("#writing-review").click();
+      await expect
+        .poll(() =>
+          worker.evaluate(() => globalThis.fixtureProofingInputs.length),
+        )
+        .toBe(1);
+      const enhancedInput = await worker.evaluate(
+        () => globalThis.fixtureProofingInputs[0],
+      );
+      assert.equal(enhancedInput.site, "grove-extension-editor");
+      assert.equal(enhancedInput.mode, "manual");
+      assert.equal(enhancedInput.text, "I hope your well. sentnce");
+      await page.locator('.issue-label[data-original="your"]').click();
+      await page
+        .getByRole("button", { name: "you're", exact: true })
+        .first()
+        .click();
+      await expect(page.locator("#note")).toHaveValue(
+        enhancedDraft.replace("your", "you're"),
+      );
+      await page.locator("#note").press("Control+z");
+      await expect(page.locator("#note")).toHaveValue(enhancedDraft);
+      await page.locator('[data-nav="settings"]').click();
+      await expect(page.locator("#enhanced-enabled")).toBeEnabled();
+      await worker.evaluate(() => {
+        globalThis.fixtureConsentHold = true;
+      });
+      await page.evaluate(
+        ({ accountId, connectionId }) => {
+          globalThis.pendingEnhancedRefresh = chrome.windows
+            .getCurrent()
+            .then((window) =>
+              chrome.runtime.sendMessage({
+                kind: "writingEnhancedState",
+                windowId: window.id,
+                accountId,
+                connectionId,
+                payload: { target: "editor" },
+              }),
+            );
+        },
+        { accountId, connectionId },
+      );
+      await expect
+        .poll(() => worker.evaluate(() => !!globalThis.fixtureConsentRelease))
+        .toBe(true);
+      await page.locator("#enhanced-enabled").uncheck();
+      await expect(page.locator("#enhanced-status")).toHaveText(
+        "Enhanced checks are off here.",
+      );
+      await worker.evaluate(() => {
+        globalThis.fixtureConsentHold = false;
+        globalThis.fixtureConsentRelease();
+      });
+      await page.evaluate(() => globalThis.pendingEnhancedRefresh);
+      const checksAfterRevoke = await worker.evaluate(
+        () => globalThis.fixtureProofingInputs.length,
+      );
+      await page.evaluate(
+        async ({ accountId, connectionId, enhancedInput }) => {
+          const window = await chrome.windows.getCurrent();
+          const { site: _site, mode, ...input } = enhancedInput;
+          return chrome.runtime.sendMessage({
+            kind: "writingEnhancedCheck",
+            windowId: window.id,
+            accountId,
+            connectionId,
+            payload: { id: crypto.randomUUID(), input, mode, target: "editor" },
+          });
+        },
+        { accountId, connectionId, enhancedInput },
+      );
+      assert.equal(
+        await worker.evaluate(() => globalThis.fixtureProofingInputs.length),
+        checksAfterRevoke,
+        "a late consent read cannot restore revoked device transmission",
+      );
+      await page.locator('[data-nav="capture"]').click();
       await page.locator("#note").fill("");
+      const requestsBeforeSiteWriting = await worker.evaluate(
+        () => globalThis.fixtureRequests.length,
+      );
       const permittedSite = "https://api.grovenote.app";
       const sourcePage = await context.newPage();
       await sourcePage.route(`${permittedSite}/__writing_fixture`, (route) =>
@@ -1206,7 +1388,7 @@ for (const target of ["chrome", "edge"])
       assert.ok(!JSON.stringify(allStorage).includes("PRIVATE_FIELD_CANARY"));
       assert.equal(
         await worker.evaluate(() => globalThis.fixtureRequests.length),
-        requestsBeforeWriting,
+        requestsBeforeSiteWriting,
         "website checking must not use HTTP/model requests",
       );
       await checkNativePanel();
@@ -1224,6 +1406,75 @@ for (const target of ["chrome", "edge"])
         { accountId, connectionId, origin: permittedSite },
       );
       assert.equal(siteAIEnabled.ok, true);
+      await page.locator('[data-nav="settings"]').click();
+      await sourcePage.bringToFront();
+      await page.locator("#enhanced-target").selectOption("site");
+      await expect(page.locator("#enhanced-scope")).toHaveText(permittedSite);
+      await expect(page.locator("#enhanced-enabled")).not.toBeChecked();
+      await page.locator("#enhanced-enabled").check();
+      await expect(page.locator("#enhanced-status")).toHaveText(
+        "Enhanced checks allowed here.",
+      );
+      const siteProofingBefore = await worker.evaluate(
+        () => globalThis.fixtureProofingInputs.length,
+      );
+      await sourcePage.locator("#body").fill("I hope your well. sentnce");
+      await sourcePage.locator("mark.spelling").waitFor();
+      assert.equal(
+        await worker.evaluate(() => globalThis.fixtureProofingInputs.length),
+        siteProofingBefore,
+      );
+      await sourcePage.locator("#body").press("Alt+Enter");
+      await sourcePage
+        .getByRole("button", { name: "Check writing", exact: true })
+        .click();
+      await sourcePage.locator('.issue-label[data-original="your"]').waitFor();
+      const siteProofingInput = await worker.evaluate(() =>
+        globalThis.fixtureProofingInputs.at(-1),
+      );
+      assert.equal(siteProofingInput.site, permittedSite);
+      assert.equal(siteProofingInput.mode, "manual");
+      await page.locator("#enhanced-automatic").check();
+      await expect(page.locator("#enhanced-status")).toHaveText(
+        "Enhanced checks allowed here.",
+      );
+      await worker.evaluate(() => {
+        globalThis.fixtureProofingHold = true;
+      });
+      const heldBefore = await worker.evaluate(
+        () => globalThis.fixtureProofingInputs.length,
+      );
+      await sourcePage
+        .locator("#body")
+        .fill("I hope your well. A pending sentnce");
+      await expect
+        .poll(() =>
+          worker.evaluate(() => globalThis.fixtureProofingInputs.length),
+        )
+        .toBe(heldBefore + 1);
+      assert.equal(
+        await worker.evaluate(
+          () => globalThis.fixtureProofingInputs.at(-1).mode,
+        ),
+        "automatic",
+      );
+      await worker.evaluate(() => {
+        globalThis.fixtureProofingHold = false;
+      });
+      await sourcePage.locator("#body").fill("A fresh draft.");
+      await expect
+        .poll(() => worker.evaluate(() => globalThis.fixtureProofingAborts))
+        .toBe(1);
+      await worker.evaluate(() => globalThis.fixtureProofingRelease?.());
+      await expect(
+        sourcePage.locator('.issue-label[data-original="your"]'),
+      ).toHaveCount(0);
+      await page.locator("#enhanced-enabled").uncheck();
+      await expect(page.locator("#enhanced-status")).toHaveText(
+        "Enhanced checks are off here.",
+      );
+      await page.locator("#enhanced-target").selectOption("editor");
+      await page.locator('[data-nav="capture"]').click();
       await sourcePage.locator("#body").fill("My name is Elias.");
       await sourcePage.locator("#body").evaluate((element) => {
         element.focus();
