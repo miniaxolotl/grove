@@ -1,5 +1,40 @@
 # Browser extension evidence
 
+## Enhanced checks — 29 November 2026
+
+Unsigned development packages built from the accompanying enhanced-check source
+changes, with product version `1.11.42`; not published/store packages. Chrome ZIP
+SHA-256: `b4ac34b350f05557830d6693c2ac7e323b0711c91c654d3a6b2c6b1cac706dea`.
+These captures precede the bounded-paragraph-window follow-up, which changes no
+controls; the PR records final-source verification separately.
+Installed Chromium `156.0.8078.4`, synthetic identities and intercepted Grove HTTP
+responses. These images show real controls, not a mockup or live-account acceptance.
+
+| 320px Settings                                                                                                                   | 390px Settings                                                                                                   |
+| -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| ![Enhanced checks at 320px with visible paragraph privacy, exact scope and separate automatic choice](enhanced-settings-320.png) | ![The same scoped enhanced-check controls at 390px, with Settings last in navigation](enhanced-settings-390.png) |
+
+The surrounding Grove palette, typography and controls are unchanged. Both widths
+retain the complete privacy notice, scope and consent choices without overflow or
+truncation. Status space is reserved; controls remain mounted during requests.
+The local-first issue list keeps its results during an unavailable enhanced check.
+
+The installed Chrome/Edge manifest-profile tests cover separate editor/site grants,
+manual versus automatic transmission, paragraph bounds, correction/Undo,
+cancellation, stale replies, late settings reads after revocation, excluded fields
+and unchanged local-only checks. Native Firefox `160.0` passed temporary installation,
+offline Harper checks, explicit enhanced consent, one bounded manual paragraph and
+a rendered enhanced correction, plus the existing sidebar/capture/search smoke.
+Firefox rich-text enhanced apply/Undo, branded browser delivery and public store
+approval remain separate qualifications. Synthetic HTTP is not a hosted checker test.
+
+Design source lint has no failures; its three warnings refer to existing floating
+note menus and dialogs. The generic inspector cannot install an extension origin;
+installed screenshots and the browser geometry/accessibility checks provide the
+evidence here. Review: hierarchy 7/10, usability 8/10, identity 8/10. The important
+improvement is explicit scope and independent typing consent; existing settings
+remain a vertically scrolling panel, not a new onboarding flow.
+
 ## Margin writing — 27 November 2026
 
 Unsigned product `1.11.37`, source `ead50908e0945197e96541e9ad74d27ec0116886`

@@ -65,12 +65,11 @@ export const reviewStyle = `
 .issue-actions details[open],.review-more[open]{padding-bottom:4px}
 .issue-actions details button,.review-more button{display:block;width:100%}
 .issue-options[open]{flex-basis:100%}.issue-options[open]>summary{padding-inline:0}.issue-options .replacement{margin:4px 0}.issue-options>button:not(.replacement){text-align:start}.issue-options .issue-explanation{margin:4px 8px 8px}
-.review-footer{display:flex;align-items:center;gap:8px;justify-content:space-between;border-top:1px solid var(--edge);margin-top:8px;padding-top:8px;flex:none;font-size:12px}
+.review-footer{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:space-between;border-top:1px solid var(--edge);margin-top:8px;padding-top:8px;flex:none;font-size:12px}
 .review-toggle{display:flex;gap:8px;align-items:center;min-height:32px;cursor:pointer}
 .review-toggle input{appearance:none;border:1px solid var(--quiet);border-radius:12px;background:var(--paper);width:28px;height:18px;flex:none;margin:0;position:relative;cursor:pointer}.review-toggle input::before{content:'';position:absolute;top:2px;left:2px;width:12px;height:12px;border-radius:50%;background:var(--quiet)}.review-toggle input:checked{background:var(--ink);border-color:var(--ink)}.review-toggle input:checked::before{left:12px;background:var(--paper)}
 .review-empty{color:var(--quiet);padding:12px 6px;margin:0;font-size:13px}
 .review-feedback{min-height:20px;font-size:12px;margin:4px 0 0;color:var(--quiet)}
-.review-feedback:empty{display:none}
 @media(pointer:coarse){.review button,.review summary,.review-toggle{min-height:44px}}
 @media(forced-colors:active){.review{border:1px solid CanvasText}.review-toggle input{appearance:auto}.review-toggle input::before{display:none}}
 `;
@@ -93,6 +92,7 @@ export class WritingReview {
   private selected: string | undefined;
   private rows = new Map<string, HTMLElement>();
   private signature = "";
+  private checkButton: HTMLButtonElement;
   constructor(
     private options: {
       action: (action: ReviewAction) => void;
@@ -146,6 +146,8 @@ export class WritingReview {
     const footer = document.createElement("footer");
     footer.className = "review-footer";
     footer.append(label);
+    this.checkButton = this.button("Check writing", () => this.run("check"));
+    footer.append(this.checkButton);
     if (options.settings || options.sidebar) {
       const more = this.footerMore;
       more.className = "review-more";
@@ -219,9 +221,13 @@ export class WritingReview {
             ? "Writing check failed. Try again."
             : state.phase === "disabled"
               ? "Enable spelling or grammar in Writing settings."
-              : "Spelling and grammar stay on your device.";
+              : "Ready to check this field.";
     this.toggle.checked = !!state && state.phase !== "paused";
     this.toggle.disabled = !state || state.phase === "disabled";
+    this.checkButton.disabled =
+      !state || ["paused", "disabled", "checking"].includes(state.phase);
+    this.checkButton.textContent =
+      state?.phase === "failed" ? "Retry" : "Check writing";
     this.feedback.textContent = state?.feedback ?? "";
     this.filters.hidden =
       !state || state.phase !== "ready" || !state.issues.length;
@@ -441,13 +447,6 @@ export class WritingReview {
                 ? "Checking this field…"
                 : "",
       );
-      if (state && (state.phase === "idle" || state.phase === "failed"))
-        this.empty.append(
-          this.button(
-            state.phase === "failed" ? "Retry" : "Check writing",
-            () => this.run("check"),
-          ),
-        );
       this.body.append(this.empty);
     }
     this.body.scrollTop = scroll;

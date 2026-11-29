@@ -13,6 +13,7 @@ import {
   type WritingToolTransport,
 } from "./tools-controller.ts";
 import { PROOFING_CONTENT_MAX } from "@lib/shared/limits";
+import { mergeEnhanced } from "./enhanced.ts";
 import {
   WritingReview,
   reviewStyle,
@@ -74,6 +75,7 @@ export class WritingController {
   private ignored = new Map<string, WritingIssue>();
   private previousText = "";
   private pending: Promise<WritingResult> | undefined;
+  private enhancedRequest: AbortController | undefined;
   private epoch = 0;
   private phase: ReviewState["phase"] = "idle";
   private paused = false;
@@ -97,6 +99,13 @@ export class WritingController {
     private options: {
       settings: () => WritingSettings;
       check: (text: string) => Promise<WritingResult>;
+      enhanced?: (
+        text: string,
+        at: number,
+        revision: number,
+        mode: "manual" | "automatic",
+        signal: AbortSignal,
+      ) => Promise<{ issues: WritingIssue[]; notice: string }>;
       addWord: (word: string) => Promise<void>;
       status: (result: WritingResult | null, error?: string) => void;
       tools?: WritingToolTransport;
@@ -438,6 +447,8 @@ export class WritingController {
     this.options.changed?.();
   }
   private invalidate() {
+    this.enhancedRequest?.abort();
+    this.enhancedRequest = undefined;
     this.epoch++;
     clearTimeout(this.timer);
     this.result = null;
@@ -473,7 +484,7 @@ export class WritingController {
     this.invalidate();
     if (this.allowed() && !this.composing && this.options.settings().automatic)
       this.timer = setTimeout(() => {
-        void this.check();
+        void this.check(true);
       }, 350);
   }
   refresh() {
@@ -483,7 +494,7 @@ export class WritingController {
   refreshTools() {
     this.tools?.refresh();
   }
-  async check() {
+  async check(automatic = false) {
     this.invalidate();
     if (!this.allowed() || this.composing) return;
     const epoch = this.epoch;
@@ -517,6 +528,52 @@ export class WritingController {
       this.phase = "ready";
       this.render();
       this.emit();
+      if (this.options.enhanced) {
+        const controller = new AbortController();
+        this.enhancedRequest = controller;
+        // Local results stay usable while the bounded enhanced request runs.
+        this.pending = undefined;
+        this.feedback = "Local checks ready. Checking enhanced suggestions…";
+        this.emit();
+        try {
+          const at =
+            this.adapter.selection(snapshot)?.from ?? snapshot.text.length;
+          const hosted = await this.options.enhanced(
+            snapshot.text,
+            at,
+            epoch,
+            automatic ? "automatic" : "manual",
+            controller.signal,
+          );
+          if (
+            controller.signal.aborted ||
+            epoch !== this.epoch ||
+            !this.allowed() ||
+            snapshot.text !== this.adapter.read().text
+          )
+            return;
+          this.result = {
+            ...this.result,
+            issues: mergeEnhanced(this.result.issues, hosted.issues),
+          };
+          this.feedback = hosted.notice;
+          this.render();
+          this.emit();
+        } catch {
+          if (
+            !controller.signal.aborted &&
+            epoch === this.epoch &&
+            this.allowed()
+          ) {
+            this.feedback =
+              "Enhanced check unavailable. Local checks are ready.";
+            this.emit();
+          }
+        } finally {
+          if (this.enhancedRequest === controller)
+            this.enhancedRequest = undefined;
+        }
+      }
     } catch {
       if (epoch === this.epoch) {
         this.phase = "failed";

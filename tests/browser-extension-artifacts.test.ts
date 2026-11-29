@@ -228,12 +228,28 @@ test("browser packages preserve the isolated core, reproducible ZIPs, licenses a
     assert.ok(
       inputs.every(
         (input) =>
-          !/nspell|dictionary-en|writing-dictionary\.ts|proofing-contract\.ts|BinaryInlined\.js/.test(
+          !/nspell|dictionary-en|writing-dictionary\.ts|BinaryInlined\.js/.test(
             input,
           ),
       ),
-      "no legacy checker, duplicate inlined WASM or hosted proofing client",
+      "no legacy checker or duplicate inlined WASM",
     );
+    const background = new TextDecoder().decode(files["background.js"]);
+    assert.match(background, /\/v1\/browser\/proofing\/check/);
+    assert.match(background, /\/v1\/browser\/proofing\/consent/);
+    for (const name of ["content.js", "panel.js"])
+      assert.doesNotMatch(
+        new TextDecoder().decode(files[name]),
+        /\/v1\/browser\/proofing\//,
+        "only the trusted background makes authenticated proofing requests",
+      );
+    for (const [name, bytes] of Object.entries(files))
+      if (name.endsWith(".js"))
+        assert.doesNotMatch(
+          new TextDecoder().decode(bytes),
+          /https?:\/\/(?:languagetool|api\.languagetool\.)/,
+          "no browser talks directly to a private or public LT endpoint",
+        );
     const notices = new TextDecoder().decode(files["THIRD-PARTY-NOTICES.txt"]);
     assert.match(notices, /harper\.js 3\.2\.0/);
     assert.doesNotMatch(notices, /dictionary-en|nspell/);
