@@ -253,7 +253,7 @@ test("custom CI verifier retains arguments and successful return but failures do
   }
 });
 
-function cli(options, check) {
+function cli(options, check, expireAfterReads) {
   const directory = mkdtempSync(join(tmpdir(), "grove-ci-wait-"));
   const statePath = join(directory, "state.json");
   writeFileSync(
@@ -279,12 +279,12 @@ const endpoint = args[6];
 state.reads.push(endpoint);
 const http = state.firstStatus ?? state.http;
 delete state.firstStatus;
-fs.writeFileSync(file, JSON.stringify(state));
 let body;
 if(http !== 200) body = "private provider body";
-else if(endpoint.includes("actions/workflows/ci.yml/runs?head_sha=")) body = JSON.stringify({workflow_runs: state.badCollection ? "private malformed collection" : [state.run]});
-else if(endpoint.includes("/attempts/2/jobs?")) body = JSON.stringify({jobs: state.jobs});
+else if(endpoint.includes("actions/workflows/ci.yml/runs?head_sha=")) body = JSON.stringify({workflow_runs: state.badCollection ? "private malformed collection" : state.runPages ? state.runPages.shift() : [state.run]});
+else if(endpoint.includes("/attempts/2/jobs?")) body = JSON.stringify({jobs: state.jobPages ? state.jobPages.shift() : state.jobs});
 else throw new Error("Unexpected synthetic read");
+fs.writeFileSync(file, JSON.stringify(state));
 process.stdout.write("HTTP/2.0 " + http + " Synthetic\\n\\n" + body);
 `,
     { mode: 0o700 },
@@ -292,11 +292,22 @@ process.stdout.write("HTTP/2.0 " + http + " Synthetic\\n\\n" + body);
   try {
     const result = spawnSync(
       process.execPath,
-      [
-        fileURLToPath(new URL("./promotion.mjs", import.meta.url)),
-        "wait-ci",
-        sha,
-      ],
+      expireAfterReads === undefined
+        ? [
+            fileURLToPath(new URL("./promotion.mjs", import.meta.url)),
+            "wait-ci",
+            sha,
+          ]
+        : [
+            "--input-type=module",
+            "--eval",
+            `import { readFileSync } from 'node:fs';
+             import { waitForCi } from ${JSON.stringify(new URL("./promotion.mjs", import.meta.url).href)};
+             await waitForCi(${JSON.stringify(policy)}, ${JSON.stringify(sha)}, {
+               now: () => JSON.parse(readFileSync(process.env.SYNTHETIC_STATE)).reads.length >= ${expireAfterReads} ? ${budget} : 0,
+               wait: () => { throw new Error('Expired reads must not sleep'); },
+             });`,
+          ],
       {
         cwd: directory,
         encoding: "utf8",
@@ -354,3 +365,50 @@ test("actual wait CLI preserves bounded transient-read recovery and exact succes
     );
   });
 });
+
+test("actual wait CLI retains successful run and exact-attempt job pagination", () => {
+  cli(
+    {
+      runPages: [Array(100).fill(run({ event: "pull_request" })), [run()]],
+      jobPages: [Array(100).fill({ name: "Other job" }), jobs(run())],
+    },
+    (result, state) => {
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(state.reads.length, 4);
+      assert.equal(state.runPages.length, 0);
+      assert.equal(state.jobPages.length, 0);
+      assert.match(state.reads[1], /runs\?head_sha=.*&page=2$/);
+      assert.match(state.reads[3], /\/attempts\/2\/jobs\?.*&page=2$/);
+    },
+  );
+});
+
+for (const [name, options, reads] of [
+  [
+    "run page",
+    { runPages: [Array(100).fill(run({ conclusion: "failure" })), []] },
+    1,
+  ],
+  [
+    "job page",
+    { jobPages: [Array(100).fill({ name: "Other job" }), jobs(run())] },
+    2,
+  ],
+  ["job lookup", { runPages: [[run(), run({ id: 102 })]], jobs: [] }, 2],
+])
+  test(`wait starts no further ${name} after its deadline`, () => {
+    cli(
+      options,
+      (result, state) => {
+        assert.equal(result.signal, null);
+        assert.equal(result.status, 1);
+        assert.match(result.stderr, /CI wait timed out/);
+        assert.equal(
+          state.reads.length,
+          reads,
+          "no new GitHub request after expiry",
+        );
+      },
+      reads,
+    );
+  });
