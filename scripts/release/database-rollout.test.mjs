@@ -140,6 +140,21 @@ test("NOWAIT table admission yields and retries without entering DDL or holding 
   assert(deps.calls.indexOf(lock) < deps.calls.indexOf("migrate"));
 });
 
+test("only the first reviewed table lock queues under the existing five-second bound", async () => {
+  const deps = fixture();
+  await rolloutMigrations(environment(), deps);
+  assert.deepEqual(
+    deps.calls.filter(
+      (call) => typeof call === "string" && call.startsWith("LOCK TABLE"),
+    ),
+    [
+      "LOCK TABLE public.document_import_notes IN ACCESS EXCLUSIVE MODE",
+      "LOCK TABLE public.memories IN ACCESS EXCLUSIVE MODE NOWAIT",
+    ],
+  );
+  assert(deps.calls.includes("SET LOCAL lock_timeout = '5000ms'"));
+});
+
 test("a competing completed rollout becomes a no-op, while changed history and retained locks still stop retries", async () => {
   const history = names.slice(0, 1);
   const deps = fixture({ history, errors: [pgError("40P01")] });
