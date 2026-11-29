@@ -141,6 +141,28 @@ the intended workflow identity, not an operator's CLI token:
 
 The workflow files contain authoritative SHA pins and job details.
 
+### Grove container qualification
+
+Website paths select `Container Build` as well as website build/browser and quality
+checks. This includes website configuration, public assets and deleted inputs;
+package manifests remain a full-validation fallback. The gate requires successful
+selected container qualification, never an intentional skip.
+
+Only a validated website-only selection narrows `Container Build` to the standalone
+website runtime. Mixed, shared, unknown and full push/manual source selections keep
+the complete API, MCP, website and LanguageTool checks. Scope comes from the existing
+job selection, not a separate path map. Website images retain their shared API build
+stage; narrowing does not remove that prerequisite or change production publication.
+
+`bash scripts/testing/verify-images.sh website` builds and exercises that runtime
+with the existing non-root, read-only, network-isolated readiness, home/static-asset
+and release-identity probes. Without arguments, the harness still qualifies API,
+MCP and website; LanguageTool has its separate rehearsal. Invalid or duplicate
+targets fail before Docker effects, and fixture images are removed after checks.
+`scripts/ci/image-selection.test.mjs` verifies selection, real diff handling,
+workflow wiring and shell dispatch/cleanup. Synthetic dispatch tests do not replace
+actual container runtime qualification or establish production readiness.
+
 ## Dependency security resolution
 
 Scoped pnpm overrides select `minimatch` 11.0.4 for affected 7–11.0.0 consumers,

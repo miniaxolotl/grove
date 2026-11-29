@@ -46,7 +46,7 @@ test("repository policy covers every workflow job and shared bundles", () => {
     extension: false,
     contracts: false,
     "contracts-quality": false,
-    image: false,
+    image: true,
   });
   assert.deepEqual(
     classify(actual, ["packages/grove-claude-plugin/skills/memory/SKILL.md"]),
