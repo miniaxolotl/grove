@@ -1,5 +1,11 @@
 import { z } from "zod";
 import {
+  proofingConsentStatusSchema,
+  proofingResultSchema,
+  type ProofingConsent,
+  type ProofingCheck,
+} from "@lib/shared/proofing-contract";
+import {
   shareEnableSchema,
   type ShareEnable,
   type ShareState,
@@ -64,6 +70,32 @@ const pendingSchema = z.array(
 
 export class ExtensionClient {
   readonly api: ApiClient;
+  async proofingConsent(
+    site: string,
+    next?: ProofingConsent,
+    signal?: AbortSignal,
+  ) {
+    return proofingConsentStatusSchema.parse(
+      await this.api.request("/v1/browser/proofing/consent", {
+        method: next ? "PUT" : "POST",
+        body: { site, ...next },
+        signal,
+      }),
+    );
+  }
+  async proofingCheck(
+    site: string,
+    mode: "manual" | "automatic",
+    input: ProofingCheck,
+    signal: AbortSignal,
+  ) {
+    return proofingResultSchema.parse(
+      await this.api.request("/v1/browser/proofing/check", {
+        body: { site, mode, ...input },
+        signal,
+      }),
+    );
+  }
   constructor(
     readonly config: { apiOrigin: string; siteOrigin: string },
     private local: Store,

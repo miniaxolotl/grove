@@ -28,7 +28,9 @@ history must be an exact registry prefix; it never bootstraps an empty database,
 skips a migration, rewrites history or runs a down migration. The reviewed
 online-compatible set in
 [`migration-policy.mjs`](../../scripts/release/migration-policy.mjs) currently
-covers migrations 049–052. These preserve old API/worker operation during rollout.
+covers migrations 049–053. These preserve old API/worker operation during rollout.
+Migration 053 widens only the proofing-consent scope constraint and locks that
+metadata table; existing editor grants and tenant policies are unchanged.
 New pending migrations default to the manual procedure until their overlap and
 populated-preservation behavior is reviewed and added to that policy. Nontransactional
 or incompatible changes require the coordinated owner procedure below.
@@ -78,7 +80,7 @@ a recovery fix.
 
 Verification includes
 [`database-rollout.test.ts`](../../tests/src/database-rollout.test.ts) against
-disposable PostgreSQL 17 for populated 048→052 preservation, real non-owner RLS,
+disposable PostgreSQL 17 for populated 048→053 preservation, real non-owner RLS,
 batch rollback, busy writers on every admitted relation, released partial locks,
 first-lock queueing behind a short non-owner worker transaction, real PostgreSQL
 deadlock recovery, bounded contention exhaustion, unchanged-schema admission,

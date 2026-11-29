@@ -1,4 +1,5 @@
 import type { Knex } from "knex";
+import { browserProofing } from "./browser-proofing-migration.ts";
 import { lifecycleReconciliation } from "./lifecycle-migration.ts";
 import { noteCapacity } from "./note-capacity-migration.ts";
 import { noteChunks } from "./note-chunks-migration.ts";
@@ -305,6 +306,7 @@ export const migrations = [
   noteChunks,
   noteOrder,
   shareNavigation,
+  browserProofing,
 ];
 
 export const migrationSource: Knex.MigrationSource<

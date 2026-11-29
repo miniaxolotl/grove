@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.11.43](https://github.com/miniaxolotl/grove/compare/v1.11.42...v1.11.43) (2026-11-29)
+
+
+### Features
+
+* **writing:** enable private enhanced checks in extensions ([#382](https://github.com/miniaxolotl/grove/issues/382)) ([4f78140](https://github.com/miniaxolotl/grove/commit/4f78140c1adfebe8e154ae3eb1cef7e7ac54cf6f))
+
 ## [1.11.42](https://github.com/miniaxolotl/grove/compare/v1.11.41...v1.11.42) (2026-11-29)
 
 

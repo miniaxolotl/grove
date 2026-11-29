@@ -15,6 +15,32 @@ export const proofingConsentSchema = consentFields.refine(validConsent);
 export const proofingConsentStatusSchema = consentFields
   .extend({ available: z.boolean().optional() })
   .refine(validConsent);
+// The trusted background supplies the exact sender origin, never a page URL.
+export const browserProofingSiteSchema = z
+  .string()
+  .max(300)
+  .refine((value) => {
+    if (value === "grove-extension-editor") return true;
+    try {
+      const url = new URL(value);
+      return (
+        ["https:", "http:"].includes(url.protocol) &&
+        url.origin === value &&
+        !url.username &&
+        !url.password
+      );
+    } catch {
+      return false;
+    }
+  });
+export const browserProofingScopeSchema = z.strictObject({
+  site: browserProofingSiteSchema,
+});
+export const browserProofingConsentSchema = consentFields
+  .extend({
+    site: browserProofingSiteSchema,
+  })
+  .refine(validConsent);
 const rule = z.enum(["spelling", ...writingRules]);
 export const proofingCheckSchema = z.strictObject({
   text: z
@@ -28,6 +54,10 @@ export const proofingCheckSchema = z.strictObject({
     ),
   revision: z.int().nonnegative(),
   rules: z.record(rule, z.boolean()),
+});
+export const browserProofingCheckSchema = proofingCheckSchema.extend({
+  site: browserProofingSiteSchema,
+  mode: z.enum(["manual", "automatic"]),
 });
 export const proofingResultSchema = z.strictObject({
   revision: z.int().nonnegative(),

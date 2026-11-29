@@ -5,6 +5,9 @@ import { ProofingConsents } from "@lib/memory";
 import {
   proofingConsentSchema,
   proofingCheckSchema,
+  browserProofingScopeSchema,
+  browserProofingConsentSchema,
+  browserProofingCheckSchema,
 } from "@lib/shared/proofing-contract";
 import { languageTool, proofingEndpoint } from "./proofing.ts";
 import { writingRequestSchema } from "@lib/shared/writing-assistance";
@@ -241,6 +244,7 @@ export function createApp(deps: AppDependencies) {
     if (
       requestCollectionAllowed(c.req.raw.headers) &&
       !c.req.path.startsWith("/v1/proofing/") &&
+      !c.req.path.startsWith("/v1/browser/proofing/") &&
       !c.req.path.startsWith("/health/")
     )
       deps.telemetry?.operation(
@@ -398,7 +402,10 @@ export function createApp(deps: AppDependencies) {
     c.set("signal", signal);
     c.set("finish", finish);
     try {
-      const isCheck = c.req.path === "/v1/proofing/check";
+      const isCheck = [
+        "/v1/proofing/check",
+        "/v1/browser/proofing/check",
+      ].includes(c.req.path);
       release = await (
         isCheck ? proofingLane : long ? interactive : foreground
       ).acquire(signal);
@@ -409,8 +416,11 @@ export function createApp(deps: AppDependencies) {
             signal,
             isCheck
               ? 16384
-              : c.req.path === "/v1/proofing/consent"
-                ? 512
+              : [
+                    "/v1/proofing/consent",
+                    "/v1/browser/proofing/consent",
+                  ].includes(c.req.path)
+                ? 1024
                 : requestBodyLimit(c.req.path),
           );
         await next();
@@ -505,6 +515,16 @@ export function createApp(deps: AppDependencies) {
       throw new GroveError("forbidden", "Origin is not allowed", 403);
     c.set("principal", principal);
     c.get("signal").throwIfAborted();
+    if (c.req.path.startsWith("/v1/browser/proofing/")) {
+      if (principal.type !== "oauth")
+        throw new GroveError(
+          "forbidden",
+          "Connect the browser extension first.",
+          403,
+        );
+      // No model refresh, telemetry identity or request collection on this path.
+      return next();
+    }
     if (c.req.path.startsWith("/v1/proofing/")) {
       if (origin !== deps.siteUrl)
         throw new GroveError("forbidden", "Editor origin is required", 403);
@@ -705,6 +725,49 @@ export function createApp(deps: AppDependencies) {
     await proofing.grant(principal, mode, generation);
     liveSession(principal);
     return c.json(result);
+  });
+  app.post("/v1/browser/proofing/consent", async (c) => {
+    const { site } = await body(c, browserProofingScopeSchema);
+    const consent = await proofing.browserSettings(c.get("principal"), site);
+    return c.json({
+      success: true,
+      data: configured ? consent : { ...consent, available: false },
+    });
+  });
+  app.put("/v1/browser/proofing/consent", async (c) => {
+    const { site, ...value } = await body(c, browserProofingConsentSchema);
+    if (value.enabled) requireChecker();
+    const consent = await proofing.browserSettings(
+      c.get("principal"),
+      site,
+      value,
+    );
+    return c.json({
+      success: true,
+      data: configured ? consent : { ...consent, available: false },
+    });
+  });
+  app.post("/v1/browser/proofing/check", async (c) => {
+    requireChecker();
+    const { site, mode, ...input } = await body(c, browserProofingCheckSchema);
+    const principal = c.get("principal");
+    const generation = await proofing.browserGrant(principal, site, mode);
+    const result = await checkParagraph(input, c.get("signal"));
+    // Opaque OAuth revocation/expiry is authoritative at the issuer, not cached
+    // in connection metadata. Reverify after remote I/O, outside a SQL transaction.
+    const current = await deps.auth.principal(c.req.raw);
+    if (
+      current.accountId !== principal.accountId ||
+      current.connectionId !== principal.connectionId ||
+      current.type !== "oauth"
+    )
+      throw new GroveError(
+        "forbidden",
+        "Reconnect the browser extension.",
+        403,
+      );
+    await proofing.browserGrant(current, site, mode, generation);
+    return c.json({ success: true, data: result });
   });
   const mutation = async <T>(
     c: import("hono").Context<Environment>,
