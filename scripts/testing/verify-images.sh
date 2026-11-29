@@ -19,14 +19,23 @@ done
 prefix="grove-runtime-fixture-$$"
 images=()
 cleanup() {
-  if (( ${#images[@]} )); then docker image rm "${images[@]}" >/dev/null; fi
+  local status=$? failed=0 image
+  for image in "${images[@]}"; do
+    # A failed build can already have exported its tag. Earlier failures may
+    # leave no image, so remove only tags that actually exist, one at a time.
+    if docker image inspect "$image" >/dev/null 2>&1; then
+      docker image rm "$image" >/dev/null || failed=1
+    fi
+  done
+  if (( status != 0 )); then return "$status"; fi
+  return "$failed"
 }
 trap cleanup EXIT
 for component in "${components[@]}"; do
   image="$prefix-$component:local"
+  images+=("$image")
   docker build --platform linux/amd64 --target "$component" --tag "$image" \
     --build-arg SITE_URL=https://grovenote.app \
     --build-arg NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=pk_test_Y2xlcmstaXNvbGF0aW9uLmNsZXJrLmFjY291bnRzLmRldiQ= .
-  images+=("$image")
   node scripts/testing/container-images.mjs "$component" "$image"
 done
