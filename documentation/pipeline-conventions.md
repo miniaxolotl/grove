@@ -51,9 +51,10 @@ CI verifier retains its arguments and exit contract; a nonzero exit stops the wa
 
 Inspect the linked attempt or read failure, repair/rerun CI on the same source,
 then retry the waiting workflow. Do not substitute a newer source or bypass the
-required jobs. A timeout rejects late success and starts no new poll after its
-deadline; an already-started bounded read can finish later. No automatic CI rerun,
-promotion or publication is authorized by a wait failure.
+required jobs. A timeout rejects late success and starts no new poll, pagination
+request or job lookup after its deadline; an already-started bounded read can
+finish later. No automatic CI rerun, promotion or publication is authorized by a
+wait failure.
 
 `scripts/release/ci-wait.test.mjs` covers state/attempt eligibility, pending reruns,
 deadlines and the actual CLI with synthetic GitHub reads. These fixtures do not

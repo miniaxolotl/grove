@@ -294,9 +294,10 @@ function recordSelection(policy, candidate, pr) {
     );
 }
 
-function pages(endpoint, key) {
+function pages(endpoint, key, beforeRead) {
   const result = [];
   for (let page = 1; ; page++) {
+    beforeRead?.();
     const response = api(
       `${endpoint}${endpoint.includes("?") ? "&" : "?"}per_page=100&page=${page}`,
     );
@@ -338,7 +339,7 @@ function ciError(policy, sha, state) {
   );
 }
 
-function readCi(policy, sha) {
+function readCi(policy, sha, beforeRead) {
   if (policy.ciVerifier) {
     execFileSync(
       "bash",
@@ -359,6 +360,7 @@ function readCi(policy, sha) {
   const runs = pages(
     `repos/${policy.repository}/actions/workflows/ci.yml/runs?head_sha=${sha}`,
     "workflow_runs",
+    beforeRead,
   );
   return ciStatus(
     policy,
@@ -368,6 +370,7 @@ function readCi(policy, sha) {
       pages(
         `repos/${policy.repository}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`,
         "jobs",
+        beforeRead,
       ),
     process.env.GITHUB_RUN_ID,
   );
@@ -382,22 +385,21 @@ export function verifyCi(policy, sha) {
 export async function waitForCi(
   policy,
   sha,
-  {
-    check = () => readCi(policy, sha),
-    now = () => performance.now(),
-    wait = setTimeout,
-  } = {},
+  { check, now = () => performance.now(), wait = setTimeout } = {},
 ) {
   const deadline = now() + 45 * 60_000;
   const timeout = () =>
     new Error(
       `CI wait timed out for ${sha}; inspect exact-source CI, then retry this workflow.`,
     );
-  for (;;) {
+  const beforeRead = () => {
     if (now() >= deadline) throw timeout();
+  };
+  for (;;) {
+    beforeRead();
     // The shared read helper owns bounded transport recovery. Only an explicit
     // pending CI state may poll; provider/auth/schema exceptions must propagate.
-    const state = check();
+    const state = check ? check() : readCi(policy, sha, beforeRead);
     const remaining = deadline - now();
     if (remaining <= 0) throw timeout();
     if (state.status === "success") return state.id;
