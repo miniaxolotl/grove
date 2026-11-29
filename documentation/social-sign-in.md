@@ -40,8 +40,34 @@ Do not create a second Grove account and expect its memories to be merged.
 The production callback is `https://clerk.grovenote.app/v1/oauth_callback`.
 Check each provider's saved callback independently; changing the Clerk domain
 does not update a provider's registration. Development uses a separate Clerk
-instance. The dated registration and account-linking evidence below predates the
-domain change and does not establish acceptance on the new domain.
+instance. Keep the existing provider applications and stable identifiers; an
+identifier containing `usegrove` is not a callback URL to rename.
+
+### Verified domain state — 29 November 2026
+
+The existing Clerk production domain is `grovenote.app`; its DNS, TLS and mail
+verification report complete. All four social connections are enabled and allow
+sign-in. Their live Clerk client IDs match the saved private inventory:
+
+| Provider  | Clerk production client ID                                                                  |
+| --------- | ------------------------------------------------------------------------------------------- |
+| GitHub    | `Ov23liUu9OnmcwEZjPSY`                                                                      |
+| Google    | `913831798455-k1uv2lgpv8mffqkfp61pg4saq57mcdr3.apps.googleusercontent.com`                  |
+| Microsoft | `4772cb1f-a86c-423b-b123-a3efb67e7f4f`                                                      |
+| Apple     | `cloud.usegrove.web` (Services ID; retain the existing primary App ID `cloud.usegrove.app`) |
+
+Unauthenticated Google and Apple authorization requests reach sign-in with both
+the new callback and the legacy `https://clerk.usegrove.cloud/v1/oauth_callback`.
+An unregistered diagnostic path on the new host is rejected: Google reports
+`redirect_uri_mismatch`; Apple reports `invalid_request` / `Invalid web redirect url`.
+This supports that both callbacks are registered, not that sign-in, token exchange
+or account linking completed. It does not enumerate every allowed callback.
+
+GitHub and Microsoft also reach sign-in for the new callback, but do the same for
+the invalid control. Those unauthenticated responses cannot verify their registered
+callbacks. Current provider-console readback, Google's JavaScript origins/branding,
+Apple's private-relay sender and real-account journeys remain unverified. The
+October account-linking evidence below does not establish new-domain acceptance.
 
 ### Verify the deployed public key
 
@@ -83,38 +109,47 @@ screenshots or public verification receipts. Maintain the private Grove inventor
 Only basic identity/email scopes are needed. Grove does not request repository,
 calendar, email inbox or cloud administration access to sign users in.
 
-### Registration status (2026-10-19)
+### Private recovery inventory
 
-| Provider  | Production state                                                                                           | Registration                                                                                                           |
-| --------- | ---------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| GitHub    | Enabled; real-account sign-in and authenticated account access passed                                      | OAuth app `3944913`, client `Ov23liUu9OnmcwEZjPSY`                                                                     |
-| Google    | Enabled; External audience In production; real-account linking, cancellation and subsequent sign-in passed | Project `grove-clerk-auth-2026`, Web client `913831798455-k1uv2lgpv8mffqkfp61pg4saq57mcdr3.apps.googleusercontent.com` |
-| Microsoft | Enabled for personal and organizational accounts; existing-account connection verified                     | App `4772cb1f-a86c-423b-b123-a3efb67e7f4f`, tenant `345c25c1-c7f1-404b-b756-06f33854ab7d`                              |
-| Apple     | Enabled; existing-account connection verified; private-relay sender registered and SPF verified            | App ID `cloud.usegrove.app`, Services ID `cloud.usegrove.web`, team `Q266AQB5H8`, key `8D923PV78Q`                     |
+Doppler project `grove`, config `ops`, holds per-provider `*_OAUTH_CONFIG_JSON`
+snapshots and corresponding scalar fields. These are private recovery records,
+not runtime configuration or an automatically synchronized provider registry.
+Never copy credential values from them into source, plans or evidence.
+Matching client IDs or internally matching copies do not prove that credentials
+remain valid or that a provider's registration is current.
 
-Microsoft's client secret expires **2027-04-17**. Rotate it in Entra and Clerk
-before that date. Its saved manifest includes `email` and `xms_edov` in both ID
-and access tokens, `acceptMappedClaims`, v2 tokens, the web callback and the OpenID
-settings specified by Clerk. Declared Graph permissions are delegated `User.Read`
-and `email`. Individual organizations may require administrator consent or a
-verified Microsoft publisher before allowing their users to authorize the app.
+The 29 November readback finds stale domain metadata in that inventory:
 
-Apple's private-relay sender is `bounces+116872475@clkmail.usegrove.cloud`.
-Its Services ID and signing key are associated with Grove's own primary App ID.
+- Google's snapshot and `GOOGLE_OAUTH_REDIRECT_URIS` list only the old Clerk
+  callback, despite the new callback passing the bounded check above.
+  `GOOGLE_OAUTH_JAVASCRIPT_ORIGINS` still lists `https://usegrove.cloud`; its live
+  authorized-origin list and branding links have not been read back.
+- Apple's snapshot and `APPLE_OAUTH_RELAY_SOURCE` still list
+  `bounces+116872475@clkmail.usegrove.cloud`. This is a saved historical sender,
+  not a verified current Apple relay registration. Clerk mail verification on the
+  new domain does not establish Apple's relay authorization or inbox delivery.
+- Microsoft's saved credential expiry is **2027-04-17**. Confirm the actual expiry
+  in Entra and rotate the matching Clerk credential before that deadline; do not
+  treat the snapshot as a live validity check.
 
-Google's last verified JavaScript origin was `https://usegrove.cloud`; its External
-audience was published **In production**. Branding linked to the separately published
-homepage, [privacy policy](https://usegrove.cloud/privacy) and
-[terms](https://usegrove.cloud/terms). Current website source uses
-`support@grovenote.app` as the public support contact; publication follows the
-normal release process. Update the provider origin and branding links to
-`https://grovenote.app` during the coordinated cutover; source changes do not
-update Google's console. Its contact is recorded in the private inventory.
+Before using these records for recovery or reconciling them:
 
-Google declares only `openid`, `https://www.googleapis.com/auth/userinfo.email`
-and `https://www.googleapis.com/auth/userinfo.profile`. The live authorization
-request uses those same scopes, the dedicated Grove client and the exact Clerk
-callback above. Google lists zero sensitive or restricted scopes.
+1. Read the existing application's authoritative provider settings. Confirm the
+   full callback list, Google's JavaScript origins and branding/legal links, and
+   Apple's relay sender. Do not replace provider settings with an old snapshot.
+2. Preserve stable application/client IDs and deliberately retained legacy
+   callbacks. Do not infer that any old-domain value is either required or safe to
+   remove solely from the callback probes.
+3. Update the JSON snapshot and corresponding scalar fields together from the
+   verified settings, preserving credentials and unrelated fields. Read both back;
+   record the verification date and remaining limits without secret values.
+4. Verify real sign-in, existing-account linking and Apple relay delivery separately
+   using the matrix below. Updating a recovery record does not complete these checks.
+
+Current public branding destinations are `https://grovenote.app`,
+`https://grovenote.app/privacy` and `https://grovenote.app/terms`; support is
+`support@grovenote.app`. Verify their saved provider values instead of assuming
+that the working website or its legacy redirects updated the provider console.
 
 ## Verification and delivery
 
@@ -136,26 +171,12 @@ real-provider OAuth. Keep completion evidence explicit in the execution status.
 
 ### Historical account-linking evidence — October 2026
 
-The Settings UI passed website lint, type checks, production build and the
-19-test browser/accessibility suite. All four providers appear on live sign-in
-and sign-up. GitHub's real-account sign-in is verified. The existing account now
-reports verified connections for Google, Microsoft, Apple and GitHub.
-
-Google's production verification passed:
-
-- Cancelling Google consent preserved the signed-in account and displayed the
-  incomplete connection as needing verification.
-- Completing account re-verification and Google consent linked the Google identity
-  to the original Clerk user and Grove account.
-- Signing out and signing back in through Google returned to `/app` with those
-  same identifiers. Authenticated `/api/grove/me` and private memory search both
-  returned 200; the original zero-item memory collection was unchanged.
-
-Hosting PR #7 and social-login PR #8 are merged into `development`. The website
-branch retains their hosting configuration, connected-account panel and completed
-Google verification alongside the Sprout identity and Settings retry handling.
-The policy pages are live. Google activation is instance configuration and does
-not require another website deployment.
+The [preserved registration and account-linking record](https://github.com/miniaxolotl/grove/blob/0967b7c11bea458bf915c0cc0db3729930bca8cb/documentation/social-sign-in.md)
+documents the October setup, provider identifiers, credential-expiry inventory
+and real-account checks before the domain cutover. Those checks covered Google
+cancellation/linking/subsequent sign-in and verified connections for all four
+providers on the existing account. They are historical evidence, not current
+provider-console, new-domain login or Apple relay-delivery acceptance.
 
 Provider instructions: [GitHub](https://clerk.com/docs/guides/configure/auth-strategies/social-connections/github),
 [Google](https://clerk.com/docs/guides/configure/auth-strategies/social-connections/google),
