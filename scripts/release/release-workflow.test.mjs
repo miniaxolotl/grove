@@ -19,20 +19,10 @@ test("source release guards intent and preserves its authenticated generated-PR 
     text,
     /github.repository == '[^']+' && github.ref == 'refs\/heads\/development' && github.ref_protected == true/,
   );
-  const fern = JSON.parse(readFileSync("package.json", "utf8")).name === "fern";
-  if (fern) {
-    assert.match(text, /token: \$\{\{ secrets.RELEASE_PLEASE_TOKEN \}\}/);
-    assert.match(text, /RELEASE_PLEASE_TOKEN must be provisioned/);
-    assert.doesNotMatch(text, /contents: write/);
-  } else {
-    assert.match(
-      text,
-      /contents: write\s+pull-requests: write\s+actions: write/,
-    );
-    assert.match(text, /token: \$\{\{ github.token \}\}/);
-    assert.doesNotMatch(text, /secrets\.RELEASE_PLEASE_TOKEN/);
-    assert.match(text, /run: node scripts\/release\/dispatch-ci.mjs/);
-  }
+  assert.match(text, /contents: write\s+pull-requests: write\s+actions: write/);
+  assert.match(text, /token: \$\{\{ github.token \}\}/);
+  assert.doesNotMatch(text, /secrets\.RELEASE_PLEASE_TOKEN/);
+  assert.match(text, /run: node scripts\/release\/dispatch-ci.mjs/);
   assert.match(text, /fetch-depth: 0/);
   assert.ok(
     text.indexOf("actions/checkout@") <

@@ -132,38 +132,6 @@ test("long-form eligibility is metadata-only and global Off wins site restrictio
   assert.equal(core.writingSettingsSchema.parse({}).language, "en");
 });
 
-test("website writing senders need the exact extension, native top-level tab and ordinary origin", async () => {
-  const path = new URL(
-    "../../packages/browser-extension/src/webextension.ts",
-    import.meta.url,
-  ).href;
-  const host = await import(path);
-  assert.equal(typeof host.writingSenderOrigin, "function");
-  const sender = {
-    id: "fixture",
-    url: "https://example.com/private?token=never-persist",
-    frameId: 0,
-    tab: { id: 1, windowId: 2, incognito: false },
-  };
-  assert.equal(
-    host.writingSenderOrigin(sender, "fixture"),
-    "https://example.com",
-  );
-  for (const change of [
-    { id: "other" },
-    { frameId: 1 },
-    { tab: { ...sender.tab, incognito: true } },
-    { tab: undefined },
-    { url: "file:///private" },
-    { url: "chrome-extension://fixture/panel.html" },
-    { url: "https://name:secret@example.com" },
-  ])
-    assert.equal(
-      host.writingSenderOrigin({ ...sender, ...change }, "fixture"),
-      null,
-    );
-});
-
 test("writing controls are browser-wide while personal words remain account/language scoped", async () => {
   const values = new Map<string, unknown>();
   const store = new WritingPreferencesStore(

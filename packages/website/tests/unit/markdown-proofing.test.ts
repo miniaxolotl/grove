@@ -1,10 +1,11 @@
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorState } from "@codemirror/state";
-import { expect, test } from "@playwright/test";
+import { test } from "node:test";
+import { expect } from "@playwright/test";
 import {
   projectMarkdownParagraph,
   protectMarkdownIssues,
-} from "../src/lib/writing/markdown-proofing";
+} from "../../src/lib/writing/markdown-proofing";
 
 function editor(doc: string) {
   return EditorState.create({

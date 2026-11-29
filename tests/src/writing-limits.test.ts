@@ -2,18 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { createDatabase, tenant } from "@lib/database";
-import {
-  MemoryService,
-  runTask,
-  configureBillingQuotas,
-} from "@lib/memory";
+import { MemoryService, runTask, configureBillingQuotas } from "@lib/memory";
 import { resourceUsage } from "../../lib/memory/src/billing-quotas.ts";
 import { resourceLimits } from "@lib/shared/billing";
 import { Authentication } from "../../packages/api/src/auth.ts";
 import type { Principal } from "@lib/shared/contracts";
 import * as writing from "../../lib/memory/src/writing-jobs.ts";
 
-test("AI rewrites consume a dedicated writing allowance with daily and monthly caps", async (t) => {
+test("writing allowance lifecycle separates metrics, free replay, exhaustion and account isolation", async (t) => {
   assert.equal(typeof writing.WritingTools, "function");
   const url = process.env.TEST_DATABASE_URL!;
   assert.ok(
@@ -123,6 +119,8 @@ test("AI rewrites consume a dedicated writing allowance with daily and monthly c
   }
 
   try {
+    // One sequential lifecycle: the first two completed requests exhaust this
+    // account. Later substeps intentionally verify that state and its isolation.
     await t.test(
       "fresh rewrites consume writing, never assistance",
       async () => {
@@ -134,10 +132,6 @@ test("AI rewrites consume a dedicated writing allowance with daily and monthly c
         assert.equal(await runTask(worker, handlers, { id: input.id }), true);
         assert.equal((await api.get(client, input.id)).status, "completed");
         const rows = await actionRows(owner.accountId);
-        console.log(
-          "DEBUG usage:",
-          JSON.stringify((await usage(owner.accountId))?.metrics?.writing),
-        );
         assert.ok(
           rows.some(
             (row) => row.metric === "writing" && row.status === "completed",
@@ -156,25 +150,22 @@ test("AI rewrites consume a dedicated writing allowance with daily and monthly c
       },
     );
 
-    await t.test(
-      "reopening the same completed request is free",
-      async () => {
-        const client = await makeClient(owner);
-        const policy = (await api.describe(client)).policy;
-        await api.consent(client, { policy, accepted: true });
-        const input = request();
-        await api.request(client, input);
-        await runTask(worker, handlers, { id: input.id });
-        const before = (await actionRows(owner.accountId)).length;
-        const reopened = await api.request(client, input);
-        assert.equal(reopened.status, "completed");
-        assert.equal(
-          (await actionRows(owner.accountId)).length,
-          before,
-          "replay must not reserve another action",
-        );
-      },
-    );
+    await t.test("reopening the same completed request is free", async () => {
+      const client = await makeClient(owner);
+      const policy = (await api.describe(client)).policy;
+      await api.consent(client, { policy, accepted: true });
+      const input = request();
+      await api.request(client, input);
+      await runTask(worker, handlers, { id: input.id });
+      const before = (await actionRows(owner.accountId)).length;
+      const reopened = await api.request(client, input);
+      assert.equal(reopened.status, "completed");
+      assert.equal(
+        (await actionRows(owner.accountId)).length,
+        before,
+        "replay must not reserve another action",
+      );
+    });
 
     await t.test(
       "monthly writing quota rejects with a reset date",
@@ -185,48 +176,31 @@ test("AI rewrites consume a dedicated writing allowance with daily and monthly c
         // Account already used its 2 monthly rewrites above; the next fresh
         // request must fail while cached reopen stays free.
         const rejected = request();
-        const error = await api
-          .request(client, rejected)
-          .then(
-            () => null,
-            (failure: unknown) => failure,
-          );
+        const error = await api.request(client, rejected).then(
+          () => null,
+          (failure: unknown) => failure,
+        );
         assert.ok(error && typeof error === "object");
-        assert.equal(
-          (error as { code?: string }).code,
-          "usage_limit",
-        );
-        const resetAt = new Date(
-          (error as { resetAt?: string }).resetAt!,
-        );
+        assert.equal((error as { code?: string }).code, "usage_limit");
+        const resetAt = new Date((error as { resetAt?: string }).resetAt!);
         const firstOfNextMonth = new Date(
-          Date.UTC(
-            resetAt.getUTCFullYear(),
-            resetAt.getUTCMonth(),
-            1,
-          ),
+          Date.UTC(resetAt.getUTCFullYear(), resetAt.getUTCMonth(), 1),
         );
         assert.equal(resetAt.getTime(), firstOfNextMonth.getTime());
-        assert.match(
-          (error as Error).message,
-          /writing allowance is reached/,
-        );
+        assert.match((error as Error).message, /writing allowance is reached/);
       },
     );
 
-    await t.test(
-      "quotas are per account",
-      async () => {
-        const second = await makeOwner();
-        const client = await makeClient(second);
-        const policy = (await api.describe(client)).policy;
-        await api.consent(client, { policy, accepted: true });
-        const input = request();
-        assert.equal((await api.request(client, input)).status, "queued");
-        assert.equal(await runTask(worker, handlers, { id: input.id }), true);
-        assert.equal((await api.get(client, input.id)).status, "completed");
-      },
-    );
+    await t.test("quotas are per account", async () => {
+      const second = await makeOwner();
+      const client = await makeClient(second);
+      const policy = (await api.describe(client)).policy;
+      await api.consent(client, { policy, accepted: true });
+      const input = request();
+      assert.equal((await api.request(client, input)).status, "queued");
+      assert.equal(await runTask(worker, handlers, { id: input.id }), true);
+      assert.equal((await api.get(client, input.id)).status, "completed");
+    });
   } finally {
     await db.destroy();
     await worker.destroy();
@@ -242,8 +216,7 @@ test(
     const url = process.env.TEST_DATABASE_URL!;
     const migrationUrl = process.env.TEST_MIGRATION_DATABASE_URL!;
     const ownerDb = createDatabase(migrationUrl),
-      database =
-        `grove_writing_daily_${randomUUID().replaceAll("-", "")}_test`;
+      database = `grove_writing_daily_${randomUUID().replaceAll("-", "")}_test`;
     await ownerDb.raw("CREATE DATABASE ??", [database]);
     const target = (value: string) => {
       const parsed = new URL(value);

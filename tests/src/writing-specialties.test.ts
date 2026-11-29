@@ -59,14 +59,11 @@ for (const [field, prose, typo, correction] of [
       (await checker.check(prose, settings)).issues.map((i) => i.original),
       [],
     );
+    const issues = (await checker.check(typo, settings)).issues;
     assert.deepEqual(
-      (await checker.check(typo, settings)).issues.map((i) => i.original),
+      issues.map((i) => i.original),
       [typo],
     );
-    assert.ok(
-      (await checker.check(typo, settings)).issues[0].replacements.includes(
-        correction,
-      ),
-    );
+    assert.ok(issues[0].replacements.includes(correction));
   });
 }

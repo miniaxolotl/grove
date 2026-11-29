@@ -16,7 +16,16 @@ const { default: AxeBuilder } = require("@axe-core/playwright");
 const accountId = "00000000-0000-4000-a000-000000000001",
   connectionId = "00000000-0000-4000-a000-000000000002";
 
-for (const target of ["chrome", "edge"])
+// Chrome and Edge share the Chromium adapter. Default CI exercises the shared
+// journey once; package-specific installed startup/capture lives in smoke tests.
+// Explicit full-target or branded-browser qualification retains the old matrix.
+const targets =
+  process.env.EXTENSION_FULL_TARGETS === "1" ||
+  process.env.EXTENSION_CHROME_BINARY ||
+  process.env.EXTENSION_EDGE_BINARY
+    ? ["chrome", "edge"]
+    : ["chrome"];
+for (const target of targets)
   test(`installed ${target} package runs capture, recall, context and recovery with synthetic HTTP responses`, async () => {
     const directory = await mkdtemp(
       join(

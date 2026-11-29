@@ -49,7 +49,7 @@ test("corrects a decomposed typo at its literal UTF-16 span", async () => {
   );
 });
 
-test("transposition ranking honors the shipped affix's NOSUGGEST flag", async () => {
+test("transposition suggestions include the correction without offensive alternatives", async () => {
   const suggestions = (await checker.check("hsit", settings)).issues[0]
     .replacements;
   assert.ok(suggestions.includes("hist"));

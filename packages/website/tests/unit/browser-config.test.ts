@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import relationships from "../../playwright.relationships-webkit.config";
+import qualification from "../../playwright.qualification-webkit.config";
+import main from "../../playwright.config";
+import readers from "../../playwright.shared-reader.config";
+import hosted from "../../playwright.hosted-chat-webkit.config";
+import { fixtureServers } from "../../playwright.fixtures";
+
+test("relationships WebKit starts only its dashboard fixture with matching readiness", () => {
+  const servers = Array.isArray(relationships.webServer)
+    ? relationships.webServer
+    : [relationships.webServer];
+  assert.equal(servers.length, 1);
+  assert.equal(servers[0]?.command, "node tests/fixtures/dashboard-server.mjs");
+  assert.equal(
+    servers[0]?.url,
+    `http://127.0.0.1:${process.env.DASHBOARD_TEST_PORT || 3101}`,
+  );
+  assert.equal(servers[0]?.reuseExistingServer, false);
+  assert.equal(relationships.use?.browserName, "webkit");
+  assert.equal(relationships.use?.isMobile, true);
+  assert.equal(relationships.testMatch, "workspace.spec.ts");
+});
+
+test("browser routes use named fixture roles, unique readiness and separate unit discovery", () => {
+  assert.deepEqual(main.webServer, Object.values(fixtureServers));
+  assert.equal(hosted.webServer, fixtureServers.dashboard);
+  assert.deepEqual(readers.webServer, [
+    fixtureServers.sharing,
+    fixtureServers.website,
+  ]);
+  assert.deepEqual(qualification.webServer, [
+    fixtureServers.sharing,
+    fixtureServers.website,
+    fixtureServers.dashboard,
+  ]);
+  for (const config of [main, readers, hosted, relationships, qualification]) {
+    assert.equal(config.testIgnore, "**/unit/**");
+    const servers = [config.webServer]
+      .flat()
+      .filter((server) => server !== undefined);
+    assert.equal(
+      new Set(servers.map((server) => server.url)).size,
+      servers.length,
+    );
+  }
+  assert.equal(qualification.retries, 0);
+  assert.equal(qualification.use?.browserName, "webkit");
+  assert.deepEqual(
+    qualification.projects?.map((project) => project.name),
+    ["workspace", "dashboard", "connections", "public-sharing"],
+  );
+});
