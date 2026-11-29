@@ -9,7 +9,7 @@ contracts synchronized when updating them.
 | ------------- | -------------- | ------------------------------------------------------------------------------------ |
 | `ci.yml`      | CI             | Validate source or admit a frozen promotion; finish with `CI Gate`                   |
 | `release.yml` | Source Release | Release Please on development; Grove automatically prepares the frozen production PR |
-| `deploy.yml`  | Deploy         | Grove production: `candidate` → `publish` → `deploy` → `website`                     |
+| `deploy.yml`  | Deploy         | Grove production: `candidate` → `migrate` → `publish` → `deploy` → `website`         |
 
 Fern delivers through `stage-release.yml` (images and production services), Xcode
 Cloud (eligible TestFlight), and `store-release.yml` (prepare the accepted build).
@@ -82,6 +82,9 @@ the intended workflow identity, not an operator's CLI token:
 - Development PRs classify dependency families and strictly require selected jobs;
   full source push/manual evidence qualifies frozen promotion reuse. Unknown diffs
   select all; malformed/missing selected results never count as successful skips.
+- Grove's `CI Gate` also requires successful documentation validation on every CI run,
+  including docs-only PRs and source-file deletions. Documentation is a mandatory
+  control dependency, not a selectable runtime lane.
 - Browser/Next cache saves are limited to successful non-PR protected-ref runs.
   Common action pins, checkout credentials and bounded read/bootstrap behavior
   are enforced by `scripts/ci` contracts shared across the four repositories.
@@ -140,9 +143,16 @@ These fences are not atomic provider locks or automatic rollback. Automatic
 last-good recovery, desired-state reconciliation, alerts and hosted failure/drain
 drills remain unqualified; use the explicit [operator recovery](deploy.md).
 
-`documentation.yml` independently checks parsed local documentation links/anchors
-with a read-only token on relevant PRs, including stacked bases. It has no publishing
-permissions and does not change main CI's selected-job inventory or promotion reuse.
+Grove CI calls the reusable `documentation.yml` checker with a read-only token. Ordinary
+development/production PRs and pushes have one documentation invocation through CI;
+there is no separate path-filtered required check that can remain absent. Standalone
+documentation events cover relevant stacked PRs outside those base branches and
+manual checks. They do not authorize publication or replace source/provenance checks.
+
+`scripts/ci/documentation-gate.test.mjs` verifies docs-only gate failure, the actual
+gate CLI, reusable-workflow wiring and nonduplicated standalone triggers. Existing
+parser tests still verify files, images and anchors; a successful link check does
+not establish that the prose or deployed behavior is correct.
 
 ## Grove feature-stack admission
 
