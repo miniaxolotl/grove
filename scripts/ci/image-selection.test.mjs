@@ -168,6 +168,55 @@ test("actual image scope CLI emits only validated constant scope values", () => 
   }
 });
 
+test("image scope appends validated GitHub output and leaves it untouched on invalid input", () => {
+  const directory = mkdtempSync(join(tmpdir(), "grove-image-output-"));
+  const output = join(directory, "github-output");
+  try {
+    writeFileSync(output, "existing=preserved\n");
+    let expected = "existing=preserved\n";
+    for (const [paths, value] of [
+      [["packages/website/next.config.ts"], "website"],
+      [["Dockerfile"], "full"],
+      [["documentation/README.md"], "none"],
+    ]) {
+      const result = spawnSync(
+        process.execPath,
+        ["scripts/ci/selection.mjs", "image-scope"],
+        {
+          encoding: "utf8",
+          timeout: 10_000,
+          env: {
+            ...process.env,
+            GITHUB_OUTPUT: output,
+            SELECTION_JSON: JSON.stringify(selection.classify(policy, paths)),
+          },
+        },
+      );
+      assert.equal(result.status, 0, result.stderr);
+      expected += `scope=${value}\n`;
+      assert.equal(readFileSync(output, "utf8"), expected);
+    }
+    const result = spawnSync(
+      process.execPath,
+      ["scripts/ci/selection.mjs", "image-scope"],
+      {
+        encoding: "utf8",
+        timeout: 10_000,
+        env: {
+          ...process.env,
+          GITHUB_OUTPUT: output,
+          SELECTION_JSON: '{"image":"website\\nscope=full"}',
+        },
+      },
+    );
+    assert.equal(result.status, 1);
+    assert.equal(result.stdout, "");
+    assert.equal(readFileSync(output, "utf8"), expected);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 test("actual classifier reads deleted website inputs and both sides of a cross-family rename", () => {
   const directory = mkdtempSync(join(tmpdir(), "grove-image-diff-"));
   const git = (...args) =>
@@ -231,14 +280,16 @@ test("actual classifier reads deleted website inputs and both sides of a cross-f
   }
 });
 
-function shellFixture(args, check, failure = "") {
+function shellFixture(args, check, failure = {}) {
   const directory = mkdtempSync(join(tmpdir(), "grove-image-selection-"));
   const bin = join(directory, "bin");
   const scripts = join(directory, "scripts", "testing");
   const log = join(directory, "calls.jsonl");
+  const state = join(directory, "images.json");
   mkdirSync(bin);
   mkdirSync(scripts, { recursive: true });
   writeFileSync(log, "");
+  writeFileSync(state, "[]");
   copyFileSync(
     new URL("../testing/verify-images.sh", import.meta.url),
     join(scripts, "verify-images.sh"),
@@ -253,6 +304,24 @@ const name = path.basename(process.argv[1]);
 const args = process.argv.slice(2);
 fs.appendFileSync(process.env.FIXTURE_LOG, JSON.stringify({name,args}) + "\\n");
 if(name === "node" && args[1] === process.env.FAIL_COMPONENT) process.exit(1);
+if(name === "docker") {
+  let images = JSON.parse(fs.readFileSync(process.env.FIXTURE_IMAGES));
+  if(args[0] === "build") {
+    const component = args[args.indexOf("--target") + 1];
+    const fails = component === process.env.FAIL_BUILD;
+    if(!fails || process.env.EXPORT_BEFORE_FAILURE === "true")
+      images.push(args[args.indexOf("--tag") + 1]);
+    fs.writeFileSync(process.env.FIXTURE_IMAGES, JSON.stringify(images));
+    if(fails) process.exit(42);
+  }
+  if(args[0] === "image" && args[1] === "inspect")
+    process.exit(images.includes(args[2]) ? 0 : 1);
+  if(args[0] === "image" && args[1] === "rm") {
+    if(args.slice(2).some(image => image.includes("-" + process.env.FAIL_CLEANUP + ":"))) process.exit(43);
+    images = images.filter(image => !args.slice(2).includes(image));
+    fs.writeFileSync(process.env.FIXTURE_IMAGES, JSON.stringify(images));
+  }
+}
 `,
       { mode: 0o700 },
     );
@@ -268,7 +337,11 @@ if(name === "node" && args[1] === process.env.FAIL_COMPONENT) process.exit(1);
           ...process.env,
           PATH: `${bin}${delimiter}${process.env.PATH}`,
           FIXTURE_LOG: log,
-          FAIL_COMPONENT: failure,
+          FIXTURE_IMAGES: state,
+          FAIL_COMPONENT: failure.runtime ?? "",
+          FAIL_BUILD: failure.build ?? "",
+          EXPORT_BEFORE_FAILURE: String(failure.exported ?? false),
+          FAIL_CLEANUP: failure.cleanup ?? "",
         },
       },
     );
@@ -277,7 +350,7 @@ if(name === "node" && args[1] === process.env.FAIL_COMPONENT) process.exit(1);
       .split("\n")
       .filter(Boolean)
       .map((line) => JSON.parse(line));
-    check(result, calls);
+    check(result, calls, JSON.parse(readFileSync(state, "utf8")));
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -306,11 +379,10 @@ test("actual runtime shell builds and smokes only requested targets, preserving 
         expected,
       );
       const cleanup = calls.filter(
-        (call) => call.name === "docker" && call.args[0] === "image",
+        (call) => call.name === "docker" && call.args[1] === "rm",
       );
-      assert.equal(cleanup.length, 1);
       assert.deepEqual(
-        cleanup[0].args.slice(2),
+        cleanup.flatMap(({ args }) => args.slice(2)),
         builds.map(({ args }) => args[args.indexOf("--tag") + 1]),
       );
     });
@@ -336,8 +408,50 @@ test("runtime shell rejects every invalid target before Docker effects and clean
       assert.equal(calls.at(-1).args[0], "image");
       assert.equal(calls.at(-1).args[1], "rm");
     },
-    "website",
+    { runtime: "website" },
   );
+});
+
+test("runtime shell removes images exported by a failed build and preserves its failure", () => {
+  for (const exported of [false, true])
+    shellFixture(
+      ["website", "api", "mcp"],
+      (result, calls, remaining) => {
+        assert.equal(result.status, 42, result.stderr);
+        assert.deepEqual(
+          remaining,
+          [],
+          "Partial builds must not leave fixture tags",
+        );
+        assert.equal(calls.filter(({ args }) => args[0] === "build").length, 2);
+        assert.deepEqual(
+          calls
+            .filter(({ name }) => name === "node")
+            .map(({ args }) => args[1]),
+          ["website"],
+        );
+      },
+      { build: "api", exported },
+    );
+});
+
+test("runtime cleanup attempts every image after a removal fails without masking build failure", () => {
+  for (const build of ["", "mcp"])
+    shellFixture(
+      ["website", "api", "mcp"],
+      (result, calls, remaining) => {
+        assert.equal(result.status, build ? 42 : 1, result.stderr);
+        const removals = calls.filter(({ args }) => args[1] === "rm");
+        assert.equal(
+          removals.length,
+          3,
+          "One failed removal must not prevent the others",
+        );
+        assert.equal(remaining.length, 1);
+        assert.match(remaining[0], /-website:local$/);
+      },
+      { build, exported: true, cleanup: "website" },
+    );
 });
 
 test("workflow uses validated scope to keep full source checks and narrow website-only runtime checks", () => {
