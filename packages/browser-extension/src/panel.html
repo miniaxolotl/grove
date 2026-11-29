@@ -249,6 +249,47 @@
           </details>
           <p id="writing-settings-status" class="small muted" role="status"></p>
         </section>
+        <section class="settings-section" aria-labelledby="enhanced-title">
+          <h2 id="enhanced-title">Enhanced checks</h2>
+          <p class="muted small" id="enhanced-privacy">
+            Send the paragraph at your cursor to Grove’s private spelling and
+            grammar checker. Text is processed briefly, not saved. Turning this
+            off cannot recall text already sent. Local checks stay on your
+            device.
+          </p>
+          <label for="enhanced-target">Where to check</label>
+          <select id="enhanced-target">
+            <option value="editor">Notes in this extension</option>
+            <option value="site">Current website only</option>
+          </select>
+          <p id="enhanced-scope" class="small muted"></p>
+          <label class="writing-option"
+            ><span>Allow enhanced checks here</span>
+            <input
+              id="enhanced-enabled"
+              type="checkbox"
+              role="switch"
+              aria-describedby="enhanced-privacy enhanced-scope"
+              disabled
+            />
+          </label>
+          <label class="writing-option"
+            ><span>Also check as I type</span>
+            <input
+              id="enhanced-automatic"
+              type="checkbox"
+              role="switch"
+              aria-describedby="enhanced-privacy"
+              disabled
+            />
+          </label>
+          <p id="enhanced-status" class="small muted" role="status">
+            Sign in to use enhanced checks.
+          </p>
+          <button id="enhanced-refresh" class="quiet" type="button">
+            Refresh enhanced checks
+          </button>
+        </section>
         <section
           id="ai-settings"
           class="settings-section"
@@ -318,8 +359,8 @@
         <section class="settings-section" aria-labelledby="privacy-title">
           <h2 id="privacy-title">Privacy</h2>
           <p class="muted">
-            Spelling and grammar stay on your device. You choose what to save or
-            share.
+            Basic checks stay on your device. Enhanced checks send one paragraph
+            only after you allow them. You choose what to save or share.
           </p>
         </section>
         <div id="signout-settings" hidden>

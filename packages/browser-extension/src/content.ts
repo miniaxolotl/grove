@@ -12,6 +12,7 @@ import {
   type WritingAvailability,
 } from "@lib/shared/writing-assistance";
 import { PROOFING_CONTENT_MAX } from "@lib/shared/limits";
+import { checkEnhanced } from "./writing/enhanced.ts";
 
 const environment = globalThis as typeof globalThis & {
   groveWritingInstalled?: boolean;
@@ -83,6 +84,33 @@ if (!environment.groveWritingInstalled) {
           complete: result.complete && text.length <= PROOFING_CONTENT_MAX,
         };
       },
+      enhanced: (text, at, revision, mode, signal) =>
+        checkEnhanced(
+          text,
+          at,
+          revision,
+          settings,
+          async (input) => {
+            const id = crypto.randomUUID();
+            const cancel = () => {
+              void rpc("writingEnhancedCancel", { id }).catch(() => {});
+            };
+            signal.throwIfAborted();
+            signal.addEventListener("abort", cancel, { once: true });
+            try {
+              const result = await rpc("writingEnhancedCheck", {
+                id,
+                input,
+                mode,
+              });
+              signal.throwIfAborted();
+              return result;
+            } finally {
+              signal.removeEventListener("abort", cancel);
+            }
+          },
+          () => rpc<boolean>("writingEnhancedEligible", { mode }),
+        ),
       tools: {
         availability: () => (binding ? tools : unavailableWriting),
         consent: async (accepted) => {

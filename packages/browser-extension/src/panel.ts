@@ -10,6 +10,7 @@ import { userMessage } from "./messages.ts";
 import { copyText } from "./writing/clipboard.ts";
 import { nativeBrowser as host, extensionConfig } from "./webextension.ts";
 import { WritingController } from "./writing/controller.ts";
+import { checkEnhanced } from "./writing/enhanced.ts";
 import {
   WritingReview,
   reviewStyle,
@@ -42,6 +43,108 @@ type Preferences = { enabled: boolean; theme: "system" | "light" | "dark" };
 let preferences: Preferences = { enabled: true, theme: "system" };
 let configuring = false;
 let writingPreferences: WritingPreferences | undefined;
+type EnhancedState = {
+  site: string;
+  enabled: boolean;
+  automatic: boolean;
+  available?: boolean;
+};
+let enhancedState: EnhancedState | undefined,
+  enhancedEpoch = 0,
+  enhancedSaving = false;
+function paintEnhanced() {
+  const enabled = $<HTMLInputElement>("enhanced-enabled"),
+    automatic = $<HTMLInputElement>("enhanced-automatic");
+  if (!enhancedSaving) {
+    enabled.checked = enhancedState?.enabled ?? false;
+    automatic.checked = enhancedState?.automatic ?? false;
+  }
+  enabled.disabled =
+    enhancedSaving ||
+    !state ||
+    !enhancedState ||
+    (enhancedState.available === false && !enhancedState.enabled);
+  automatic.disabled =
+    enabled.disabled ||
+    !enhancedState?.enabled ||
+    enhancedState.available === false;
+  $<HTMLSelectElement>("enhanced-target").disabled = enhancedSaving;
+  $("enhanced-scope").textContent =
+    enhancedState?.site === "grove-extension-editor"
+      ? "Only notes written in this extension."
+      : (enhancedState?.site ?? "");
+}
+async function refreshEnhanced() {
+  if (enhancedSaving) return;
+  const epoch = ++enhancedEpoch;
+  enhancedState = undefined;
+  paintEnhanced();
+  if (!state) {
+    $("enhanced-status").textContent = "Sign in to use enhanced checks.";
+    return;
+  }
+  $("enhanced-status").textContent = "Checking availability…";
+  try {
+    const result = await rpc<EnhancedState>("writingEnhancedState", {
+      target: $<HTMLSelectElement>("enhanced-target").value,
+    });
+    if (epoch !== enhancedEpoch) return;
+    enhancedState = result;
+    $("enhanced-status").textContent =
+      result.available === false
+        ? "Enhanced checks are currently unavailable."
+        : result.enabled
+          ? result.automatic
+            ? "Enhanced checks are on as you type."
+            : "Use Check writing to check a paragraph."
+          : "Off. Local checks are unchanged.";
+  } catch (error) {
+    if (epoch === enhancedEpoch)
+      $("enhanced-status").textContent = userMessage(
+        error,
+        "Couldn’t load enhanced checks. Try again.",
+      );
+  } finally {
+    if (epoch === enhancedEpoch) paintEnhanced();
+  }
+}
+async function saveEnhanced(automaticChanged: boolean) {
+  if (!enhancedState || enhancedSaving) return;
+  const enabled = $<HTMLInputElement>("enhanced-enabled").checked;
+  const consent = {
+    enabled,
+    automatic:
+      enabled &&
+      automaticChanged &&
+      $<HTMLInputElement>("enhanced-automatic").checked,
+  };
+  enhancedSaving = true;
+  const epoch = ++enhancedEpoch;
+  paintEnhanced();
+  $("enhanced-status").textContent = "Saving…";
+  try {
+    const result = await rpc<EnhancedState>("writingEnhancedConsent", {
+      target: $<HTMLSelectElement>("enhanced-target").value,
+      expectedSite: enhancedState.site,
+      consent,
+    });
+    if (epoch !== enhancedEpoch) return;
+    enhancedState = result;
+    $("enhanced-status").textContent = result.enabled
+      ? "Enhanced checks allowed here."
+      : "Enhanced checks are off here.";
+    writingController.refresh();
+  } catch {
+    if (epoch === enhancedEpoch) {
+      enhancedState = undefined;
+      $("enhanced-status").textContent =
+        "Change not confirmed. Refresh to check.";
+    }
+  } finally {
+    enhancedSaving = false;
+    paintEnhanced();
+  }
+}
 let visibleWords = 10;
 const writingController = new WritingController(
   $<HTMLTextAreaElement>("note"),
@@ -54,6 +157,35 @@ const writingController = new WritingController(
         preferences.enabled && !!state && approved(),
       ),
     check: (text) => rpc("writingCheck", { text }),
+    enhanced: (text, at, revision, mode, signal) =>
+      checkEnhanced(
+        text,
+        at,
+        revision,
+        writingPreferences!.settings,
+        async (input) => {
+          const id = crypto.randomUUID();
+          const cancel = () => {
+            void rpc("writingEnhancedCancel", { id }).catch(() => {});
+          };
+          signal.throwIfAborted();
+          signal.addEventListener("abort", cancel, { once: true });
+          try {
+            const result = await rpc("writingEnhancedCheck", {
+              id,
+              input,
+              mode,
+              target: "editor",
+            });
+            signal.throwIfAborted();
+            return result;
+          } finally {
+            signal.removeEventListener("abort", cancel);
+          }
+        },
+        () =>
+          rpc<boolean>("writingEnhancedEligible", { mode, target: "editor" }),
+      ),
     tools: {
       availability: () => state?.identity.writingTools ?? unavailableWriting,
       consent: async (accepted) => {
@@ -315,6 +447,7 @@ function paintWriting() {
   writingController.refresh();
 }
 function paintAiSettings() {
+  paintEnhanced();
   const tools = state?.identity.writingTools;
   $("ai-settings").hidden = !state;
   $("ai-settings-status").textContent = !preferences.enabled
@@ -546,6 +679,7 @@ function show(next: string) {
     siteReviewEpoch++;
     siteReview.set(null);
   }
+  if (next === "settings" && switched) void refreshEnhanced();
 }
 function paintPreferences(next: Preferences) {
   const turningOff = preferences.enabled && !next.enabled;
@@ -851,6 +985,7 @@ async function refresh(resumeAutosave = true) {
   await loadInbox();
   writingPreferences = await rpc<WritingPreferences>("writingState");
   paintWriting();
+  if (view === "settings") void refreshEnhanced();
 }
 async function loadInbox() {
   const items = await rpc<Inbox[]>("inbox");
@@ -1342,6 +1477,9 @@ on("notebooks-more", async () => {
   updateNotebooks(page.items, true);
 });
 function clearSessionView() {
+  enhancedEpoch++;
+  enhancedState = undefined;
+  $("enhanced-status").textContent = "Sign in to use enhanced checks.";
   cancelAutosave();
   sessionEpoch++;
   view = "capture";
@@ -1432,8 +1570,14 @@ host.storage.onChanged.addListener((changes, area) => {
   if (entry?.newValue) notice("Couldn’t prepare that note. Try again.");
 });
 host.tabs.onActivated.addListener((info) => {
-  if (info.windowId === windowId)
+  if (info.windowId === windowId) {
+    if (
+      view === "settings" &&
+      $<HTMLSelectElement>("enhanced-target").value === "site"
+    )
+      void refreshEnhanced();
     void followSource().catch(() => notice("Couldn’t update page details."));
+  }
 });
 window.addEventListener("focus", () => {
   if (state && preferences.enabled && !approved() && !$("approval").hidden)
@@ -1446,8 +1590,15 @@ host.tabs.onUpdated.addListener((_id, changes, tab) => {
     (changes.url !== undefined ||
       changes.title !== undefined ||
       changes.status === "complete")
-  )
+  ) {
+    if (
+      view === "settings" &&
+      changes.url !== undefined &&
+      $<HTMLSelectElement>("enhanced-target").value === "site"
+    )
+      void refreshEnhanced();
     void followSource().catch(() => notice("Couldn’t update page details."));
+  }
 });
 $<HTMLAnchorElement>("home").href = extensionConfig.siteOrigin;
 for (const link of document.querySelectorAll<HTMLAnchorElement>(".signup-link"))
@@ -1524,6 +1675,16 @@ on("open-writing-settings", async () => {
   settings.querySelector("summary")?.focus();
 });
 on("writing-view-settings", async () => show("settings"));
+$("enhanced-target").addEventListener("change", () => {
+  void refreshEnhanced();
+});
+$("enhanced-enabled").addEventListener("change", () => {
+  void saveEnhanced(false);
+});
+$("enhanced-automatic").addEventListener("change", () => {
+  void saveEnhanced(true);
+});
+on("enhanced-refresh", refreshEnhanced);
 on("writing-enable-site", async () => {
   const [tab] = await host.tabs.query({ active: true, currentWindow: true });
   if (!tab?.url || tab.incognito !== false || tab.id === undefined)

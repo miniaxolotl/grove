@@ -110,9 +110,44 @@ dictionary words remain scoped to the API/account and English language (with a s
 signed-out dictionary). Upgrade preserves existing opt-outs rather than resetting them.
 They do not contain draft text or check results. Turning Grove off overrides them.
 
-The extension bundles Harper's English spelling and grammar engine, including its WebAssembly file. It works locally while signed in, signed out or offline. It does not send paragraphs to LanguageTool. Adding a personal word suppresses spelling findings for that term without changing the page's text. Check a suggestion in context before applying it; grammar checks do not guarantee that every error will be found. Optional AI sentence tools are a separate workflow.
+The extension bundles Harper's English spelling and grammar engine, including its WebAssembly file. It works locally while signed in, signed out or offline. Adding a personal word suppresses spelling findings for that term without changing the page's text. Check a suggestion in context before applying it; grammar checks do not guarantee that every error will be found. Optional enhanced checks and AI sentence tools are separate workflows.
 
-There is no per-site setup. Writing checks → **Check writing everywhere** pauses local
+### Enhanced spelling and grammar
+
+Signed-in writers can allow **Settings → Enhanced checks** when the private checker
+is available. Choose **Notes in this extension** or **Current website only**; review
+the exact website shown before allowing it. Each account, connection and exact
+HTTP(S) origin has a separate grant. This does not enroll the webapp or other sites.
+Both enhanced checking and **Also check as I type** start off. Manual checking uses
+**Check writing** in the review footer or Notes toolbar. Automatic enhanced checks
+also respect the existing browser, field, domain, spelling, grammar and typing switches.
+
+Only the paragraph at the cursor (at most 1,500 UTF-16 units, within the existing
+6,000-character review window) is sent through the
+trusted background and authenticated Grove API to its private LanguageTool service.
+Code, URLs and link destinations are masked; masking is not anonymization. The
+paragraph's other words are still sent. Oversized paragraphs are skipped rather
+than silently sending the full field. Dictionary entries are never uploaded.
+Local results appear first; busy, offline or failed enhanced checks leave them
+usable. Corrections retain the existing safe-apply, excluded-field and Undo rules.
+
+Consent changes abort in-flight client requests; edits, pauses, account changes and
+permission removal discard stale results. Turning checks off cannot recall bytes
+already transmitted. Text and corrections are not persisted in browser storage,
+SQL, background work, analytics or provider logs. The server stores only consent
+metadata, connection ID and a hash of the exact site, with a maximum of 200 scopes
+per connection. An uncertain settings write disables the device's enhanced scope
+until **Refresh enhanced checks** reconciles it. Server connection authorization,
+current consent generation and OAuth validity are rechecked before results return.
+
+Rollout requires forward migration `053` before the new API, followed by updated
+extension packages. Old extensions remain local-only. Store approval of a new
+package is separate from backend activation. Verify authenticated opt-in, manual
+and automatic checks, cancellation, opt-out, excluded fields, local fallback,
+apply/Undo and exact-site isolation against the deployed checker; packaged HTTP
+fixtures do not prove hosted acceptance.
+
+Local checking needs no per-site setup. Writing checks → **Check writing everywhere** pauses local
 assistance browser-wide; **Skipped websites** skips a chosen hostname and all its
 subdomains, across HTTP(S) and ports. Domain matching uses label boundaries, not
 substring matching: blocking `example.com` also blocks `docs.example.com`, but not
@@ -196,8 +231,9 @@ which explicitly opens Writing; **Writing settings** opens
 Settings. If the native browser declines to open its panel, the in-page review
 remains usable. The sidebar shares the same current-field issues and actions;
 changing the active tab or field fences old corrections. Only bounded issue context
-passes through trusted extension messages in memory. It is not stored as a note,
-logged, persisted in browser storage or transmitted to Grove. Local checks remain
+passes through trusted extension messages in memory. Review context is not stored
+as a note, logged or persisted in browser storage. Local checks do not transmit
+text; optional enhanced checks send the eligible paragraph under their separate grant. Local checks remain
 available offline and signed out. See the [extension gallery](design/screenshots/browser-extension/README.md)
 for scoped screenshots and qualification limits.
 
@@ -205,7 +241,8 @@ for scoped screenshots and qualification limits.
 
 The expanded local field adapters do not expand AI access. AI selection tools
 retain their existing multiline-textarea eligibility, connection grant and consent;
-prose inputs and DOM rich-text adapters above are local-checking surfaces only.
+prose inputs and DOM rich-text adapters do not gain AI selection tools. Enhanced
+paragraph checking uses its own explicit grant described above.
 
 Select one sentence, then choose **Use AI** (or **Alt+Enter** with a selection).
 The compact menu offers **Shorten**, **Expand**, **Rewrite**
@@ -707,22 +744,23 @@ offline search, Safari/mobile or store availability before approval.
 The product homepage is `https://grovenote.app`; legal/privacy declarations and
 store-owned support fields need operator review before submission.
 
-| Permission             | Purpose                                                                                 |
-| ---------------------- | --------------------------------------------------------------------------------------- |
-| `identity`             | Native public-client OAuth sign-in                                                      |
-| `storage`              | Trusted session drafts/tokens; bounded public/opaque local state                        |
-| `activeTab`            | User-invoked current-page URL/title, never site scraping                                |
-| `tabs`                 | Local active-tab source following in mounted approved panels, never history collection  |
-| `contextMenus`         | Explicit selection/link/page review inbox                                               |
-| `clipboardWrite`       | Copy one note, a sharing link or a chosen writing alternative; never read the clipboard |
-| `scripting`            | Attach bundled local checks to already-open normal tabs; inspect no excluded fields     |
-| HTTP(S) hosts          | Default-on local writing, subject to native grants and browser/domain opt-outs          |
-| `sidePanel` (Chromium) | Native persistent panel                                                                 |
-| `offscreen` (Chromium) | Host Harper's local worker without opening a tab or exposing it to websites             |
-| Exact API/issuer hosts | Authenticated Grove requests and OAuth discovery/exchange                               |
+| Permission             | Purpose                                                                                  |
+| ---------------------- | ---------------------------------------------------------------------------------------- |
+| `identity`             | Native public-client OAuth sign-in                                                       |
+| `storage`              | Trusted session drafts/tokens; bounded public/opaque local state                         |
+| `activeTab`            | User-invoked current-page URL/title, never site scraping                                 |
+| `tabs`                 | Local active-tab source following in mounted approved panels, never history collection   |
+| `contextMenus`         | Explicit selection/link/page review inbox                                                |
+| `clipboardWrite`       | Copy one note, a sharing link or a chosen writing alternative; never read the clipboard  |
+| `scripting`            | Attach bundled writing checks to already-open normal tabs; inspect no excluded fields    |
+| HTTP(S) hosts          | Local writing and separately allowed enhanced checks, subject to browser/domain opt-outs |
+| `sidePanel` (Chromium) | Native persistent panel                                                                  |
+| `offscreen` (Chromium) | Host Harper's local worker without opening a tab or exposing it to websites              |
+| Exact API/issuer hosts | Authenticated Grove requests and OAuth discovery/exchange                                |
 
 Firefox declares authentication information, website content, browsing activity
-and search terms for user-invoked transmission. There is no analytics or automatic
+and search terms for user-enabled and user-invoked transmission. Enhanced typing
+checks require a separate exact-site choice. There is no analytics or general
 history collection. Operators must verify these declarations and corresponding
 Chrome/Edge disclosures against the final production package and privacy policy.
 

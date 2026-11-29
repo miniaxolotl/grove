@@ -60,7 +60,16 @@ test("051 to 052 preserves existing shares and grants only scoped navigation to 
       "SELECT grove_public_share(?,'note',?::uuid,NULL,NULL,NULL,30) AS value",
       [digest, memoryId],
     );
-    const [, applied] = await owner.migrate.latest();
+    const target = all.findIndex(
+      (m) => m.name === "20261127_052_share_navigation",
+    );
+    assert.ok(target >= 0);
+    const [, applied] = await owner.migrate.latest({
+      migrationSource: {
+        ...migrationSource,
+        getMigrations: async () => all.slice(0, target + 1),
+      },
+    });
     assert.deepEqual(applied, ["20261127_052_share_navigation"]);
     assert.deepEqual(await owner("public_shares"), stored);
     const after = await runtime.raw(
@@ -68,6 +77,9 @@ test("051 to 052 preserves existing shares and grants only scoped navigation to 
       [digest, memoryId],
     );
     assert.deepEqual(after.rows[0].value, before.rows[0].value);
+    // Finish the canonical upgrade only after this historical preservation check,
+    // before exercising today's runtime and its newer schema requirements.
+    await owner.migrate.latest();
     const sharing = new Sharing(
       new MemoryService(
         runtime,
