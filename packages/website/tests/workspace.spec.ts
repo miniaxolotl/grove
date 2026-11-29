@@ -4173,12 +4173,11 @@ test("personal prompts save explicit preferences and the editor exposes independ
     }
     await route.fallback();
   });
-  await page.clock.install();
-  await page.clock.pauseAt(new Date());
   await page
     .getByLabel("What should stay with you?")
     .fill("Temporary review context");
-  await page.getByRole("button", { name: "Save note", exact: true }).click();
+  // Let normal autosave reach the held route instead of freezing rendering and
+  // racing its pending state with a second manual save.
   const outgoing = await createStarted.promise;
   try {
     // The create is deliberately held before the fixture sees it. Do not read
@@ -4186,7 +4185,6 @@ test("personal prompts save explicit preferences and the editor exposes independ
     expect(outgoing.retentionDays).toBe(7);
   } finally {
     releaseCreate.resolve();
-    await page.clock.resume();
   }
   await expect
     .poll(
