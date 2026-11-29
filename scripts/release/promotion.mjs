@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
 import console from "node:console";
 import process from "node:process";
-import { setTimeout } from "node:timers";
+import { setTimeout } from "node:timers/promises";
+import { performance } from "node:perf_hooks";
 import {
   appendFileSync,
   readFileSync,
@@ -85,15 +86,23 @@ function successfulJobs(run, jobs, required) {
   });
 }
 
-export function assertCi(run, jobs, { repository, sha, required, exclude }) {
+function independentCiRun(run, { repository, sha, exclude }) {
   return (
-    run.path === ".github/workflows/ci.yml" &&
+    run?.path === ".github/workflows/ci.yml" &&
+    Number.isSafeInteger(run.id) &&
+    run.id > 0 &&
     Number.isSafeInteger(run.run_attempt) &&
     run.run_attempt > 0 &&
     run.id !== Number(exclude) &&
     run.head_sha === sha &&
     run.head_repository?.full_name === repository &&
-    ["push", "workflow_dispatch"].includes(run.event) &&
+    ["push", "workflow_dispatch"].includes(run.event)
+  );
+}
+
+export function assertCi(run, jobs, { repository, sha, required, exclude }) {
+  return (
+    independentCiRun(run, { repository, sha, exclude }) &&
     run.status === "completed" &&
     run.conclusion === "success" &&
     successfulJobs(run, jobs, required)
@@ -298,7 +307,38 @@ function pages(endpoint, key) {
   }
 }
 
-export function verifyCi(policy, sha) {
+export function ciStatus(policy, sha, runs, readJobs, exclude) {
+  requireThat(Array.isArray(runs), "Invalid GitHub CI collection");
+  const identity = { repository: policy.repository, sha, exclude };
+  const eligible = runs.filter((run) => independentCiRun(run, identity));
+  for (const run of eligible) {
+    if (run.status !== "completed" || run.conclusion !== "success") continue;
+    if (assertCi(run, readJobs(run), { ...identity, required: policy.ciJobs }))
+      return { status: "success", id: run.id };
+  }
+  if (
+    !eligible.length ||
+    eligible.some((run) =>
+      ["queued", "in_progress", "waiting", "pending", "requested"].includes(
+        run.status,
+      ),
+    )
+  )
+    return { status: "pending" };
+  const latest = [...eligible].sort((left, right) => right.id - left.id)[0];
+  return { status: "failed", id: latest.id, attempt: latest.run_attempt };
+}
+
+function ciError(policy, sha, state) {
+  const required = `Complete independent CI is required for ${sha}`;
+  return new Error(
+    state.status === "failed"
+      ? `${required}. Review https://github.com/${policy.repository}/actions/runs/${state.id} (attempt ${state.attempt}), then retry this workflow after exact-source CI succeeds.`
+      : required,
+  );
+}
+
+function readCi(policy, sha) {
   if (policy.ciVerifier) {
     execFileSync(
       "bash",
@@ -314,44 +354,55 @@ export function verifyCi(policy, sha) {
       ],
       { stdio: "inherit" },
     );
-    return;
+    return { status: "success" };
   }
   const runs = pages(
     `repos/${policy.repository}/actions/workflows/ci.yml/runs?head_sha=${sha}`,
     "workflow_runs",
   );
-  for (const run of runs) {
-    if (
-      !["push", "workflow_dispatch"].includes(run.event) ||
-      run.conclusion !== "success"
-    )
-      continue;
-    const jobs = pages(
-      `repos/${policy.repository}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`,
-      "jobs",
-    );
-    if (
-      assertCi(run, jobs, {
-        repository: policy.repository,
-        sha,
-        required: policy.ciJobs,
-        exclude: process.env.GITHUB_RUN_ID,
-      })
-    )
-      return run.id;
-  }
-  throw new Error(`Complete independent CI is required for ${sha}`);
+  return ciStatus(
+    policy,
+    sha,
+    runs,
+    (run) =>
+      pages(
+        `repos/${policy.repository}/actions/runs/${run.id}/attempts/${run.run_attempt}/jobs`,
+        "jobs",
+      ),
+    process.env.GITHUB_RUN_ID,
+  );
 }
 
-async function waitForCi(policy, sha) {
-  const deadline = Date.now() + 45 * 60_000;
+export function verifyCi(policy, sha) {
+  const state = readCi(policy, sha);
+  if (state.status === "success") return state.id;
+  throw ciError(policy, sha, state);
+}
+
+export async function waitForCi(
+  policy,
+  sha,
+  {
+    check = () => readCi(policy, sha),
+    now = () => performance.now(),
+    wait = setTimeout,
+  } = {},
+) {
+  const deadline = now() + 45 * 60_000;
+  const timeout = () =>
+    new Error(
+      `CI wait timed out for ${sha}; inspect exact-source CI, then retry this workflow.`,
+    );
   for (;;) {
-    try {
-      return verifyCi(policy, sha);
-    } catch (error) {
-      if (Date.now() >= deadline) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 20_000));
-    }
+    if (now() >= deadline) throw timeout();
+    // The shared read helper owns bounded transport recovery. Only an explicit
+    // pending CI state may poll; provider/auth/schema exceptions must propagate.
+    const state = check();
+    const remaining = deadline - now();
+    if (remaining <= 0) throw timeout();
+    if (state.status === "success") return state.id;
+    if (state.status !== "pending") throw ciError(policy, sha, state);
+    await wait(Math.min(20_000, remaining));
   }
 }
 

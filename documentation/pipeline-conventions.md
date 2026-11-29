@@ -34,6 +34,31 @@ Legacy selection evidence remains readable for existing production history.
 Held continuation workflows remain manual, isolated recovery tools, not release
 stages. Offline impact/selection tools do not gate or select normal releases.
 
+### Exact-source CI waits and retries
+
+Source Release and `promotion.mjs wait-ci <SHA>` poll every 20 seconds for at most
+45 minutes only while independent CI is absent or queued/running. Any already
+qualified success remains usable; an active independent rerun keeps the wait open
+despite an older failure. PR-only, foreign, self or wrong-source/workflow runs
+cannot qualify. Success still requires every policy job from the exact run attempt.
+
+When eligible runs are terminal without a qualified success, the wait fails with
+the run link and attempt. A completed success with incomplete or mismatched job
+evidence also fails closed. The existing bounded GitHub read helper handles
+transient errors; exhausted reads, authentication and malformed collections stop
+the wait instead of starting another 45-minute polling loop. The optional custom
+CI verifier retains its arguments and exit contract; a nonzero exit stops the wait.
+
+Inspect the linked attempt or read failure, repair/rerun CI on the same source,
+then retry the waiting workflow. Do not substitute a newer source or bypass the
+required jobs. A timeout rejects late success and starts no new poll after its
+deadline; an already-started bounded read can finish later. No automatic CI rerun,
+promotion or publication is authorized by a wait failure.
+
+`scripts/release/ci-wait.test.mjs` covers state/attempt eligibility, pending reruns,
+deadlines and the actual CLI with synthetic GitHub reads. These fixtures do not
+establish live provider recovery or production rollout.
+
 ### Bot merge rehearsal
 
 `Promotion preview` observes native CI on the frozen PR. It reports the Release
