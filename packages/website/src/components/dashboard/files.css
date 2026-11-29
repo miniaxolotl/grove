@@ -1,12 +1,45 @@
 .settings-content.files-panel {
   max-width: 60rem;
+  gap: 12px;
 }
-.files-heading,
+.files-heading {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+}
+.files-heading .settings-section-heading {
+  margin: 0;
+}
+.files-refresh-controls {
+  grid-column: 2;
+}
+.files-refresh-controls > button {
+  min-height: 44px;
+  white-space: nowrap;
+}
+.files-refresh-controls > button[aria-disabled="true"] {
+  opacity: 0.5;
+  cursor: wait;
+}
+.files-refresh-controls > button:focus-visible {
+  outline-offset: -2px;
+}
+.files-refresh-status {
+  grid-column: 1 / -1;
+  min-height: 32px;
+  line-height: 16px;
+  font-size: 12px;
+  color: var(--color-muted);
+}
 .files-list-heading {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 1rem;
+}
+.files-list-heading > a {
+  margin-inline-start: auto;
 }
 .files-panel h3 {
   font-size: 1rem;
@@ -15,7 +48,7 @@
 .files-storage {
   background: var(--color-sage);
   border-radius: 6px;
-  padding: 0.75rem;
+  padding: 0.625rem;
 }
 .files-storage > summary {
   display: grid;
@@ -117,7 +150,7 @@
   flex-wrap: wrap;
   gap: 8px 1.25rem;
   align-items: end;
-  margin-block: 0.75rem;
+  margin-block: 0.25rem;
 }
 .files-controls > form {
   flex: 1 1 19rem;
@@ -364,21 +397,10 @@
 }
 @media (max-width: 640px) {
   .files-heading {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 0 8px;
-    align-items: center;
+    column-gap: 8px;
   }
-  .files-heading > div {
-    display: contents;
-  }
-  .files-heading p {
-    grid-column: 1 / -1;
-  }
-  .files-heading > .text-button {
-    grid-area: 1 / 2;
+  .files-refresh-controls > button {
     font-size: 0.75rem;
-    min-height: 44px;
   }
   .files-storage dl {
     grid-template-columns: 1fr;
@@ -447,20 +469,17 @@
     grid-column: 2;
   }
 }
-.files-refresh-controls {
-  min-width: 0;
-  max-width: 32ch;
-}
-.files-refresh-status {
-  display: block;
-  min-height: 32px;
-  line-height: 16px;
-  font-size: 12px;
-  color: var(--color-muted);
-}
 .file-locations-feedback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   min-height: 44px;
   font-size: 12px;
   line-height: 16px;
   color: var(--color-muted);
+}
+.file-locations-feedback > button {
+  flex: none;
+  min-height: 44px;
 }

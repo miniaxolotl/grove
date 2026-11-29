@@ -28,6 +28,13 @@ mobile. Expand **Upload storage** for budget/staging/available-byte details and
 retention explanations. Invalidated page cursors offer **Start from first page**;
 failed reads remain distinct from empty results.
 
+Search keeps an accessible label without repeating the page heading. A reserved
+feedback line below the title and **Refresh files** keeps the action and results
+in place when refresh fails. Refresh remains focusable while busy but ignores
+repeat activation; paused reads show **Waiting for a connection…**. Expanded
+locations reserve their own message/retry row so a
+failed refresh does not push the saved location links down.
+
 ## Storage numbers
 
 - **Retained upload budget** is the existing account safety counter: up to1GiB and
@@ -51,7 +58,7 @@ archives are separate temporary data, not uploaded files.
 
 The view refreshes on entry, periodically while visible, and on **Refresh files**.
 Transient refresh failures keep mounted rows, expanded locations and storage values,
-with visible feedback beside the failed refresh and a location-specific retry.
+with visible feedback below the Files heading and a location-specific retry.
 Denied or missing resources remove retained private results instead. These cached
 values are not a successful live refresh.
 Downloads reauthorize against the original route at request time. Account/session
@@ -85,6 +92,9 @@ microsecond-safe sort/filter cursors, shared-original deduplication and paged
 locations following current notebook membership. No migration or quota refund is
 introduced by this view. Browser `files.spec.ts` checks empty/error/retry, denied
 refresh, picker keyboard/focus, context-preserving reset and first-page recovery.
+Review the [responsive recovery captures](design/screenshots/files-experience/README.md#refresh-layout-and-mobile-result-entry)
+for the compact default view and stable failure feedback; those fixture captures
+do not replace the service-backed authorization and download checks below.
 
 Build the website, set the [disposable role URLs](development/testing.md), then run:
 
