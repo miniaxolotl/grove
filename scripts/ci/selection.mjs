@@ -12,7 +12,7 @@ function inventory(policy) {
     policy.jobs.every(
       (job) =>
         /^[a-z][a-z0-9-]*$/.test(job) &&
-        !["changes", "promotion", "ci-gate"].includes(job),
+        !["changes", "documentation", "promotion", "ci-gate"].includes(job),
     ),
   );
   assert.ok(Array.isArray(policy.rules));
@@ -79,10 +79,15 @@ export function evaluateGate(policy, needs) {
   assert.ok(needs && typeof needs === "object" && !Array.isArray(needs));
   assert.deepEqual(
     Object.keys(needs).sort(),
-    ["changes", "promotion", ...jobs].sort(),
+    ["changes", "documentation", "promotion", ...jobs].sort(),
     "CI job inventory mismatch",
   );
   assert.equal(needs.changes.result, "success", "Classification must succeed");
+  assert.equal(
+    needs.documentation.result,
+    "success",
+    "Documentation must succeed",
+  );
   assert.equal(needs.promotion.result, "success", "Admission must succeed");
   const selected = JSON.parse(needs.changes.outputs.selection);
   assert.ok(

@@ -26,6 +26,10 @@ env:
   ONNXRUNTIME_NODE_INSTALL_CUDA: skip
 
 jobs:
+  documentation:
+    name: Documentation
+    uses: ./.github/workflows/documentation.yml
+
   changes:
     name: Change Classification
     runs-on: ubuntu-latest
@@ -72,6 +76,7 @@ jobs:
     needs:
       [
         changes,
+        documentation,
         promotion,
         website,
         website-quality,

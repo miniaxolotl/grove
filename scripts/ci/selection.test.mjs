@@ -32,7 +32,7 @@ test("repository policy covers every workflow job and shared bundles", () => {
   ].map((match) => match[1]);
   assert.deepEqual(
     jobs.sort(),
-    ["changes", "promotion", "ci-gate", ...actual.jobs].sort(),
+    ["changes", "documentation", "promotion", "ci-gate", ...actual.jobs].sort(),
   );
   for (const path of [
     "pnpm-lock.yaml",
@@ -160,6 +160,7 @@ test("gate accepts only exact inventory, successful selected jobs and explicit s
       outputs: { selection: JSON.stringify({ website: true, server: false }) },
     },
     promotion: { result: "success" },
+    documentation: { result: "success" },
     website: { result: "success" },
     server: { result: "skipped" },
   };
@@ -169,7 +170,13 @@ test("gate accepts only exact inventory, successful selected jobs and explicit s
     copy.website.result = state;
     assert.throws(() => evaluateGate(policy, copy));
   }
-  for (const key of ["website", "server", "changes", "promotion"]) {
+  for (const key of [
+    "website",
+    "server",
+    "changes",
+    "documentation",
+    "promotion",
+  ]) {
     const copy = globalThis.structuredClone(needs);
     delete copy[key];
     assert.throws(() => evaluateGate(policy, copy));
