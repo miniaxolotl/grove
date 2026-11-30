@@ -2,12 +2,12 @@
 
 ## Restored Account cards
 
-Review follow-up on `c72a2a5e` plus the Account changes and integrated development
-`a51c77e1` in this revision. Production CSS build `ocqXbCbSrK8GrDsE_6D6o`, Chromium `156.0.8078.4`;
+Integrated source `2a92678c`, including development `9a474b51` and the PDF/media
+viewer. Production CSS build `9ihmAOzfoVusp6OVqeunb`, Chromium `156.0.8078.4`;
 synthetic account/API data. Personal details and connected accounts keep the
 earlier bordered card treatment, with their actions below their content.
 Draft recovery remains unboxed, without added horizontal section dividers.
-Optional Account help stays collapsed; identities, verification and privacy
+Redundant Account-help narration is removed; identities, verification and privacy
 consequences remain visible. The earlier divider-based captures below are historical.
 
 | Desktop, 1440×900                                         | Phone, 390×700                                         | Connected accounts, 320×700                                                               |
@@ -16,7 +16,7 @@ consequences remain visible. The earlier divider-based captures below are histor
 
 The connected-account fixture uses two synthetic providers and `.invalid`
 identifiers; it does not represent a live linked account. Browser checks cover
-empty, loading, unavailable and connected states, keyboard profile/help actions
+empty, loading, unavailable and connected states, keyboard profile actions
 and retained recovery warnings. This is not live account-linking, physical-device
 or screen-reader acceptance.
 

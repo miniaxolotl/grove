@@ -2,31 +2,45 @@
 
 ## File previews
 
-Review follow-up on `c72a2a5e` plus the preview changes and integrated development
-`a51c77e1` in this revision. Production CSS build `ocqXbCbSrK8GrDsE_6D6o`, Chromium `156.0.8078.4` and
-supported-container WebKit `27.2`. Expand a file and choose **Preview** to open
-a content-sized native dialog. Closing restores focus and the list position;
-locations and original downloads stay available without leaving Files.
+Integrated source `2a92678c`, including development `9a474b51`. Production CSS
+build `9ihmAOzfoVusp6OVqeunb`, Chromium `156.0.8078.4` and supported-container
+WebKit `27.2`. Expand a file and choose **Preview**; closing restores its trigger
+focus and list position. The viewer reuses Grove's dialog, controls and audio
+player rather than introducing a separate theme or external document service.
 
-| Image, 390×844                                        | Document text, 320×844                                         | Recording, 320×844                                                             |
-| ----------------------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| ![Authenticated image preview](image-preview-390.png) | ![Bounded prepared-document excerpt](document-preview-320.png) | ![Original recording with native playback controls](recording-preview-320.png) |
+| PDF, 390×844                                                         | Image, 390×844                                                 | Recording, 320×844                                                            | Document text, 320×844                                         |
+| -------------------------------------------------------------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| ![Retained PDF with page controls and page text](pdf-viewer-390.png) | ![Authenticated image with shared zoom](image-preview-390.png) | ![Original recording with Grove playback controls](recording-preview-320.png) | ![Bounded prepared-document excerpt](document-preview-320.png) |
 
-The fixtures use a synthetic 640×400 PNG test card, a one-second generated WAV,
-prepared garden-reference text and disposable identities. No personal files or
-live identity providers are used. Document previews are escaped, bounded text,
-not embedded PDF/DOCX/HTML or later edited note content. Recordings do not autoplay.
-Media preserves the authorized retained revision and rechecks its existing reader
-on each open/explicit refresh, including WebKit's decoded-media-cache recovery.
+| PDF, 1440×900                                                      | Long filename, 320×480                                                                  | Safe-area fixture, 768×390                                                          |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| ![PDF rendered within Grove's desktop dialog](pdf-viewer-1440.png) | ![Long filename with reachable controls on a short phone](pdf-viewer-long-name-320.png) | ![Landscape dialog within synthetic safe-area bounds](pdf-viewer-safe-area-768.png) |
 
-Real API, non-owner PostgreSQL roles, extraction workers and a private local
-original store were exercised at 1440/390/320px in both engines. Checks include
-on-demand content, original bytes, image failure/retry and revocation, playback,
-keyboard return, scoped filters, sampled WCAG/overflow and page errors.
-Separate four-width probes cover pending/unavailable/error states, repeated
-activation, escaped untrusted text, denied refresh, focus and late-read dismissal.
-These checks do not qualify physical input, native Safari devices, screen readers
-or live accounts. Browser-native audio controls retain their platform appearance.
+Fixtures use a tiny real two-page PDF, synthetic 640×400 PNG and generated WAV,
+never customer files. Retained PDFs render the current page with navigation,
+fit-width/percentage zoom and bounded escaped page text; images share zoom.
+Other documents retain their prepared-text excerpt. Recordings use the existing
+player's play/pause, seeking, mute and speed controls, without autoplay.
+
+Original reads reauthorize through private routes. Refresh hides revoked content;
+closing aborts reads, cancels renders and releases workers/canvases/playback. A
+blocked or failed PDF worker shows recovery instead of parsing on the UI thread.
+Offline reads wait and resume on reconnect while ignoring repeat activation.
+The dialog keeps actions outside the content scroll area; long titles retain
+their full accessible name. The landscape fixture overrides side/top/bottom
+insets to 47/24/34px, not a physical-device notch measurement.
+
+PDF embedded images above the shared 24-megapixel limit may be omitted; the viewer
+shows this limitation and the original download remains authoritative. Page text
+is a bounded fallback, not OCR or a selectable page overlay. Scripts, interactive
+forms and annotation navigation are not activated; video uploads are not added.
+
+Four-width Chromium/WebKit probes cover rendering, page navigation/text/zoom,
+worker failure/retry, offline recovery, privacy revocation and focus. Real
+API/parser/worker/private-store journeys cover PDF/image/audio at 1440/390/320px,
+including image-frame stability and source removal. These do not qualify live
+accounts, physical input, native Safari devices, virtual keyboards or screen
+readers. Earlier layout captures below remain historical evidence.
 
 ## Location refresh recovery
 
