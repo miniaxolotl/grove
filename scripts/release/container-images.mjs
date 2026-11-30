@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
   appendFileSync,
@@ -55,6 +56,69 @@ export function preflightImages(plan, io) {
       return [image.component, found[0] ?? null];
     }),
   );
+}
+
+export function qualifyImages(plan, io) {
+  const existing = preflightImages(plan, io);
+  // Verify all reusable images before spending time on missing builds. This path
+  // never creates source/release/latest tags or a publication manifest.
+  for (const image of plan) {
+    const found = existing.get(image.component);
+    if (found) {
+      io.current();
+      io.verify(image, `${found.ref.split(":")[0]}@${found.digest}`);
+    }
+  }
+  for (const image of plan) {
+    if (existing.get(image.component)) continue;
+    io.current();
+    io.qualify(image);
+  }
+  io.current();
+}
+
+export function imageBuildArguments(image, env, publicConfig) {
+  const args = [
+    "buildx",
+    "build",
+    "--platform",
+    "linux/amd64",
+    "--label",
+    `org.opencontainers.image.revision=${image.source}`,
+    "--label",
+    "org.opencontainers.image.source=https://github.com/miniaxolotl/grove",
+    "--label",
+    `org.opencontainers.image.title=grove-${image.component}`,
+    "--label",
+    `org.opencontainers.image.version=${image.tag.slice(1)}`,
+  ];
+  if (image.target) args.push("--target", image.target);
+  for (const key of [
+    "GROVE_TELEMETRY_BUILD",
+    "RELEASE_SOURCE_SHA",
+    "GROVE_POSTHOG_KEY",
+    "GROVE_CLI_SENTRY_DSN",
+    "GROVE_API_SENTRY_DSN",
+  ])
+    if (image.target && env[key])
+      args.push("--build-arg", `${key}=${env[key]}`);
+  if (image.component === "website") {
+    for (const [key, value] of Object.entries(publicConfig)) {
+      assert(
+        [
+          "SITE_URL",
+          "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",
+          "NEXT_PUBLIC_POSTHOG_ENABLED",
+          "NEXT_PUBLIC_POSTHOG_KEY",
+          "NEXT_PUBLIC_SENTRY_ENABLED",
+          "NEXT_PUBLIC_SENTRY_DSN",
+        ].includes(key),
+      );
+      assert.equal(typeof value, "string");
+      args.push("--build-arg", `${key}=${value}`);
+    }
+  }
+  return args;
 }
 
 function mirror(io, source, target, digest) {
@@ -129,6 +193,39 @@ function productionIo(env) {
       timeout: 30 * 60_000,
       ...options,
     });
+  const buildArgs = (image) =>
+    imageBuildArguments(
+      image,
+      env,
+      image.component === "website"
+        ? JSON.parse(readFileSync("website-image-env.json", "utf8"))
+        : undefined,
+    );
+  const verify = (image, reference) => {
+    const labels = JSON.parse(
+      run([
+        "image",
+        "inspect",
+        reference,
+        "--format",
+        "{{json .Config.Labels}}",
+      ]),
+    );
+    assert.equal(labels["org.opencontainers.image.revision"], image.source);
+    assert.equal(
+      labels["org.opencontainers.image.source"],
+      "https://github.com/miniaxolotl/grove",
+    );
+    assert.equal(
+      labels["org.opencontainers.image.title"],
+      `grove-${image.component}`,
+    );
+    execFileSync(
+      process.execPath,
+      ["scripts/testing/container-images.mjs", image.component, reference],
+      { stdio: "inherit", timeout: 300_000 },
+    );
+  };
   return {
     current: () => assertCurrentRef(workflowContext()),
     inspect(ref) {
@@ -162,10 +259,7 @@ function productionIo(env) {
       try {
         const metadata = join(directory, "metadata.json");
         const args = [
-          "buildx",
-          "build",
-          "--platform",
-          "linux/amd64",
+          ...buildArgs(image),
           "--provenance=mode=max",
           "--sbom=true",
           "--push",
@@ -173,44 +267,7 @@ function productionIo(env) {
           image.sourceRefs[0],
           "--metadata-file",
           metadata,
-          "--label",
-          `org.opencontainers.image.revision=${image.source}`,
-          "--label",
-          "org.opencontainers.image.source=https://github.com/miniaxolotl/grove",
-          "--label",
-          `org.opencontainers.image.title=grove-${image.component}`,
-          "--label",
-          `org.opencontainers.image.version=${image.tag.slice(1)}`,
         ];
-        if (image.target) args.push("--target", image.target);
-        for (const key of [
-          "GROVE_TELEMETRY_BUILD",
-          "RELEASE_SOURCE_SHA",
-          "GROVE_POSTHOG_KEY",
-          "GROVE_CLI_SENTRY_DSN",
-          "GROVE_API_SENTRY_DSN",
-        ])
-          if (image.target && env[key])
-            args.push("--build-arg", `${key}=${env[key]}`);
-        if (image.component === "website") {
-          const publicConfig = JSON.parse(
-            readFileSync("website-image-env.json", "utf8"),
-          );
-          for (const [key, value] of Object.entries(publicConfig)) {
-            assert(
-              [
-                "SITE_URL",
-                "NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY",
-                "NEXT_PUBLIC_POSTHOG_ENABLED",
-                "NEXT_PUBLIC_POSTHOG_KEY",
-                "NEXT_PUBLIC_SENTRY_ENABLED",
-                "NEXT_PUBLIC_SENTRY_DSN",
-              ].includes(key),
-            );
-            assert.equal(typeof value, "string");
-            args.push("--build-arg", `${key}=${value}`);
-          }
-        }
         run([...args, image.context], { stdio: "inherit" });
         return JSON.parse(readFileSync(metadata, "utf8"))[
           "containerimage.digest"
@@ -221,29 +278,38 @@ function productionIo(env) {
     },
     verify(image, reference) {
       run(["pull", reference], { stdio: "inherit" });
-      const labels = JSON.parse(
-        run([
-          "image",
-          "inspect",
-          reference,
-          "--format",
-          "{{json .Config.Labels}}",
-        ]),
-      );
-      assert.equal(labels["org.opencontainers.image.revision"], image.source);
-      assert.equal(
-        labels["org.opencontainers.image.source"],
-        "https://github.com/miniaxolotl/grove",
-      );
-      assert.equal(
-        labels["org.opencontainers.image.title"],
-        `grove-${image.component}`,
-      );
-      execFileSync(
-        process.execPath,
-        ["scripts/testing/container-images.mjs", image.component, reference],
-        { stdio: "inherit", timeout: 300_000 },
-      );
+      verify(image, reference);
+    },
+    qualify(image) {
+      const reference = `grove-preflight-${randomUUID()}:${image.component}`;
+      let failure;
+      try {
+        run(
+          [
+            ...buildArgs(image),
+            "--load",
+            "--provenance=false",
+            "--sbom=false",
+            "--tag",
+            reference,
+            image.context,
+          ],
+          { stdio: "inherit" },
+        );
+        verify(image, reference);
+      } catch (error) {
+        failure = error;
+      } finally {
+        // A build may export its local tag before reporting failure. Always try
+        // removal; do not mask the original failure with a cleanup error.
+        try {
+          run(["image", "rm", "--force", reference], { stdio: "inherit" });
+        } catch (error) {
+          if (!failure) failure = error;
+          else console.error("Local preflight image cleanup also failed");
+        }
+      }
+      if (failure) throw failure;
     },
     mirror(source, target) {
       run(
@@ -275,8 +341,14 @@ if (
       execFileSync("git", ["rev-parse", "HEAD"], { encoding: "utf8" }).trim(),
       plan[0].source,
     );
+    assert.equal(process.argv.length, 3);
+    assert(
+      ["preflight", "qualify", "prepare", "promote"].includes(process.argv[2]),
+      "Unknown image command",
+    );
     const io = productionIo(process.env);
-    if (process.argv[2] === "preflight") preflightImages(plan, io);
+    if (process.argv[2] === "qualify") qualifyImages(plan, io);
+    else if (process.argv[2] === "preflight") preflightImages(plan, io);
     else if (process.argv[2] === "prepare") {
       const manifest = prepareImages(plan, io);
       writeFileSync(

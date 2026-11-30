@@ -78,6 +78,87 @@ function fixture(plan) {
   };
 }
 
+test("early image qualification checks every registry first and never publishes", async () => {
+  const { imagePlan, qualifyImages } = await import("./container-images.mjs");
+  assert.equal(typeof qualifyImages, "function");
+  const plan = imagePlan("a".repeat(40), "v1.11.38");
+  const f = fixture(plan),
+    local = [];
+  f.refs.set(plan[0].sourceRefs[0], `sha256:${"1".repeat(64)}`);
+  f.io.qualify = (image) => local.push(image.component);
+  qualifyImages(plan, f.io);
+  assert.deepEqual(local, ["mcp", "website", "languagetool"]);
+  assert.deepEqual(
+    f.verified.map((v) => v.component),
+    ["api"],
+  );
+  assert.equal(f.writes.length, 0);
+  assert.equal(f.builds.length, 0);
+  for (const failure of ["conflict", "outage", "superseded", "runtime"]) {
+    const broken = fixture(plan),
+      calls = [];
+    broken.io.qualify = (image) => {
+      calls.push(image.component);
+      throw Error("runtime");
+    };
+    if (failure === "conflict") {
+      broken.refs.set(plan[3].sourceRefs[0], `sha256:${"1".repeat(64)}`);
+      broken.refs.set(plan[3].releaseRefs[1], `sha256:${"2".repeat(64)}`);
+    }
+    if (failure === "outage")
+      broken.io.inspect = () => {
+        throw Error("outage");
+      };
+    if (failure === "superseded") broken.supersede();
+    assert.throws(() => qualifyImages(plan, broken.io));
+    assert.equal(broken.writes.length, 0);
+    assert.equal(broken.builds.length, 0);
+    assert.equal(calls.length, failure === "runtime" ? 1 : 0);
+  }
+});
+
+test("local qualification and publication share exact build inputs but not exporters", async () => {
+  const { imagePlan, imageBuildArguments } =
+    await import("./container-images.mjs");
+  assert.equal(typeof imageBuildArguments, "function");
+  const plan = imagePlan("a".repeat(40), "v1.11.38");
+  const env = {
+    GROVE_TELEMETRY_BUILD: "production",
+    RELEASE_SOURCE_SHA: "a".repeat(40),
+    GROVE_POSTHOG_KEY: "public-fixture",
+    VERCEL_TOKEN: "must-not-enter-build",
+  };
+  const publicConfig = {
+    SITE_URL: "https://grovenote.app",
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: "pk_live_fixture",
+  };
+  for (const image of plan) {
+    const args = imageBuildArguments(image, env, publicConfig);
+    assert(args.includes("linux/amd64"));
+    assert(args.includes(`org.opencontainers.image.revision=${image.source}`));
+    assert(
+      args.includes(`org.opencontainers.image.title=grove-${image.component}`),
+    );
+    assert.equal(args.includes("--target"), image.target !== null);
+    assert.equal(
+      args.includes("GROVE_POSTHOG_KEY=public-fixture"),
+      image.target !== null,
+    );
+    assert.equal(
+      args.includes("SITE_URL=https://grovenote.app"),
+      image.component === "website",
+    );
+    assert.doesNotMatch(
+      args.join(" "),
+      /must-not-enter-build|--push|--load|--tag|--cache/,
+    );
+  }
+  assert.throws(() =>
+    imageBuildArguments(plan[2], env, { VERCEL_TOKEN: "secret" }),
+  );
+  assert.throws(() => imageBuildArguments(plan[2], env, { SITE_URL: 1 }));
+});
+
 test("publication verifies all immutable destinations before writes and resumes partial mirrors", async () => {
   assert(existsSync("scripts/release/container-images.mjs"));
   const { imagePlan, prepareImages, promoteImages } =
