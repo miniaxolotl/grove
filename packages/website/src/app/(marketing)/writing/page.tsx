@@ -13,8 +13,9 @@ export default function WritingPage() {
     <main id="main" className="page-container setup-page setup-intro">
       <h1 className="setup-heading">Check your writing</h1>
       <p>
-        Check regional English, French and German spelling. Basic grammar is available for US, Canadian, British and Australian English. Your text stays in this tab
-        and isn’t saved.
+        Check regional English, French and German spelling. Basic grammar is
+        available for US, Canadian, British and Australian English. Your text
+        stays in this tab and isn’t saved.
       </p>
       <GuestWritingCheck />
       <p>

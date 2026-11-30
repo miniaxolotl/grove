@@ -91,7 +91,9 @@ for (const width of [320, 390, 1440]) {
     await input.fill("Please bring the the notebok.");
     await input.press("Tab");
     const submit = page.getByRole("button", { name: "Check writing" });
-    const status = page.locator(".guest-writing-form > p[role='status']").last();
+    const status = page
+      .locator(".guest-writing-form > p[role='status']")
+      .last();
     await expect(submit).toBeFocused();
     await page.keyboard.press("Enter");
     // Worker startup has the same bounded budget as the webapp writing checks.
