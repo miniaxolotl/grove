@@ -33,10 +33,23 @@ type Config = {
   createProvider?: typeof createRoutedCandidateProvider;
 };
 export const generationRoutingProfile = (
-  policy: GenerationRoutingPolicy,
+  _policy: GenerationRoutingPolicy,
   manifest: GenerationRoutingManifest,
 ) =>
-  `routing-${digest(["routed-generation-v1", policy, manifest]).slice(0, 32)}`;
+  `routing-${digest(["routed-generation-v2", manifest.revision, manifest.outputFormat]).slice(0, 32)}`;
+export const generationRoutingManifestKey = (
+  manifest: GenerationRoutingManifest,
+) =>
+  digest({
+    ...manifest,
+    policy: null,
+    limits: null,
+    revokedPolicyRevisions: [],
+  });
+export const generationRoutingCredentialKey = (
+  provider: "deepinfra" | "minimax",
+  key: string,
+) => digest([provider, key]);
 const qualityFailure = (code: string | null) =>
   code !== null &&
   [
@@ -76,23 +89,26 @@ export function createRoutedGenerationProvider(
       !pinnedPolicy.enabled ||
       current.manifest.revision !== pinnedManifest.revision ||
       current.manifest.revokedPolicyRevisions.includes(pinnedPolicy.revision) ||
-      digest({
-        ...current.manifest,
-        policy: null,
-        limits: null,
-        revokedPolicyRevisions: [],
-      }) !==
-        digest({
-          ...pinnedManifest,
-          policy: null,
-          limits: null,
-          revokedPolicyRevisions: [],
-        })
+      generationRoutingManifestKey(current.manifest) !==
+        generationRoutingManifestKey(pinnedManifest)
     )
       throw new InferenceError("routing_policy_revoked", false);
   };
   return {
     profile: generationRoutingProfile(policy, manifest),
+    async cacheIdentity(accountId, operationId) {
+      const existing = await ledger.inspect(accountId, operationId);
+      if (existing && existing.state !== "open")
+        throw new InferenceError(
+          existing.state === "uncertain"
+            ? "routing_uncertain"
+            : "routing_stopped",
+          false,
+        );
+      const snapshot = existing?.snapshot ?? { policy, manifest };
+      await assertCurrent(snapshot.policy, snapshot.manifest);
+      return digest(["routed-result-v1", snapshot, config.credentials]);
+    },
     async generate(schema, instructions, sources, options) {
       const context = generationRoutingContextSchema.safeParse(
         options?.routing,
@@ -101,7 +117,8 @@ export function createRoutedGenerationProvider(
         throw new InferenceError("routing_context_required", false);
       if (!options?.beforeAttempt)
         throw new InferenceError("routing_authorization_required", false);
-      const { accountId, operationId, task, complexity } = context.data;
+      const { accountId, operationId, task, complexity, stageKey } =
+        context.data;
       options?.signal?.throwIfAborted();
       await assertCurrent(policy, manifest);
       const opened = await ledger.open(accountId, operationId, {
@@ -130,7 +147,7 @@ export function createRoutedGenerationProvider(
             false,
           );
         const stageAttempts = state.attempts.filter(
-          (row) => row.stage === task,
+          (row) => row.stage === task && row.stageKey === stageKey,
         );
         if (stageAttempts.some((row) => row.outcome === "succeeded"))
           throw new InferenceError("routing_reconciliation_required", false);
@@ -249,6 +266,8 @@ export function createRoutedGenerationProvider(
         });
         const lease = await ledger.reserve(accountId, operationId, {
           stage: task,
+          stageKey,
+          manifestKey: generationRoutingManifestKey(pinned.manifest),
           complexity,
           candidate: selection.id,
           providerKey: digest([

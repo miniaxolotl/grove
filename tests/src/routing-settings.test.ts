@@ -17,7 +17,7 @@ const source = process.env.TEST_MIGRATION_DATABASE_URL!;
 assert(source && new URL(source).pathname.endsWith("_test"));
 const authority = createDatabase(source),
   name = `grove_route_settings_${randomUUID().replaceAll("-", "")}_test`;
-let db: Knex, owner: Knex, service: MemoryService;
+let db: Knex, worker: Knex, owner: Knex, service: MemoryService;
 const subject = randomUUID();
 let principal: ReturnType<typeof sessionPrincipal>;
 before(async () => {
@@ -30,6 +30,7 @@ before(async () => {
   owner = createDatabase(target(source));
   await owner.migrate.latest();
   db = createDatabase(target(process.env.TEST_DATABASE_URL!));
+  worker = createDatabase(target(process.env.TEST_WORKER_DATABASE_URL!));
   const accountId = (await db.raw("SELECT * FROM grove_account(?)", [subject]))
     .rows[0].id;
   principal = sessionPrincipal(accountId, subject);
@@ -39,7 +40,7 @@ before(async () => {
   );
 });
 after(async () => {
-  await Promise.all([db?.destroy(), owner?.destroy()]);
+  await Promise.all([db?.destroy(), worker?.destroy(), owner?.destroy()]);
   await authority.raw("DROP DATABASE ?? WITH (FORCE)", [name]);
   await authority.destroy();
 });
@@ -196,4 +197,83 @@ test("two authorized administrators cannot both save the same stale installation
   assert(rejected?.status === "rejected");
   assert.equal(rejected.reason.code, "version_conflict");
   assert.equal((await a.load()).version, previous.version + 1);
+});
+
+test("the API publishes routing admission and worker replicas only consume it", async () => {
+  const configured = env({
+    GROVE_EDITION: "cloud",
+    GENERATION_ROUTING_MANIFEST: JSON.stringify({
+      ...manifest,
+      policy: { ...manifest.policy, enabled: true },
+    }),
+  });
+  const registry = new ModelRegistry(db, configured, service);
+  assert.equal(typeof registry.publishRouting, "function");
+  await registry.publishRouting();
+  await registry.refresh();
+  assert(service.providers.generation?.cacheIdentity);
+  const published = await owner("routing_control").first();
+  assert.equal(published.enabled, true);
+  assert.equal(
+    Number(published.dailyMicros),
+    manifest.limits.maxInstallationDailyMicros,
+  );
+  assert.equal(typeof published.manifestKey, "string");
+  assert(!JSON.stringify(published).includes("PRIVATE"));
+  assert.equal(
+    registry.describe(principal).profiles.generation,
+    service.providers.generation.profile,
+  );
+  const replicaService = new MemoryService(
+    worker,
+    "routing-settings-cursor-secret-32-characters",
+  );
+  const replica = new ModelRegistry(worker, configured, replicaService);
+  await replica.refresh();
+  assert.equal(
+    replicaService.providers.generation?.profile,
+    service.providers.generation.profile,
+  );
+  assert.deepEqual(await owner("routing_control").first(), published);
+  await assert.rejects(replica.publishRouting(), /permission denied/);
+  await assert.rejects(
+    replicaService.providers.generation!.generate(
+      (await import("@lib/shared/models")).organizationSchema,
+      "Fixture",
+      [],
+      {
+        routing: {
+          accountId: principal.accountId,
+          operationId: randomUUID(),
+          task: "summary",
+          complexity: "standard",
+        },
+        beforeAttempt: async () => {},
+      },
+    ),
+    { code: "routing_unavailable" },
+  );
+  const changed = new ModelRegistry(
+    db,
+    env({ GROVE_EDITION: "cloud" }),
+    service,
+  );
+  await changed.publishRouting();
+  await assert.rejects(
+    replicaService.providers.generation!.generate(
+      (await import("@lib/shared/models")).organizationSchema,
+      "Fixture",
+      [],
+      {
+        routing: {
+          accountId: principal.accountId,
+          operationId: randomUUID(),
+          task: "summary",
+          complexity: "standard",
+        },
+        beforeAttempt: async () => {},
+      },
+    ),
+    { code: "routing_policy_revoked" },
+  );
 });

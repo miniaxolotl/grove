@@ -17,12 +17,20 @@ import {
   type ModelConfig,
   type ModelRole,
   type ModelSettings,
+  type GenerationRoutingManifest,
 } from "@lib/shared/models";
 import { GroveError, type Principal } from "@lib/shared/contracts";
 import { policy } from "@lib/config";
 import type { ServerEnvironment } from "@lib/environment";
 import type { Knex } from "@lib/database";
-import { budgetedInference, type MemoryService } from "@lib/memory";
+import {
+  budgetedInference,
+  createRoutedGenerationProvider,
+  generationRoutingProfile,
+  generationRoutingManifestKey,
+  generationRoutingCredentialKey,
+  type MemoryService,
+} from "@lib/memory";
 import { createLocalEmbedder } from "./embedding.ts";
 
 const roles = ["embedding", "decision", "generation"] as const;
@@ -115,15 +123,31 @@ export function remoteProviders(config: ModelConfig): Providers {
         : undefined,
   };
 }
-export function modelProfiles(config: ModelConfig) {
-  const providers = remoteProviders(config);
+const legacyConfig = (config: ModelConfig): ModelConfig => ({
+  ...config,
+  generation: {
+    ...config.generation,
+    routing: undefined,
+    provider: "disabled",
+  },
+});
+export function modelProfiles(
+  config: ModelConfig,
+  manifest?: GenerationRoutingManifest,
+) {
+  const routed = config.generation.routing?.enabled;
+  if (routed && !manifest)
+    throw new InferenceError("routing_qualification_required", false);
+  const providers = remoteProviders(routed ? legacyConfig(config) : config);
   return {
     embedding:
       config.embedding.provider === "local"
         ? policy.embeddingProfile
         : (providers.embedding?.profile ?? null),
     decision: providers.decision?.profile ?? null,
-    generation: providers.generation?.profile ?? null,
+    generation: routed
+      ? generationRoutingProfile(config.generation.routing!, manifest!)
+      : (providers.generation?.profile ?? null),
   };
 }
 function encrypt(config: ModelConfig, key: string) {
@@ -168,7 +192,10 @@ export class ModelRegistry {
   ) {
     this.config = environmentModels(env);
     this.service.jobProfiles = async (trx) =>
-      modelProfiles((await this.load(trx)).config);
+      modelProfiles(
+        (await this.load(trx)).config,
+        this.env.GENERATION_ROUTING_MANIFEST,
+      );
   }
   canEdit(principal: Principal) {
     return (
@@ -211,6 +238,46 @@ export class ModelRegistry {
     });
     return this.refreshing;
   }
+  private async writeRoutingControl(
+    trx: Knex.Transaction,
+    config: ModelConfig,
+  ) {
+    const manifest = this.env.GENERATION_ROUTING_MANIFEST;
+    const routing = config.generation.routing;
+    await trx("routing_control")
+      .where({ singleton: true })
+      .update({
+        enabled: !!routing?.enabled && !!manifest,
+        dailyMicros: manifest?.limits.maxInstallationDailyMicros ?? 0,
+        accountDailyMicros: manifest?.limits.maxAccountDailyMicros ?? 0,
+        manifestKey: manifest
+          ? generationRoutingManifestKey(manifest)
+          : "0".repeat(64),
+        revokedPolicyRevisions: JSON.stringify(
+          manifest?.revokedPolicyRevisions ?? [],
+        ),
+        providerKeys: JSON.stringify(
+          Object.fromEntries(
+            (["deepinfra", "minimax"] as const).flatMap((provider) => {
+              const key =
+                provider === "deepinfra"
+                  ? this.env.DEEPINFRA_API_KEY
+                  : this.env.MINIMAX_API_KEY;
+              return key?.trim()
+                ? [[provider, generationRoutingCredentialKey(provider, key)]]
+                : [];
+            }),
+          ),
+        ),
+      });
+  }
+  /** API owner publication only. Worker refresh never overwrites desired control. */
+  async publishRouting() {
+    await this.db.transaction(async (trx) => {
+      await trx.raw("SELECT pg_advisory_xact_lock(68142019)");
+      await this.writeRoutingControl(trx, (await this.load(trx)).config);
+    });
+  }
   private async apply() {
     const { config, version } = await this.load();
     const fingerprint = JSON.stringify(config);
@@ -218,7 +285,34 @@ export class ModelRegistry {
       this.version = version;
       return;
     }
-    const providers = remoteProviders(config);
+    const routed = config.generation.routing?.enabled;
+    const providers = remoteProviders(routed ? legacyConfig(config) : config);
+    if (routed) {
+      const manifest = this.env.GENERATION_ROUTING_MANIFEST;
+      if (!manifest)
+        throw new InferenceError("routing_qualification_required", false);
+      providers.generation = createRoutedGenerationProvider(this.db, {
+        policy: config.generation.routing!,
+        manifest,
+        credentials: {
+          deepinfra: this.env.DEEPINFRA_API_KEY,
+          minimax: this.env.MINIMAX_API_KEY,
+        },
+        current: async () => {
+          const desired = (await this.load()).config.generation.routing;
+          const control = await this.db("routing_control")
+            .where({ singleton: true })
+            .first();
+          if (
+            !desired ||
+            !control?.enabled ||
+            control.manifestKey !== generationRoutingManifestKey(manifest)
+          )
+            throw new InferenceError("routing_policy_revoked", false);
+          return { policy: desired, manifest };
+        },
+      });
+    }
     if (config.embedding.provider === "local") {
       this.local ??= createLocalEmbedder(this.env.EMBEDDING_CACHE).catch(
         (error) => {
@@ -259,7 +353,7 @@ export class ModelRegistry {
       version: this.version,
       config,
       credentials,
-      profiles: modelProfiles(config),
+      profiles: modelProfiles(config, this.env.GENERATION_ROUTING_MANIFEST),
     };
   }
   async save(
@@ -331,7 +425,10 @@ export class ModelRegistry {
             config[role].apiKey = previous.config[role].apiKey;
           }
         }
-        const profiles = modelProfiles(config);
+        const profiles = modelProfiles(
+          config,
+          this.env.GENERATION_ROUTING_MANIFEST,
+        );
         if (profiles.embedding)
           await trx("embedding_profiles")
             .insert({
@@ -362,14 +459,19 @@ export class ModelRegistry {
             policy: JSON.stringify(config.generation.routing),
           });
         if (
-          JSON.stringify(modelProfiles(previous.config)) !==
-          JSON.stringify(profiles)
+          JSON.stringify(
+            modelProfiles(
+              previous.config,
+              this.env.GENERATION_ROUTING_MANIFEST,
+            ),
+          ) !== JSON.stringify(profiles)
         )
           await trx.raw("SELECT grove_reprocess(?, ?, ?)", [
             profiles.embedding,
             profiles.decision,
             profiles.generation,
           ]);
+        await this.writeRoutingControl(trx, config);
       },
       true,
     );

@@ -46,10 +46,12 @@ windows ([provider guidance](https://platform.minimax.io/docs/m-plan/usage-rules
 
 ## Routing policy and admission foundation
 
-Automatic generation routing is **disabled by default and not connected to the app's
-worker callsites or settings UI yet**. Cloud and self-hosted installations retain
-the single generation provider above. An enabled policy cannot enter that legacy
-constructor: it requires the admitted runtime path. The separate
+Automatic generation routing is **disabled by default**. The runtime and note
+title/tag and legacy brief workers support admitted routing; other generation
+callsites, durable Ask/import execution and the settings UI remain integration
+prerequisites. Cloud and self-hosted installations without an enabled routing
+policy retain the single generation provider above. An enabled policy cannot enter
+that legacy constructor: it requires the admitted runtime path. The separate
 [speech cutover](speech.md#provider-and-privacy-contract) retires MiniMax synthesis,
 not MiniMax generation.
 
@@ -121,11 +123,31 @@ provider acceptance stops replay and retains spending. A successful stage whose
 publication was lost requires reconciliation, not another blind paid call.
 
 Installation daily totals survive tenant-ledger erasure. Source/profile/lease
-publication guards, automatic retention/erasure wiring, operator settings and
-durable Ask/import callsite integration remain activation prerequisites. The
-internal harness does not acknowledge a durable command or publish an effect.
+publication guards and durable Ask/import callsite integration remain activation
+prerequisites. The internal harness does not acknowledge a durable command or publish an effect.
 Existing deterministic imports and lexical embedding-outage degradation remain
 intact. No live provider or production migration acceptance is implied.
+
+Forward migration **056 `20261130_056_routing_stages`** separates task identity from
+a bounded checkpoint key. Multiple checkpoints share the same operation budget,
+attempt/quality allowance and deadline. Existing attempts keep their default
+checkpoint and replay guards. Compatible policy changes preserve worker profiles;
+new result-cache keys include policy/qualification identity, while an already-open
+operation retains its pinned identity. Revoked policies cannot reuse those caches.
+
+Only the API publishes desired installation admission at startup or with an
+authorized settings commit. Workers refresh providers without publishing control.
+Credential/qualification fingerprints and explicit policy revocations fence stale
+admission and successful-result publication in PostgreSQL, preserving accepted
+costs. Connection failures never invoke legacy generation as a fallback.
+
+Existing retention workers compact operation metadata after 30 days past its
+deadline, deleting attempts and policy snapshots but retaining a stopped replay
+tombstone. Account-erasure workers remove the scoped ledger and account counters,
+never the installation's paid/uncertain totals. Erasure is refused for active
+accounts and cannot be invoked by the API role. Note title/tag cache work uses
+policy-aware identities and rechecks current source, profile, feature and lease
+before each send; additional sends consume the existing inference request limit.
 
 Focused offline verification:
 
@@ -133,7 +155,7 @@ Focused offline verification:
 pnpm exec tsx --test tests/src/model-routing.test.ts tests/src/providers.test.ts
 pnpm exec tsx --test tests/src/routing-manifest.test.ts tests/src/routed-adapters.test.ts tests/src/provider-failures.test.ts
 # Disposable non-owner PostgreSQL is required for these:
-pnpm exec tsx --test tests/src/routing-ledger.test.ts tests/src/routed-generation.test.ts
+pnpm exec tsx --test tests/src/routing-ledger.test.ts tests/src/routed-generation.test.ts tests/src/routing-stage-migration.test.ts tests/src/routing-settings.test.ts
 ```
 
 These synthetic tests establish policy/selection and adapter regression behavior,

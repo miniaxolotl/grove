@@ -3,6 +3,7 @@ import { TaskError, taskTransaction, type TaskHandler } from "./task-runner.ts";
 import { expireDocumentDrafts } from "./document-imports.ts";
 import { expireConversationDocuments } from "./conversation-documents.ts";
 import { expireWriting } from "./writing-jobs.ts";
+import { pruneRoutingLedger } from "./routing-ledger.ts";
 
 const batchSize = 100;
 async function pruneCache(trx: Knex.Transaction, expiredOnly: boolean) {
@@ -109,13 +110,16 @@ export function cleanupHandlers(
         // Extend an existing checkpoint stage rather than renumbering retained tasks.
         const cache =
           table === "memory_briefs" ? await pruneCache(trx, false) : 0;
+        const routing =
+          table === "memory_briefs" ? await pruneRoutingLedger(trx, true) : 0;
         return {
           cursor: {
             stage:
               count === batchSize ||
               daily === batchSize ||
               research.length === batchSize ||
-              cache === batchSize
+              cache === batchSize ||
+              routing === batchSize
                 ? stage
                 : stage + 1,
           },
@@ -125,7 +129,8 @@ export function cleanupHandlers(
             daily +
             proofing +
             research.length +
-            cache,
+            cache +
+            routing,
         };
       });
       return;
@@ -189,11 +194,13 @@ export function cleanupHandlers(
       if (buckets.length)
         await trx("rate_buckets").whereIn("minute", buckets).delete();
       const cache = await pruneCache(trx, true);
+      const routing = await pruneRoutingLedger(trx, false);
       return {
         processed:
           Number(task.processed) +
           expired.length +
           cache +
+          routing +
           writingExpired +
           drafts.processed +
           uploads.processed,
@@ -203,7 +210,8 @@ export function cleanupHandlers(
           expired.length < batchSize &&
           buckets.length < batchSize &&
           writingExpired < batchSize &&
-          cache < batchSize,
+          cache < batchSize &&
+          routing < batchSize,
       };
     });
   };

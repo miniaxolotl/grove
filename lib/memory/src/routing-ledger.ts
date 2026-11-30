@@ -25,6 +25,16 @@ export type {
 const key = (identity: string) =>
   createHash("sha256").update(identity).digest("hex");
 
+export async function pruneRoutingLedger(
+  trx: Knex.Transaction,
+  erasing: boolean,
+) {
+  return Number(
+    (await trx.raw("SELECT grove_routing_cleanup(?) AS cleared", [erasing]))
+      .rows[0].cleared,
+  );
+}
+
 /** Metadata-only admission. Callers retain source/permission/publication fences.
  * No SQL transaction remains open while a provider request runs. */
 export class RoutingLedger {
@@ -43,6 +53,7 @@ export class RoutingLedger {
       const attempts = rows.map((row) => ({
         id: row.id as string,
         stage: row.stage as RoutingAttemptInput["stage"],
+        stageKey: row.stageKey as string,
         candidate: row.candidate as GenerationCandidateId,
         outcome: row.outcome as "reserved" | RoutingSettlement["outcome"],
         quality: row.quality as boolean,
@@ -90,6 +101,11 @@ export class RoutingLedger {
       const row = await trx("routing_operations")
         .where({ accountId, key: key(identity) })
         .first();
+      if (row.state !== "open")
+        throw new InferenceError(
+          row.state === "uncertain" ? "routing_uncertain" : "routing_stopped",
+          false,
+        );
       return {
         snapshot: row.snapshot as RoutingOperationLimits["snapshot"],
         maxAttempts: row.maxAttempts as number,

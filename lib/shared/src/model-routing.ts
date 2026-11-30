@@ -265,10 +265,14 @@ export const generationRoutingContextSchema = z
   .object({
     accountId: z.uuid(),
     operationId: z.string().min(1).max(512),
+    stageKey: z
+      .string()
+      .regex(/^[a-zA-Z0-9:_-]{1,128}$/)
+      .default("default"),
     task: generationTaskSchema,
     complexity: z.enum(["simple", "standard", "complex"]),
   })
   .strict();
-export type GenerationRoutingContext = z.infer<
+export type GenerationRoutingContext = z.input<
   typeof generationRoutingContextSchema
 >;

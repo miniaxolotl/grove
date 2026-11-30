@@ -155,6 +155,9 @@ async function fixture() {
   });
   const credentials = { deepinfra: randomUUID(), minimax: randomUUID() };
   await owner("routing_control").update({
+    manifestKey: memory.generationRoutingManifestKey(manifest),
+  });
+  await owner("routing_control").update({
     providerKeys: JSON.stringify(
       Object.fromEntries(
         Object.entries(credentials).map(([provider, key]) => [
@@ -166,18 +169,20 @@ async function fixture() {
       ),
     ),
   });
-  const provider = memory.createRoutedGenerationProvider(db, {
-    policy: manifest.policy,
-    manifest,
-    credentials,
-    current: async () => ({ policy: manifest.policy, manifest }),
-    createProvider: (config) =>
-      createRoutedCandidateProvider({
-        ...config,
-        baseUrl,
-        timeoutMs: mode === "stall" ? 100 : 2000,
-      }),
-  });
+  const makeProvider = () =>
+    memory.createRoutedGenerationProvider(db, {
+      policy: manifest.policy,
+      manifest,
+      credentials,
+      current: async () => ({ policy: manifest.policy, manifest }),
+      createProvider: (config) =>
+        createRoutedCandidateProvider({
+          ...config,
+          baseUrl,
+          timeoutMs: mode === "stall" ? 100 : 2000,
+        }),
+    });
+  const provider = makeProvider();
   const options = (
     task: "title_tags" | "ask_planner" | "ask_answer" = "title_tags",
     operationId = randomUUID(),
@@ -187,7 +192,7 @@ async function fixture() {
     onAdditionalAttempt: async () => {},
     beforeAttempt: async () => {},
   });
-  return { accountId, manifest, provider, credentials, options };
+  return { accountId, manifest, provider, credentials, options, makeProvider };
 }
 const generate = (
   f: Awaited<ReturnType<typeof fixture>>,
@@ -319,6 +324,9 @@ test("an unqualified task, missing operation identity or revoked policy never di
     { code: "routing_unavailable" },
   );
   f.manifest.revokedPolicyRevisions = [1];
+  await assert.rejects(f.provider.cacheIdentity!(f.accountId, randomUUID()), {
+    code: "routing_policy_revoked",
+  });
   await assert.rejects(generate(f), { code: "routing_policy_revoked" });
   assert.equal(sent.length, before);
 });
@@ -384,4 +392,42 @@ test("a compatible settings save cannot replace the effort pinned by an in-fligh
     accountId: f.accountId,
   });
   assert.equal(operation.snapshot.policy.revision, 1);
+});
+
+test("a multistage worker can admit different checkpoints of one task without resetting the operation budget", async () => {
+  const f = await fixture();
+  mode = "normal";
+  const operationId = randomUUID();
+  for (const stageKey of ["map:0", "map:1"]) {
+    await generate(f, {
+      ...f.options("ask_answer", operationId),
+      routing: { ...f.options("ask_answer", operationId).routing, stageKey },
+    });
+  }
+  const rows = await owner("routing_attempts").where({
+    accountId: f.accountId,
+  });
+  assert.deepEqual(rows.map((row) => row.stageKey).sort(), ["map:0", "map:1"]);
+  assert.equal(
+    (await owner("routing_operations").where({ accountId: f.accountId }))
+      .length,
+    1,
+  );
+});
+
+test("compatible policy changes preserve the worker profile while separating new and pinned result caches", async () => {
+  const f = await fixture();
+  mode = "normal";
+  assert.equal(typeof f.provider.cacheIdentity, "function");
+  const operationId = randomUUID();
+  const original = await f.provider.cacheIdentity!(f.accountId, operationId);
+  await generate(f, f.options("ask_planner", operationId));
+  f.manifest.policy = { ...f.manifest.policy, revision: 2 };
+  const next = f.makeProvider();
+  assert.equal(next.profile, f.provider.profile);
+  assert.equal(await next.cacheIdentity!(f.accountId, operationId), original);
+  assert.notEqual(
+    await next.cacheIdentity!(f.accountId, randomUUID()),
+    original,
+  );
 });

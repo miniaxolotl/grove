@@ -20,6 +20,7 @@ async function startRuntimeServer() {
   const runtime = await createRuntime();
   const { env, db, memories } = runtime;
   await configureSpeech(db, runtime.speech);
+  await runtime.models.publishRouting();
   const reporter = telemetry("api");
   const app = createApp({
     adminDirectory: clerkAdminDirectory(env.CLERK_SECRET_KEY),

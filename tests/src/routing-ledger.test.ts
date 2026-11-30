@@ -58,6 +58,7 @@ const attempt = {
   complexity: "simple" as const,
   candidate: "llama-3.1-8b" as const,
   providerKey: "a".repeat(64),
+  manifestKey: "a".repeat(64),
   effort: "omit" as const,
   requestedEffort: "omit" as const,
   reservedInputTokens: 1000,
@@ -68,6 +69,7 @@ const attempt = {
   reason: "primary" as const,
 };
 async function fixture() {
+  await owner("routing_control").update({ manifestKey: "a".repeat(64) });
   assert.equal(
     typeof memory.RoutingLedger,
     "function",
@@ -543,4 +545,109 @@ test("database settlement rejects nonterminal outcomes and uncertain refunds eve
     (await f.ledger.inspect(f.accountId, f.operation))?.spentMicros,
     40,
   );
+});
+
+test("worker retention compacts expired metadata without reopening a paid operation", async () => {
+  const f = await fixture();
+  const lease = await f.ledger.reserve(f.accountId, f.operation, attempt);
+  await f.ledger.settle(f.accountId, lease, {
+    outcome: "succeeded",
+    costMicros: 20,
+  });
+  await owner("routing_operations")
+    .where({ accountId: f.accountId })
+    .update({
+      createdAt: owner.raw("now()-interval '32 days'"),
+      deadline: owner.raw("now()-interval '32 days'+interval '30 seconds'"),
+    });
+  assert.equal(typeof memory.pruneRoutingLedger, "function");
+  await tenant(worker, f.accountId, (trx) =>
+    memory.pruneRoutingLedger(trx, false),
+  );
+  assert.equal(
+    (await owner("routing_attempts").where({ accountId: f.accountId })).length,
+    0,
+  );
+  const [op] = await owner("routing_operations").where({
+    accountId: f.accountId,
+  });
+  assert.equal(op.state, "stopped");
+  assert.deepEqual(op.snapshot, {});
+  await assert.rejects(f.ledger.reserve(f.accountId, f.operation, attempt), {
+    code: "routing_stopped",
+  });
+});
+
+test("worker erasure removes account routing metadata but preserves installation charges", async () => {
+  const f = await fixture();
+  await f.ledger.reserve(f.accountId, f.operation, attempt);
+  const before = await owner("routing_usage").where({ scope: "installation" });
+  await assert.rejects(
+    tenant(worker, f.accountId, (trx) => memory.pruneRoutingLedger(trx, true)),
+    /routing_account_not_erasing/,
+  );
+  await owner("accounts")
+    .where({ id: f.accountId })
+    .update({ status: "deleting" });
+  await tenant(worker, f.accountId, (trx) =>
+    memory.pruneRoutingLedger(trx, true),
+  );
+  assert.equal(
+    (await owner("routing_operations").where({ accountId: f.accountId }))
+      .length,
+    0,
+  );
+  assert.equal(
+    (await owner("routing_attempts").where({ accountId: f.accountId })).length,
+    0,
+  );
+  assert.equal(
+    (await owner("routing_usage").where({ scope: "account", key: f.accountId }))
+      .length,
+    0,
+  );
+  assert.deepEqual(
+    await owner("routing_usage").where({ scope: "installation" }),
+    before,
+  );
+  await assert.rejects(
+    tenant(db, f.accountId, (trx) => memory.pruneRoutingLedger(trx, true)),
+    /permission denied/,
+  );
+});
+
+test("changed qualification manifests fence stale workers in database admission", async () => {
+  const f = await fixture();
+  await assert.rejects(
+    f.ledger.reserve(f.accountId, f.operation, {
+      ...attempt,
+      manifestKey: "f".repeat(64),
+    }),
+    { code: "routing_policy_revoked" },
+  );
+});
+
+test("additional routed sends consume existing inference request limits rather than a second budget system", async () => {
+  const f = await fixture();
+  await memory.budgetedInference(
+    db,
+    f.accountId,
+    "generation",
+    2,
+    async (options) => {
+      assert.equal(typeof options.onAdditionalAttempt, "function");
+      await options.onAdditionalAttempt!();
+      await assert.rejects(options.onAdditionalAttempt!(), {
+        code: "inference_budget",
+      });
+      options.onUsage?.({ inputTokens: 20, outputTokens: 30 });
+    },
+  );
+  const [row] = await owner("inference_usage").where({
+    accountId: f.accountId,
+    role: "generation",
+  });
+  assert.equal(Number(row.requests), 2);
+  assert.equal(Number(row.inputTokens), 20);
+  assert.equal(Number(row.outputTokens), 30);
 });

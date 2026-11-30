@@ -3374,6 +3374,7 @@ export const sessionPrincipal = (
 });
 export {
   RoutingLedger,
+  pruneRoutingLedger,
   type RoutingOperationLimits,
   type RoutingAttemptInput,
   type RoutingSettlement,
@@ -3382,4 +3383,6 @@ export {
 export {
   createRoutedGenerationProvider,
   generationRoutingProfile,
+  generationRoutingManifestKey,
+  generationRoutingCredentialKey,
 } from "./routed-generation.ts";

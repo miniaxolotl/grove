@@ -24,9 +24,14 @@ export const routingOperationLimitsSchema = routingBoundsSchema
 export const routingAttemptSchema = z
   .object({
     stage: generationTaskSchema,
+    stageKey: z
+      .string()
+      .regex(/^[a-zA-Z0-9:_-]{1,128}$/)
+      .default("default"),
     complexity: z.enum(["simple", "standard", "complex"]),
     candidate: generationCandidateIdSchema,
     providerKey: routingHashSchema,
+    manifestKey: routingHashSchema,
     inputHash: routingHashSchema,
     effort: routingEffortSchema,
     requestedEffort: routingEffortSchema,
@@ -100,6 +105,6 @@ export const routingAttemptLeaseSchema = z
 export type RoutingOperationLimits = z.infer<
   typeof routingOperationLimitsSchema
 >;
-export type RoutingAttemptInput = z.infer<typeof routingAttemptSchema>;
+export type RoutingAttemptInput = z.input<typeof routingAttemptSchema>;
 export type RoutingSettlement = z.infer<typeof routingSettlementSchema>;
 export type RoutingAttemptLease = z.infer<typeof routingAttemptLeaseSchema>;
