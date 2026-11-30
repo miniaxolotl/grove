@@ -25,6 +25,9 @@ test("a guest can check writing without sending text or opening an account", asy
   await input.fill(text);
   await page.getByRole("button", { name: "Check writing" }).click();
   await expect(
+    page.locator(".guest-writing-form > p[role='status']").last(),
+  ).toHaveText("2 issues found.", { timeout: 30000 });
+  await expect(
     page
       .getByRole("list", { name: "Writing suggestions" })
       .getByRole("listitem"),
