@@ -20,7 +20,9 @@ or real credentials. It checks known corrections, malformed/oversized forms,
 simultaneous requests, disconnect and restart. Regional checks exercise all thirteen
 locales across spelling-only, grammar-only and combined profiles with a 2.5-second
 client deadline. Deterministic fixtures verify first-check recovery and fail-closed
-readiness when even the final regional probe fails; they are not shipped. The real
+readiness when native preparation is held or fails, or even the final regional
+probe fails; they are not shipped. A separate real-engine comparison checks the
+shared French speller against each native regional speller. The real
 cold-start stress fixture uses 0.25 CPU and the admitted 2 GiB memory cap. Output,
 writable layers and temporary storage must stay free of synthetic markers. Never
 use real prose for diagnostics. If Docker's automatic pools are exhausted, an owned
@@ -60,7 +62,11 @@ The image projects the pinned upstream grammar XML onto reviewed rule groups,
 then supplies only reviewed native Java and XML rule objects through LT's existing
 custom-rules constructor. The existing one-pipeline pool is unchanged. A bounded
 cache retains those rule objects for thirteen locales, not thirteen full pipelines,
-and never contains a writer's dictionary or draft. French `DOUBLER_UNE_CLASSE`
+and never contains a writer's dictionary or draft. The four French pipelines reuse
+one native spelling rule: LT 6.8 uses the same spelling class, data, tokenizer and
+exceptions for all four. This avoids recompiling identical phrase exceptions on
+startup; pipeline languages and grammar rules remain region-specific. English and
+German keep their distinct regional spellers. French `DOUBLER_UNE_CLASSE`
 is not enabled. XML originals remain in `/opt/lt/grove-upstream-rules/`; original
 and modified `Pipeline.java`, the projection and launcher/cache sources remain in
 `/opt/lt/grove-runtime-source/`. `Pipeline.java` is separately SHA-256 pinned in

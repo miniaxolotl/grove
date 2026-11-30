@@ -42,7 +42,11 @@ public final class GroveSelectedRules {
         // rules followed by a filter. Constructing unused language rules loads
         // large auxiliary dictionaries and defeats bounded cold preparation.
         List<Rule> rules = new ArrayList<>();
-        Rule speller = language.getDefaultSpellingRule();
+        // LT 6.8's four French variants use the same final speller class, data,
+        // tokenizer and spelling exceptions. Reuse that native rule instead of
+        // compiling identical phrase exceptions four times on a shared CPU.
+        // The pipeline and pattern rules still use the requested regional language.
+        Rule speller = (locale.startsWith("fr-") ? Languages.getLanguageForShortCode("fr-FR") : language).getDefaultSpellingRule();
         if (speller == null) throw new IllegalStateException("Pinned spelling rule unavailable");
         rules.add(speller);
         if (locale.startsWith("en-")) rules.add(new org.languagetool.rules.en.AvsAnRule(ResourceBundleTools.getMessageBundle(language)));

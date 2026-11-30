@@ -23,6 +23,8 @@ public final class StartupTest {
     coldCheckCanRecover();
     failedChecksNeverBecomeReady();
     regionalFailureNeverBecomesReady();
+    nativeFailureNeverBecomesReady();
+    readinessWaitsForNativePreparation();
     System.out.println("Startup recovery and fail-closed readiness passed.");
   }
 
@@ -98,6 +100,39 @@ public final class StartupTest {
       if (!Files.readString(count).equals("16")) throw new AssertionError("The final regional probe must be bounded to three attempts");
     } finally { stop(child); Files.deleteIfExists(count); }
   }
+
+  private static void nativeFailureNeverBecomesReady() throws Exception {
+    Path count = Files.createTempFile("lt-native-failure-", ".count");
+    Process child = start("native-failed", count);
+    try {
+      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+      while (child.isAlive() && System.nanoTime() < deadline) {
+        if (ready()) throw new AssertionError("Failed native preparation became ready");
+        Thread.sleep(25);
+      }
+      if (child.isAlive() || child.exitValue() == 0) throw new AssertionError("Native preparation failure did not stop startup");
+      if (!Files.readString(count).equals("1")) throw new AssertionError("Regional HTTP checks ran after failed native preparation");
+    } finally { stop(child); Files.deleteIfExists(count); }
+  }
+
+  private static void readinessWaitsForNativePreparation() throws Exception {
+    Path count = Files.createTempFile("lt-native-held-", ".count");
+    Path gate = Path.of(count + ".release");
+    Process child = start("native-held", count);
+    try {
+      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+      while (child.isAlive() && !Files.readString(count).equals("1") && System.nanoTime() < deadline) Thread.sleep(25);
+      if (!child.isAlive() || !Files.readString(count).equals("1")) throw new AssertionError("Initial HTTP probe did not finish");
+      if (ready()) throw new AssertionError("Readiness did not wait for native preparation");
+      Files.writeString(gate, "release");
+      boolean healthy = false;
+      while (child.isAlive() && System.nanoTime() < deadline) {
+        if (ready()) { healthy = true; break; }
+        Thread.sleep(25);
+      }
+      if (!healthy || !Files.readString(count).equals("14")) throw new AssertionError("Readiness must follow preparation and all regional HTTP checks");
+    } finally { stop(child); Files.deleteIfExists(count); Files.deleteIfExists(gate); }
+  }
 }
 
 // Minimal upstream fixture types. These compile only into the disposable test
@@ -141,7 +176,7 @@ class HTTPServer {
     Files.writeString(Path.of(System.getProperty("fixture.count")), String.valueOf(checks));
     String mode = System.getProperty("fixture.mode");
     String locale = form.get("language");
-    boolean success = mode.equals("cold") ? checks > 1 : mode.equals("regional-failed") && !"de-CH".equals(locale);
+    boolean success = mode.equals("cold") ? checks > 1 : !mode.equals("failed") && !(mode.equals("regional-failed") && "de-CH".equals(locale));
     String rule = form.get("enabledRules").split(",")[0];
     String replacement = rule.equals("EN_A_VS_AN") ? "an" : locale.startsWith("fr-") ? "ordinateur" : locale.startsWith("de-") ? "Computer" : locale.equals("en-US") ? "color" : "colour";
     byte[] body = (success
