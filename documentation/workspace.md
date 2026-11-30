@@ -70,6 +70,9 @@ owns connection commands and approval.
   kind, topic, source, date, lifetime and sorting. They apply to the entire matching
   library, not just loaded rows. Queries remain in POST bodies. See
   [search](search.md) for relevance, typo/prefix matching and partial evidence.
+  **Filter by tag** changes the list, not note tags. Active-filter removal names
+  include the selected value. **Grove web app** identifies the original source;
+  editing an imported or agent-created note on the web preserves its source.
 - Quick-open note selection has a `?note=<id>` location. Browser Back closes it
   and Forward reopens it; reload resolves that authorized note again. Note names
   remain real links to the canonical `/app/memories/<id>` for new-tab navigation.

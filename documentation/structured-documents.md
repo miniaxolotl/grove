@@ -44,6 +44,9 @@ place the cursor inside it to edit its destination, caption or **Follow the link
 title** choice. Apply is one isolated local Undo step; Cancel/Escape changes no
 source. Validation errors retain the inputs. A changed editor/source/version or
 read-only state requires reopening the dialog rather than applying stale offsets.
+The dialog labels its fields **Link** and **Link text**. It accepts web, email,
+Grove and section links; Markdown exports and shared readers keep readable
+fallback text rather than resolved private titles.
 
 Ordinary note/notebook ID links keep their original destination, revision query
 and section fragment. Explicit Markdown captions stay literal. The optional title
