@@ -28,9 +28,10 @@ else if(name === 'gh') {
 } else if(name === 'docker') {
   s.calls.push(args); save();
   if(args.slice(0,3).join(' ') === 'buildx imagetools inspect') {
+    if(s.inspectError) fail(s.inspectError.replaceAll('{ref}', args[3]).replaceAll('{canonicalRef}', args[3].startsWith('miniaxolotl/') ? 'docker.io/'+args[3] : args[3]));
     if(s.outage) fail('unauthorized');
     const component = args[3].match(/grove-?(api|mcp|website|languagetool)?[:@]/)?.[1] ?? 'api';
-    if(s.existing) console.log('sha256:'+(s.conflict && args[3].includes(':v') ? '2' : '1').repeat(64));
+    if(s.existing || s.existingComponent === component) console.log('sha256:'+(s.conflict && args[3].includes(':v') ? '2' : '1').repeat(64));
     else fail('manifest unknown');
   } else if(args.slice(0,2).join(' ') === 'buildx build') {
     assert(args.includes('--load')); assert(args.includes('--provenance=false')); assert(args.includes('--sbom=false'));
@@ -42,7 +43,7 @@ else if(name === 'gh') {
     console.log(JSON.stringify({'org.opencontainers.image.revision':s.badLabel ? 'c'.repeat(40) : process.env.RELEASE_SOURCE_SHA,'org.opencontainers.image.source':'https://github.com/miniaxolotl/grove','org.opencontainers.image.title':'grove-'+component}));
   } else if(args.slice(0,3).join(' ') === 'image rm --force') {
     if(s.cleanupFailure) fail('cleanup failed'); s.local=s.local.filter(ref=>ref!==args[3]); save();
-  } else if(args[0] === 'pull') assert(s.existing);
+  } else if(args[0] === 'pull') assert(s.existing || s.existingComponent);
   else fail('Unexpected Docker effect '+args.join(' '));
 } else fail('Unexpected executable');
 `;
@@ -136,6 +137,24 @@ test("qualification CLI reuses verified immutable images without builds or mirro
   });
 });
 
+test("a bad reusable image stops qualification before any missing image builds", () => {
+  for (const options of [{ badLabel: true }, { runtimeFailure: true }])
+    fixture(
+      { existingComponent: "languagetool", ...options },
+      ({ execute, state }) => {
+        const result = execute();
+        assert.equal(result.status, 1);
+        assert(
+          !state().calls.some(
+            (a) => a.includes("build") || a.includes("create"),
+          ),
+        );
+        assert.equal(state().local.length, 0);
+        assert.equal(state().probes.length, options.badLabel ? 0 : 1);
+      },
+    );
+});
+
 test("qualification rejects invalid commands and failed authority/registry before local builds", () => {
   for (const options of [
     { outage: true },
@@ -153,6 +172,38 @@ test("qualification rejects invalid commands and failed authority/registry befor
       assert.equal(execute(args).status, 1);
     assert.equal(state().calls.length, 0);
   });
+});
+
+test("registry tooling failures containing not found cannot qualify as missing images", () => {
+  for (const inspectError of [
+    'error getting credentials - err: exec: "docker-credential-missing": executable file not found in $PATH, out: ``',
+    "ERROR: failed to do request: proxy not found",
+    "ERROR: another-registry/image:tag: not found",
+    "ERROR: {ref}: not found\nerror getting credentials: unavailable",
+  ])
+    fixture({ inspectError }, ({ execute, state }) => {
+      const result = execute();
+      assert.equal(result.status, 1, result.stderr);
+      assert.match(result.stderr, /Registry inspection failed/);
+      assert.equal(state().calls.length, 1);
+      assert.equal(state().probes.length, 0);
+    });
+});
+
+test("an explicit missing-manifest response for the inspected ref permits local qualification", () => {
+  for (const inspectError of [
+    "ERROR: {ref}: not found",
+    "ERROR: {canonicalRef}: not found",
+    "ERROR: {ref}: manifest unknown",
+    "manifest unknown",
+    "no such manifest",
+  ])
+    fixture({ inspectError }, ({ execute, state }) => {
+      const result = execute();
+      assert.equal(result.status, 0, result.stderr);
+      assert.equal(state().probes.length, 4);
+      assert.equal(state().local.length, 0);
+    });
 });
 
 test("failed build exports and runtime/label failures clean their exact local tag", () => {

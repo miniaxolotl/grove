@@ -26,7 +26,10 @@ if(path.basename(process.argv[1])==='git') {
 } else {
  assert.deepEqual(a.slice(0,6),['api','--hostname','github.com','--method','GET','--include']);
  const endpoint=a[6]; let result;
- if(endpoint.endsWith('/git/ref/heads/production'))result={object:{sha:process.env.GITHUB_SHA}};
+  if(endpoint.endsWith('/git/ref/heads/production')) {
+    s.fences=(s.fences??0)+1;fs.writeFileSync(file,JSON.stringify(s));
+    result={object:{sha:s.fences >= (s.staleAt??99) ? 'c'.repeat(40) : process.env.GITHUB_SHA}};
+  }
  else if(endpoint.endsWith('/releases/tags/v1.2.3'))result={id:123,tag_name:'v1.2.3',draft:s.draft??false,target_commitish:s.wrongSource?'c'.repeat(40):process.env.RELEASE_SOURCE_SHA,body:s.body??'Owner notes'};
  else {assert(endpoint.endsWith('/releases/123/assets?per_page=100&page=1'));result=s.conflict?[{name:'grove-chrome.zip',digest:'sha256:'+'0'.repeat(64)}]:[];}
  console.log('HTTP/2.0 200 OK\\n\\n'+JSON.stringify(result));
@@ -143,4 +146,18 @@ test("actual downloads preflight blocks changed ZIPs, release conflicts, wrong s
         /integrity mismatch|different bytes|Release source mismatch|must already exist|markers/,
       );
     });
+});
+
+test("actual downloads preflight rejects supersession after the asset inventory read", () => {
+  fixture({ staleAt: 3 }, ({ execute, state }) => {
+    const result = execute();
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stderr, /superseded/);
+    assert(
+      state().calls.some((a) => a.at(-1).includes("/releases/123/assets?")),
+    );
+    assert(
+      !state().calls.some((a) => a.includes("upload") || a.includes("PATCH")),
+    );
+  });
 });

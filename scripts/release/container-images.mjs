@@ -246,11 +246,20 @@ function productionIo(env) {
         assert.match(digest, digestPattern);
         return digest;
       }
-      if (
-        result.status === 1 &&
-        /manifest unknown|not found|no such manifest/i.test(result.stderr) &&
-        !/unauthorized|denied|rate limit|too many requests/i.test(result.stderr)
-      )
+      // Absence must be an explicit manifest response, not e.g. a missing
+      // credential helper or proxy whose error also contains "not found".
+      const names = [ref];
+      if (ref.startsWith("miniaxolotl/")) names.push(`docker.io/${ref}`);
+      const missing = [
+        "manifest unknown",
+        "no such manifest",
+        ...names.flatMap((name) =>
+          ["manifest unknown", "no such manifest", "not found"].map(
+            (message) => `ERROR: ${name}: ${message}`,
+          ),
+        ),
+      ];
+      if (result.status === 1 && missing.includes(result.stderr.trim()))
         return null;
       throw new Error(`Registry inspection failed for ${ref}`);
     },

@@ -205,7 +205,7 @@ test("download preflight validates every existing byte and owned notes without u
     updateBody: () => assert.fail("preflight edited notes"),
   };
   await preflightAssets(api);
-  assert.equal(guards, 1);
+  assert.equal(guards, 2);
   assert.equal(reads, 1);
   assert.equal(body, "Owner notes");
   existing[0].digest = null;
@@ -227,6 +227,31 @@ test("download preflight validates every existing byte and owned notes without u
       }),
     /superseded/,
   );
+});
+
+test("download preflight rejects supersession during release reads or byte downloads", async () => {
+  const { preflightAssets, prepareAssets } = await helper();
+  const assets = await prepareAssets(fixture());
+  for (const during of ["release", "download"]) {
+    let current = true;
+    await assert.rejects(
+      () =>
+        preflightAssets({
+          version,
+          assets,
+          assertCurrent: () => assert(current, "superseded"),
+          readRelease: async () => {
+            if (during === "release") current = false;
+            return { body: "Owner notes", assets: [{ name: assets[0].name }] };
+          },
+          downloadExisting: async () => {
+            current = false;
+            return assets[0].bytes;
+          },
+        }),
+      /superseded/,
+    );
+  }
 });
 
 test("uncertain uploads reconcile actual bytes before another mutation and malformed owned notes fail closed", async () => {
