@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { GroveError } from "@lib/shared/contracts";
+import { isBundledWritingWord } from "@lib/shared/writing-core";
 import {
   projectWritingText,
   type ProofingCheck,
@@ -135,6 +136,8 @@ export function languageTool(origin?: string) {
         )
           continue;
         const original = input.text.slice(from, to);
+        if (rule === "spelling" && isBundledWritingWord(input.text, from, to))
+          continue;
         // A cut through a surrogate pair is a lone surrogate in the slice.
         if (!original.trim() || /\p{Cs}/u.test(original)) continue;
         const replacements = [

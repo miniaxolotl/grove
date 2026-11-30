@@ -1,4 +1,5 @@
 import {
+  Dialect,
   LocalLinter,
   SuggestionKind,
   type BinaryModule,
@@ -17,6 +18,12 @@ import {
 } from "./writing-harper-profile.ts";
 import { harperInput } from "./writing-harper-input.ts";
 import { noteWords } from "./writing-vocabulary.ts";
+import { isBundledWritingWord } from "./writing-brands.ts";
+import {
+  defaultWritingLocale,
+  resolveWritingLocale,
+  type WritingLocale,
+} from "./writing-locales.ts";
 
 // Harper's built-in rule categories don't coincide with Grove's persisted
 // switches (e.g. AnA is Miscellaneous and ModalOf is WordChoice).
@@ -59,19 +66,29 @@ function candidates(lint: Lint, original: string) {
 export async function createHarperChecker(binary: BinaryModule) {
   const linter = new LocalLinter({ binary });
   await linter.setup();
-  await linter.importWords(noteWords());
-  if (await linter.loadWeirpackFromBytes(profilePack()))
-    throw new Error("Invalid local writing profile");
-  await linter.setLintConfig({
-    ...Object.fromEntries([...profileFamilies.keys()].map((k) => [k, true])),
-    UseTitleCase: false,
-  });
+  const configure = async () => {
+    await linter.importWords(noteWords());
+    if (await linter.loadWeirpackFromBytes(profilePack()))
+      throw new Error("Invalid local writing profile");
+    await linter.setLintConfig({
+      ...Object.fromEntries([...profileFamilies.keys()].map((k) => [k, true])),
+      UseTitleCase: false,
+    });
+  };
+  await configure();
+  let activeLocale: WritingLocale | undefined = defaultWritingLocale;
   const vocabulary = new Set(noteWords());
   return {
     async check(
       source: string,
       settings: WritingSettings,
+      locale: WritingLocale = defaultWritingLocale,
     ): Promise<WritingResult> {
+      const profile = resolveWritingLocale(locale);
+      if (!profile?.harperDialect)
+        throw new Error(
+          "Local writing checks are unavailable for this language.",
+        );
       const checkedTo = Math.min(source.length, 6000);
       const result: WritingResult = {
         language: "en",
@@ -81,6 +98,14 @@ export async function createHarperChecker(binary: BinaryModule) {
       };
       if (!settings.enabled || (!settings.spelling && !settings.grammar))
         return result;
+      // The worker serializes checks. Harper replaces its inner engine on a
+      // dialect change, discarding imports and custom rules, not just spelling.
+      if (activeLocale !== locale) {
+        activeLocale = undefined;
+        await linter.setDialect(Dialect[profile.harperDialect]);
+        await configure();
+        activeLocale = locale;
+      }
       const projection = harperInput(source.slice(0, checkedTo));
       const personal = new Set(settings.words.map(dictionaryWordKey));
       // Don't persist personal words in the worker's mutable dictionary;
@@ -144,6 +169,11 @@ export async function createHarperChecker(binary: BinaryModule) {
             if (
               personal.has(dictionaryWordKey(original)) ||
               savedRanges.some((s) => from < s.to && to > s.from)
+            )
+              continue;
+            if (
+              rule === "spelling" &&
+              isBundledWritingWord(source, from, to, locale)
             )
               continue;
             if (name === "RepeatedWords" && /^(had|that)\s+\1$/i.test(original))

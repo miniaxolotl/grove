@@ -65,6 +65,11 @@ immediately and stays on this device:
   This list is separate from the browser extension’s dictionary until a shared
   store lands; adding the same word in both places is expected for now.
 
+Grove also recognizes a small bundled list of product names, including Excalidraw,
+Canva and ClickUp. These entries use no personal-dictionary space. Recognition is
+limited to approved spellings; it does not hide nearby grammar errors or apply
+automatic brand-name corrections. Local and enhanced checks use the same list.
+
 ## Privacy and limits
 
 - Guests can use the [web writing checker](https://grovenote.app/writing)

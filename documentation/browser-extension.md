@@ -112,6 +112,11 @@ They do not contain draft text or check results. Turning Grove off overrides the
 
 The extension bundles Harper's English spelling and grammar engine, including its WebAssembly file. It works locally while signed in, signed out or offline. Adding a personal word suppresses spelling findings for that term without changing the page's text. Check a suggestion in context before applying it; grammar checks do not guarantee that every error will be found. Optional enhanced checks and AI sentence tools are separate workflows.
 
+A small bundled product-name list recognizes approved spellings such as Excalidraw,
+Canva and ClickUp without using personal-dictionary space. It does not suppress
+nearby grammar errors or automatically correct brand names. Local and enhanced
+checks use the same list.
+
 ### Enhanced spelling and grammar
 
 Signed-in writers can allow **Settings → Enhanced checks** when the private checker
