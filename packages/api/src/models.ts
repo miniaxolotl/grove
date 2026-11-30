@@ -1,12 +1,19 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+} from "node:crypto";
 import {
   createRemoteEmbedder,
   createDecisionProvider,
   createGenerationProvider,
+  InferenceError,
   type Providers,
 } from "@lib/ai";
 import {
   modelConfigSchema,
+  generationRoutingPolicySchema,
   type ModelConfig,
   type ModelRole,
   type ModelSettings,
@@ -84,10 +91,15 @@ export function environmentModels(env: ServerEnvironment): ModelConfig {
       reasoningEffort: env.GENERATION_REASONING_EFFORT,
       maxOutputTokens: env.GENERATION_MAX_OUTPUT_TOKENS,
       timeoutMs: 60000,
+      ...(env.GENERATION_ROUTING_MANIFEST
+        ? { routing: env.GENERATION_ROUTING_MANIFEST.policy }
+        : {}),
     },
   });
 }
 export function remoteProviders(config: ModelConfig): Providers {
+  if (config.generation.routing?.enabled)
+    throw new InferenceError("routing_admission_required", false);
   return {
     embedding:
       config.embedding.provider === "openai-compatible"
@@ -270,7 +282,41 @@ export class ModelRegistry {
             "Model settings changed; reload before saving",
             409,
           );
-        const config = structuredClone(input.config);
+        const config = modelConfigSchema.parse(input.config);
+        // Older clients omitting the new field cannot silently disable routing.
+        config.generation.routing ??= previous.config.generation.routing;
+        const priorPolicy =
+          previous.config.generation.routing ??
+          generationRoutingPolicySchema.parse({});
+        const requestedPolicy = config.generation.routing;
+        const routingChanged =
+          requestedPolicy !== undefined &&
+          JSON.stringify({ ...requestedPolicy, revision: 0 }) !==
+            JSON.stringify({ ...priorPolicy, revision: 0 });
+        if (requestedPolicy) {
+          config.generation.routing = {
+            ...requestedPolicy,
+            revision: priorPolicy.revision + (routingChanged ? 1 : 0),
+          };
+          const policy = config.generation.routing;
+          const manifest = this.env.GENERATION_ROUTING_MANIFEST;
+          if (
+            policy.enabled &&
+            (!manifest ||
+              manifest.revokedPolicyRevisions.includes(policy.revision) ||
+              !manifest.qualifications.some(
+                (entry) =>
+                  entry.approved &&
+                  entry.qualified &&
+                  entry.policyRevision === policy.revision,
+              ))
+          )
+            throw new GroveError(
+              "routing_qualification_required",
+              "Qualify the routing policy before enabling it",
+              422,
+            );
+        }
         for (const role of roles) {
           if (input.clearKeys.includes(role)) config[role].apiKey = "";
           else if (!config[role].apiKey) {
@@ -304,6 +350,17 @@ export class ModelRegistry {
           })
           .onConflict("singleton")
           .merge(["version", "encrypted", "updatedAt"]);
+        if (
+          config.generation.routing &&
+          (routingChanged || !previous.config.generation.routing)
+        )
+          await trx("routing_policy_revisions").insert({
+            configurationVersion: previous.version + 1,
+            actorFingerprint: createHash("sha256")
+              .update(principal.subject)
+              .digest("hex"),
+            policy: JSON.stringify(config.generation.routing),
+          });
         if (
           JSON.stringify(modelProfiles(previous.config)) !==
           JSON.stringify(profiles)

@@ -44,12 +44,14 @@ Cloud credentials are server-only. Use standard pay-as-you-go MiniMax API keys f
 the public service; a MiniMax coding subscription has separate eligibility and usage
 windows ([provider guidance](https://platform.minimax.io/docs/m-plan/usage-rules)).
 
-## Routing policy foundation
+## Routing policy and admission foundation
 
-The internal generation-routing foundation is **disabled by default and not wired
-to inference dispatch or Model settings**. Cloud and self-hosted installations still
-use the single generation provider above. No new endpoint is contacted, no speech
-provider is changed, and existing settings/profile/cache behavior is unchanged.
+Automatic generation routing is **disabled by default and not connected to the app's
+worker callsites or settings UI yet**. Cloud and self-hosted installations retain
+the single generation provider above. An enabled policy cannot enter that legacy
+constructor: it requires the admitted runtime path. The separate
+[speech cutover](speech.md#provider-and-privacy-contract) retires MiniMax synthesis,
+not MiniMax generation.
 
 `generationRoutingPolicySchema` in `lib/shared/src/model-routing.ts` defines exactly
 four candidate identities: Llama 3.1 8B, Tencent HY4 Flash, Inkling 2 Mini and MiniMax
@@ -80,18 +82,58 @@ in the endpoint assessment; defaults/overrides cannot exceed the saved ceiling.
 Automatic increases require explicit permission and a covering cost reserve. The
 existing global `omit` option must not be presented as universal reasoning Off.
 
-A selection result is **not dispatch admission**: it does not reserve money/tokens,
-persist attempts/circuits, check tenant/source authorization or implement retries.
-Future integration must add durable shared budgets/health, source/profile/lease
-guards, approved settings persistence/UI and task-specific quality evaluation before
-enabling routed work. Existing deterministic imports and lexical embedding-outage
-degradation remain intact. Speech migration is separate and is not implemented by
-this foundation.
+The self-hosted settings API can prepare a disabled `generation.routing` policy
+under the existing configured session-administrator grant. Saves retain encrypted
+storage, mask credentials, allocate policy revisions server-side, audit only the
+policy and a hashed actor reference, and preserve optimistic installation versions.
+An older client omitting the field cannot silently remove a saved policy. Policy-
+only changes do not invoke installation-wide reprocessing. Unqualified activation
+is rejected atomically. Cloud continues to ignore database overrides and accepts
+the bounded `GENERATION_ROUTING_MANIFEST` only from deployment configuration; it
+does not grant ordinary accounts installation editing authority.
+
+A selection result alone is **not dispatch admission**. The internal
+`createRoutedGenerationProvider` harness pairs selection with `RoutingLedger` and
+an operator-only, strictly validated `generationRoutingManifestSchema`: explicit
+task/difficulty/policy qualification, supported effort/format, measured suitability,
+finite latency, rate assumptions and operation/account/installation bounds. No
+qualification, funding or privacy approval is inferred from the catalog or a key.
+Only text is dispatched; catalog vision/video metadata does not enable uploads.
+
+Forward migration **055 `20261130_055_routing_ledger`** adds tenant-isolated
+metadata-only operations/attempts, private credential-domain circuits and global
+usage counters. It defaults to stopped with zero spending limits. Operations pin
+their policy, qualification manifest, aggregate attempt/quality/money bounds and
+deadline; current installation limits can only tighten that admission. Source
+text, prompts, credentials, upstream errors and hidden reasoning are not ledger
+fields. Known reported usage settles the reservation; missing/partial usage keeps
+it. Reasoning tokens are a subset of reported completion, not an extra charge.
+
+Concurrent reservations are serialized before remote I/O, without holding a SQL
+transaction over a request. Credit/authentication failures block every candidate
+on that credential domain until explicit recovery or key rotation; endpoint rate
+pressure leaves siblings eligible. Recovery permits one leased probe. A stale
+success cannot clear a newer credit circuit. Refusals and unknown validator
+failures are terminal. One bounded schema-quality escalation and eligible rejected
+transport fallback share the operation's limits. Every additional send requires
+the caller's existing attempt-admission hook and rechecks authorization. Unknown
+provider acceptance stops replay and retains spending. A successful stage whose
+publication was lost requires reconciliation, not another blind paid call.
+
+Installation daily totals survive tenant-ledger erasure. Source/profile/lease
+publication guards, automatic retention/erasure wiring, operator settings and
+durable Ask/import callsite integration remain activation prerequisites. The
+internal harness does not acknowledge a durable command or publish an effect.
+Existing deterministic imports and lexical embedding-outage degradation remain
+intact. No live provider or production migration acceptance is implied.
 
 Focused offline verification:
 
 ```sh
 pnpm exec tsx --test tests/src/model-routing.test.ts tests/src/providers.test.ts
+pnpm exec tsx --test tests/src/routing-manifest.test.ts tests/src/routed-adapters.test.ts tests/src/provider-failures.test.ts
+# Disposable non-owner PostgreSQL is required for these:
+pnpm exec tsx --test tests/src/routing-ledger.test.ts tests/src/routed-generation.test.ts
 ```
 
 These synthetic tests establish policy/selection and adapter regression behavior,

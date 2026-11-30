@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { billingLimits, resourceLimits } from "@lib/shared/billing";
+import { generationRoutingManifestSchema } from "@lib/shared/models";
 
 const origin = z.url().transform((value, ctx) => {
   const url = new URL(value);
@@ -174,6 +175,22 @@ const serverSchema = z.object({
     .min(256)
     .max(16384)
     .default(4096),
+  GENERATION_ROUTING_MANIFEST: z
+    .string()
+    .max(65536)
+    .transform((value, ctx) => {
+      try {
+        return JSON.parse(value) as unknown;
+      } catch {
+        ctx.addIssue({
+          code: "custom",
+          message: "Use a valid routing manifest JSON object",
+        });
+        return z.NEVER;
+      }
+    })
+    .pipe(generationRoutingManifestSchema)
+    .optional(),
   DEEPINFRA_API_KEY: z.string().optional(),
   MINIMAX_API_KEY: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),

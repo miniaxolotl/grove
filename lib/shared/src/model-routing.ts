@@ -190,3 +190,85 @@ export const generationRoutingPolicySchema = z
 export type GenerationRoutingPolicy = z.infer<
   typeof generationRoutingPolicySchema
 >;
+
+const micros = z.number().int().min(1).max(1000000000000);
+export const routingBoundsSchema = z
+  .object({
+    maxAttempts: z.number().int().min(1).max(4),
+    maxQualityEscalations: z.number().int().min(0).max(1),
+    maxBudgetMicros: micros.max(1000000000),
+    maxAccountDailyMicros: micros,
+    maxInstallationDailyMicros: micros,
+    deadlineMs: z.number().int().min(100).max(180000),
+  })
+  .strict();
+export const generationQualificationSchema = z
+  .object({
+    id: generationCandidateIdSchema,
+    policyRevision: z.number().int().positive(),
+    task: generationTaskSchema,
+    complexity: z.enum(["simple", "standard", "complex"]),
+    evidenceId: z.string().regex(/^[a-zA-Z0-9._-]{1,128}$/),
+    approved: z.boolean(),
+    qualified: z.boolean(),
+    suitabilityBand: z.number().int().min(0).max(100),
+    acceptedResultCostBps: z.number().int().min(10000).max(1000000),
+    durationMs: z.number().int().min(1).max(180000),
+    maxContextTokens: z.number().int().min(256).max(1048576),
+    maxOutputTokens: outputTokens,
+    outputFormats: z
+      .array(z.enum(["tool", "json-schema", "json"]))
+      .min(1)
+      .max(3),
+    efforts: z.array(routingEffortSchema).min(1).max(7),
+    minimumEffort: routingEffortSchema,
+    inputMicrosPerMillionTokens: micros.max(1000000000),
+    outputMicrosPerMillionTokens: micros.max(1000000000),
+  })
+  .strict();
+/** Operator evidence, not an agent/client argument. No credentials or private fixtures. */
+export const generationRoutingManifestSchema = z
+  .object({
+    revision: z.string().regex(/^[a-zA-Z0-9._-]{1,128}$/),
+    policy: generationRoutingPolicySchema.default(() =>
+      generationRoutingPolicySchema.parse({}),
+    ),
+    limits: routingBoundsSchema,
+    outputFormat: z.enum(["tool", "json-schema", "json"]).default("tool"),
+    revokedPolicyRevisions: z
+      .array(z.number().int().positive())
+      .max(100)
+      .default([]),
+    qualifications: z
+      .array(generationQualificationSchema)
+      .max(72)
+      .refine(
+        (values) =>
+          new Set(
+            values.map((value) =>
+              [
+                value.id,
+                value.task,
+                value.complexity,
+                value.policyRevision,
+              ].join(":"),
+            ),
+          ).size === values.length,
+        "Qualify each task, difficulty and policy combination once",
+      ),
+  })
+  .strict();
+export type GenerationRoutingManifest = z.infer<
+  typeof generationRoutingManifestSchema
+>;
+export const generationRoutingContextSchema = z
+  .object({
+    accountId: z.uuid(),
+    operationId: z.string().min(1).max(512),
+    task: generationTaskSchema,
+    complexity: z.enum(["simple", "standard", "complex"]),
+  })
+  .strict();
+export type GenerationRoutingContext = z.infer<
+  typeof generationRoutingContextSchema
+>;

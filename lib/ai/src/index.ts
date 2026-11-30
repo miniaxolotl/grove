@@ -28,7 +28,13 @@ export {
 import {
   annotationSchema,
   topics,
+  generationCandidates,
+  generationCandidateIdSchema,
+  generationConfigSchema,
   type Annotation,
+  type GenerationCandidateId,
+  type RoutingEffort,
+  type GenerationRoutingContext,
   type ModelConfig,
   type Usage,
 } from "@lib/shared/models";
@@ -36,6 +42,11 @@ import {
 export type InferenceOptions = {
   signal?: AbortSignal;
   onUsage?: (usage: Usage) => void;
+  // Trusted server metadata and authorization hooks, never client routing hints.
+  routing?: GenerationRoutingContext;
+  beforeAttempt?: () => Promise<void>;
+  onAdditionalAttempt?: () => Promise<void>;
+  validateGeneration?: (value: unknown) => void;
   context?: {
     question: string;
     previousQuestions: string[];
@@ -145,6 +156,35 @@ export function profileId(role: string, config: object) {
   const sorted = JSON.stringify(config, Object.keys(config).sort());
   return `${role}-${createHash("sha256").update(sorted).digest("hex").slice(0, 24)}`;
 }
+
+export function generationInputReservation(
+  schema: z.ZodType,
+  instructions: string,
+  sources: Source[],
+  context?: InferenceOptions["context"],
+) {
+  const parameters = JSON.stringify(z.toJSONSchema(schema));
+  const body = JSON.stringify({ sources, ...context });
+  // Byte-level upper reserve plus bounded chat/system framing; do not infer a
+  // larger context from a character/4 estimate or treat hidden thinking as free.
+  return {
+    inputTokens:
+      Buffer.byteLength(instructions) +
+      Buffer.byteLength(body) +
+      2 * Buffer.byteLength(parameters) +
+      4096,
+    inputHash: createHash("sha256")
+      .update(
+        JSON.stringify([
+          "source-linked-memory-v1",
+          parameters,
+          instructions,
+          body,
+        ]),
+      )
+      .digest("hex"),
+  };
+}
 export function normalize(vector: number[], dimensions: number) {
   if (vector.length !== dimensions || vector.some((n) => !Number.isFinite(n)))
     throw new InferenceError("embedding_profile_mismatch", false);
@@ -165,10 +205,20 @@ const usageSchema = z
       .optional(),
   })
   .passthrough();
-function reportUsage(body: unknown, options?: InferenceOptions) {
+function reportUsage(
+  body: unknown,
+  options?: InferenceOptions,
+  requireCompletion = false,
+) {
   const result = z.object({ usage: usageSchema.optional() }).safeParse(body);
   if (result.success && result.data.usage) {
     const usage = result.data.usage;
+    if (
+      requireCompletion &&
+      ((usage.prompt_tokens ?? usage.input_tokens) === undefined ||
+        (usage.completion_tokens ?? usage.output_tokens) === undefined)
+    )
+      return;
     options?.onUsage?.({
       inputTokens: usage.prompt_tokens ?? usage.input_tokens ?? 0,
       outputTokens: usage.completion_tokens ?? usage.output_tokens ?? 0,
@@ -237,7 +287,7 @@ async function request(
       await reader.cancel().catch(() => {});
     }
     const result: unknown = JSON.parse(Buffer.concat(chunks).toString("utf8"));
-    reportUsage(result, options);
+    reportUsage(result, options, path === "/chat/completions");
     return result;
   } catch (error) {
     if (error instanceof InferenceError) throw error;
@@ -406,7 +456,9 @@ export function createDecisionProvider(
 }
 
 export function createGenerationProvider(
-  config: ModelConfig["generation"],
+  config: Omit<ModelConfig["generation"], "reasoningEffort"> & {
+    reasoningEffort: RoutingEffort;
+  },
 ): GenerationProvider {
   return {
     profile: profileId("generation", {
@@ -572,4 +624,38 @@ export function createGenerationProvider(
       });
     },
   };
+}
+
+/** Installation-managed adapter construction. Task qualification remains mandatory
+ * at selection/admission; vocabulary support is not measured endpoint quality. */
+export function createRoutedCandidateProvider(input: {
+  id: GenerationCandidateId;
+  apiKey: string;
+  effort: RoutingEffort;
+  maxOutputTokens: number;
+  timeoutMs: number;
+  outputFormat: "tool" | "json-schema" | "json";
+  baseUrl?: string;
+}): GenerationProvider {
+  const candidate =
+    generationCandidates[generationCandidateIdSchema.parse(input.id)];
+  const vocabulary: readonly RoutingEffort[] = candidate.effortVocabulary;
+  if (!vocabulary.includes(input.effort))
+    throw new InferenceError("routing_unsupported_effort", false);
+  const config = generationConfigSchema.parse({
+    provider:
+      candidate.provider === "minimax" ? "minimax" : "openai-compatible",
+    baseUrl:
+      input.baseUrl ??
+      (candidate.provider === "minimax"
+        ? "https://api.minimax.io/v1"
+        : "https://api.deepinfra.com/v1/openai"),
+    apiKey: input.apiKey,
+    model: candidate.model,
+    reasoningEffort: "omit",
+    maxOutputTokens: input.maxOutputTokens,
+    timeoutMs: input.timeoutMs,
+    outputFormat: input.outputFormat,
+  });
+  return createGenerationProvider({ ...config, reasoningEffort: input.effort });
 }

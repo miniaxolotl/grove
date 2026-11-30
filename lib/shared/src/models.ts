@@ -1,5 +1,7 @@
 import { z } from "zod";
+import { generationRoutingPolicySchema } from "./model-routing.ts";
 export * from "./model-routing.ts";
+export * from "./routing-ledger.ts";
 
 export const topics = [
   "architecture",
@@ -199,6 +201,7 @@ export const generationConfigSchema = z
     outputFormat: z.enum(["tool", "json-schema", "json"]).default("tool"),
     reasoningEffort: z.enum(["low", "medium", "high", "omit"]).default("low"),
     maxOutputTokens: z.number().int().min(256).max(16384).default(4096),
+    routing: generationRoutingPolicySchema.optional(),
   })
   .strict();
 export const modelConfigSchema = z

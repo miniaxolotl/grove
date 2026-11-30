@@ -208,6 +208,43 @@ test("invalid usage remains unknown instead of being silently reported as zero",
   assert.equal(calls, 0);
 });
 
+test("partial generation usage does not assert that missing completion tokens were zero", async () => {
+  respond = (response) =>
+    response.end(
+      JSON.stringify({
+        usage: { prompt_tokens: 10 },
+        choices: [
+          {
+            finish_reason: "tool_calls",
+            message: {
+              tool_calls: [
+                {
+                  function: {
+                    name: "record_result",
+                    arguments: '{"title":"Title","tags":[]}',
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      }),
+    );
+  let usage: unknown;
+  await createGenerationProvider(
+    generationConfigSchema.parse({
+      provider: "openai-compatible",
+      baseUrl,
+      model: "fixture",
+    }),
+  ).generate(organizationSchema, "Organize", [], {
+    onUsage: (value) => {
+      usage = value;
+    },
+  });
+  assert.equal(usage, undefined);
+});
+
 test("MiniMax HTTP-success credit rejection opens the provider domain, not a schema retry", async () => {
   respond = (response) =>
     response.end(

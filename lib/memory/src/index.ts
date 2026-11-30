@@ -3372,3 +3372,14 @@ export const sessionPrincipal = (
   type: "session",
   capabilities: [...capabilities],
 });
+export {
+  RoutingLedger,
+  type RoutingOperationLimits,
+  type RoutingAttemptInput,
+  type RoutingSettlement,
+  type RoutingAttemptLease,
+} from "./routing-ledger.ts";
+export {
+  createRoutedGenerationProvider,
+  generationRoutingProfile,
+} from "./routed-generation.ts";
