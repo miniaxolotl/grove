@@ -48,7 +48,7 @@ windows ([provider guidance](https://platform.minimax.io/docs/m-plan/usage-rules
 
 Automatic generation routing is **disabled by default**. The runtime and note
 title/tag and legacy brief workers support admitted routing; other generation
-callsites, durable Ask/import execution and the settings UI remain integration
+callsites and durable Ask/import execution remain integration
 prerequisites. Cloud and self-hosted installations without an enabled routing
 policy retain the single generation provider above. An enabled policy cannot enter
 that legacy constructor: it requires the admitted runtime path. The separate
@@ -93,6 +93,22 @@ only changes do not invoke installation-wide reprocessing. Unqualified activatio
 is rejected atomically. Cloud continues to ignore database overrides and accepts
 the bounded `GENERATION_ROUTING_MANIFEST` only from deployment configuration; it
 does not grant ordinary accounts installation editing authority.
+
+Configured self-hosted administrators can prepare routing under **Model providers
+→ Writing and connections → Model preferences and reasoning**. Controls include
+candidate inclusion, tie-break preference, model output/effort ceilings, default
+effort, permission for adaptive effort increases, and optional per-task overrides.
+Only catalog-supported effort values appear: HY4 has **Off**, Inkling's minimum
+explicitly **still reasons**, MiniMax has no Off, and Llama has no dedicated effort
+control. Output ceilings include reasoning tokens. These controls do not create
+endpoint qualification or approve provider spending.
+
+Save and Discard share the existing installation form. Failed saves retain the
+draft; a detected version conflict keeps edits visible, prevents a stale resubmit,
+and leaves Discard available to load the latest saved settings. Refresh does not
+replace a dirty draft. Invalid fields open their enclosing disclosures before
+receiving focus. Cloud remains deployment-managed/read-only. See the scoped
+[routing controls browser evidence](design/screenshots/ai-settings/README.md#routing-and-reasoning-controls).
 
 A selection result alone is **not dispatch admission**. The internal
 `createRoutedGenerationProvider` harness pairs selection with `RoutingLedger` and

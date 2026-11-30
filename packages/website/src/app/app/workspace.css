@@ -2099,6 +2099,58 @@ html:has(.grove-app) {
   gap: 16px;
   margin-top: 20px;
 }
+.generation-routing-settings {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  border: 0;
+  padding: 16px 0;
+}
+.generation-routing-settings > legend {
+  padding: 0;
+  font-weight: 600;
+  font-size: 14px;
+}
+.generation-routing-settings .settings-section-description {
+  margin: 0;
+}
+.generation-routing-settings summary {
+  min-height: 44px;
+  padding-block: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.generation-routing-candidate {
+  border-top: 1px solid var(--color-line);
+}
+.generation-routing-candidate > summary > span {
+  float: right;
+  margin-left: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+.generation-routing-candidate .settings-provider-fields {
+  margin-block: 16px;
+}
+.generation-routing-task {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.generation-routing-task legend {
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+@media (max-width: 480px) {
+  .generation-routing-candidate > summary > span {
+    float: none;
+    display: block;
+    margin-left: 16px;
+  }
+}
 @media (min-width: 601px) {
   .settings-provider-fields {
     grid-template-columns: repeat(2, minmax(0, 1fr));
