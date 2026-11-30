@@ -1,11 +1,17 @@
 import { build } from "esbuild";
-import { mkdir, copyFile } from "node:fs/promises";
-import { join, resolve } from "node:path";
+import { mkdir, copyFile, writeFile } from "node:fs/promises";
+import { join, resolve, dirname } from "node:path";
+import { writingDataAssets } from "./writing-data-assets.mjs";
 
 const root = resolve(import.meta.dirname, "..");
 const output = join(root, "packages/website/public/proofing");
 const harper = join(root, "lib/shared/node_modules/harper.js");
 await mkdir(output, { recursive: true });
+const dictionaries = await writingDataAssets(root);
+for (const [file, bytes] of Object.entries(dictionaries.files)) {
+  await mkdir(dirname(join(output, file)), { recursive: true });
+  await writeFile(join(output, file), bytes);
+}
 await Promise.all([
   build({
     entryPoints: [join(root, "lib/shared/src/writing-harper-worker.ts")],

@@ -37,13 +37,19 @@ export function isBundledWritingWord(
   to: number,
   locale: WritingLocale = defaultWritingLocale,
 ): boolean {
+  const frenchElision =
+    resolveWritingLocale(locale)?.language === "fr" &&
+    /(?:^|[^\p{L}\p{M}\p{N}_'’\p{Pd}])(?:[ldjnstmc]|qu|jusqu|lorsqu|puisqu)['’]$/iu.test(
+      source.slice(0, from),
+    );
   if (
     !Number.isInteger(from) ||
     !Number.isInteger(to) ||
     from < 0 ||
     to <= from ||
     to > source.length ||
-    joinedBefore.test(source.slice(Math.max(0, from - 2), from)) ||
+    (!frenchElision &&
+      joinedBefore.test(source.slice(Math.max(0, from - 2), from))) ||
     joinedAfter.test(source.slice(to, to + 2))
   )
     return false;

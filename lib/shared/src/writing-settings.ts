@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { projectWritingText } from "./writing-markdown.ts";
+import type { WritingLanguage } from "./writing-locales.ts";
 export { projectWritingText };
 
 /** One pack today. UI messages and proofing data stay independent for future i18n. */
@@ -216,7 +217,7 @@ export type WritingIssue = {
   replacements: string[];
 };
 export type WritingResult = {
-  language: "en";
+  language: WritingLanguage;
   issues: WritingIssue[];
   complete: boolean;
   checkedTo: number;

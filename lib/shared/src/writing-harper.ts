@@ -79,6 +79,7 @@ export async function createHarperChecker(binary: BinaryModule) {
   let activeLocale: WritingLocale | undefined = defaultWritingLocale;
   const vocabulary = new Set(noteWords());
   return {
+    dispose: () => linter.dispose(),
     async check(
       source: string,
       settings: WritingSettings,

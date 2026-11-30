@@ -1,20 +1,51 @@
-// esbuild binds Harper's worker-local fetch to this loader. In Firefox's
+import {
+  writingAssetRevision,
+  writingDictionaryAssets,
+  writingHarperBytes,
+} from "@lib/shared/writing-assets";
+
+// esbuild binds worker-local fetch to this loader. In Firefox's
 // offline mode worker fetch rejects moz-extension: resources, even though
 // their bytes are in the installed ZIP. XHR reads them without a network.
-export function fetch(input: RequestInfo | URL): Promise<Response> {
-  const asset = new URL("harper.wasm", globalThis.location.href).href;
-  if (String(input) !== asset)
-    return Promise.reject(new Error("Expected the packaged Harper binary."));
+export function fetch(
+  input: RequestInfo | URL,
+  options?: RequestInit,
+): Promise<Response> {
+  const asset = String(input);
+  const allowed = [
+    "harper.wasm",
+    ...writingDictionaryAssets.map(
+      (file) => `dictionaries/${writingAssetRevision}/${file}`,
+    ),
+  ].map((path) => new URL(path, globalThis.location.href).href);
+  if (!allowed.includes(asset))
+    return Promise.reject(new Error("Expected a packaged writing asset."));
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
+    if (options?.signal?.aborted) {
+      reject(new Error("Local asset loading stopped."));
+      return;
+    }
+    const abort = () => {
+      request.abort();
+      reject(new Error("Local asset loading stopped."));
+    };
+    options?.signal?.addEventListener("abort", abort, { once: true });
+    const cleanup = () => options?.signal?.removeEventListener("abort", abort);
     request.open("GET", asset);
+    request.timeout = 10000;
     request.responseType = "arraybuffer";
     request.onload = () => {
+      cleanup();
       if (
         !(request.response instanceof ArrayBuffer) ||
-        !request.response.byteLength
+        !request.response.byteLength ||
+        request.response.byteLength >
+          (asset.endsWith("/harper.wasm")
+            ? writingHarperBytes
+            : 6 * 1024 * 1024)
       ) {
-        reject(new Error("Missing packaged Harper binary."));
+        reject(new Error("Missing packaged writing asset."));
         return;
       }
       resolve(
@@ -23,8 +54,10 @@ export function fetch(input: RequestInfo | URL): Promise<Response> {
         }),
       );
     };
-    request.onerror = () =>
-      reject(new Error("Cannot read the packaged Harper binary."));
+    request.onerror = request.ontimeout = () => {
+      cleanup();
+      reject(new Error("Cannot read the packaged writing asset."));
+    };
     request.send();
   });
 }

@@ -82,6 +82,12 @@ automatic brand-name corrections. Local and enhanced checks use the same list.
 - Local checks never send keystrokes, prose, dictionary words or results
   anywhere. The web app loads its own Harper worker and WebAssembly assets. An initialized worker is reused across edits.
   Spelling and grammar checks are unlimited on every plan.
+- Bundled engine data includes separate licensed regional spelling assets. Their
+  [source, notices and replacement instructions](../lib/shared/data/writing/README.md)
+  travel with the assets; no third-party dictionary download is needed. This does
+  not change the current English-only settings or grant enhanced checking.
+  Worker replies are bound to the asset revision and language. An incompatible
+  cached worker fails closed rather than reporting another language's results.
 - Only English is supported. Protected Markdown spans are excluded from edits.
 - Checks are bounded to the existing local-check window (6,000 characters or
   the selected eligible paragraph for longer drafts) and up to 50 suggestions

@@ -10,6 +10,7 @@ import { tmpdir } from "node:os";
 import { createContext, runInContext } from "node:vm";
 import { transform } from "esbuild";
 import { unzipSync } from "fflate";
+import writingManifest from "../lib/shared/data/writing/manifest.json" with { type: "json" };
 
 const root = resolve(import.meta.dirname, "..");
 const exec = promisify(execFile);
@@ -125,6 +126,15 @@ test("browser packages preserve the isolated core, reproducible ZIPs, licenses a
       await readFile(join(second.outdir, `grove-${target}.zip`)),
     );
     const files = unzipSync(zip);
+    const dictionaryRoot = `dictionaries/${writingManifest.revision}`;
+    for (const entry of writingManifest.files) {
+      const bytes = files[`${dictionaryRoot}/${entry.file}`];
+      assert.ok(bytes, `missing licensed writing asset: ${entry.file}`);
+      assert.equal(
+        createHash("sha256").update(bytes).digest("hex"),
+        entry.sha256,
+      );
+    }
     const manifest = JSON.parse(
       new TextDecoder().decode(files["manifest.json"]),
     );
@@ -228,7 +238,7 @@ test("browser packages preserve the isolated core, reproducible ZIPs, licenses a
     assert.ok(
       inputs.every(
         (input) =>
-          !/nspell|dictionary-en|writing-dictionary\.ts|BinaryInlined\.js/.test(
+          !/(?:^|[/@])nspell(?:[/@]|$)|dictionary-en|writing-dictionary\.ts|BinaryInlined\.js|emscripten-wasm-loader/.test(
             input,
           ),
       ),
@@ -252,7 +262,8 @@ test("browser packages preserve the isolated core, reproducible ZIPs, licenses a
         );
     const notices = new TextDecoder().decode(files["THIRD-PARTY-NOTICES.txt"]);
     assert.match(notices, /harper\.js 3\.2\.0/);
-    assert.doesNotMatch(notices, /dictionary-en|nspell/);
+    assert.doesNotMatch(notices, /dictionary-en|\bnspell\b/);
+    assert.match(notices, /Hunspell native 1\.6\.2/);
     if (target === "firefox") {
       assert.deepEqual(
         manifest.action.theme_icons,

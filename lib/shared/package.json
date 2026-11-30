@@ -10,6 +10,7 @@
     "./writing-assistance": "./src/writing-assistance.ts",
     "./writing-core": "./src/writing-core.ts",
     "./writing-client": "./src/writing-client.ts",
+    "./writing-assets": "./src/writing-assets.ts",
     "./writing-harper-worker": "./src/writing-harper-worker.ts",
     "./writing-settings": "./src/writing-settings.ts",
     "./markdown": "./src/markdown.ts",
@@ -62,6 +63,7 @@
     "mdast-util-gfm": "3.1.0",
     "micromark-extension-gfm": "3.0.0",
     "harper.js": "3.2.0",
+    "hunspell-asm": "4.0.2",
     "zod": "~4.1.8"
   },
   "devDependencies": {

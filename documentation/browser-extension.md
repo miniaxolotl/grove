@@ -36,6 +36,14 @@ Changing the website brand assets or root license also runs extension packaging
 and browser checks because these files ship inside the ZIPs.
 Successful source CI also retains these unsigned ZIPs and their report as a
 `grove-browser-extensions-<source SHA>` artifact for 14 days.
+
+The ZIPs also carry the pinned local spelling data, full notices and corresponding
+source archives under `dictionaries/<asset revision>/`. See the
+[data maintenance and replacement guide](../lib/shared/data/writing/README.md).
+Builds verify the data and native binary hashes. These bundled assets do not
+change the current English-only settings or enable enhanced transmission.
+The worker rejects incompatible asset revisions, retains one active dictionary
+and coalesces obsolete queued checks without retaining personal words in WASM.
 Protected production delivery also attaches verified browser ZIPs and checksums
 to the version's GitHub release, with direct **Downloads** links. CLI/plugins retain
 their supported package-manager installation instead of separate raw tarball links.

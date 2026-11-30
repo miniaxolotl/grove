@@ -21,7 +21,24 @@ export type WritingLanguage = (typeof targets)[number][1];
 export const defaultWritingLocale = "en-US" satisfies WritingLocale;
 export const writingLocales = Object.freeze(
   targets.map(([locale, language, region, harperDialect]) =>
-    Object.freeze({ locale, language, region, harperDialect }),
+    Object.freeze({
+      locale,
+      language,
+      region,
+      harperDialect,
+      dictionary:
+        language === "fr"
+          ? ("fr" as const)
+          : locale === "de-DE" ||
+              locale === "de-AT" ||
+              locale === "de-CH" ||
+              locale === "en-NZ" ||
+              locale === "en-ZA"
+            ? locale
+            : null,
+      localSpelling: true,
+      localGrammar: harperDialect !== null,
+    }),
   ),
 );
 

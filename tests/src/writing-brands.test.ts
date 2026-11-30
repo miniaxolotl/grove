@@ -46,6 +46,9 @@ test("bundled brands recognize exact bounded forms, not arbitrary substrings or 
   }
   assert.equal(recognizes("Use (GitHub).", 5, 11, "en-US"), true);
   assert.equal(recognizes("GitHub,then", 0, 6, "en-US"), true);
+  assert.equal(recognizes("L’Excalidraw", 2, 12, "fr-CA"), true);
+  assert.equal(recognizes("mal’Excalidraw", 4, 14, "fr-CA"), false);
+  assert.equal(recognizes("L’Excalidraw", 2, 12, "en-US"), false);
 });
 
 test("canonical brand spelling does not hide nearby spelling or grammar errors", async () => {
