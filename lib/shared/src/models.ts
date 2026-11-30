@@ -1,4 +1,5 @@
 import { z } from "zod";
+export * from "./model-routing.ts";
 
 export const topics = [
   "architecture",

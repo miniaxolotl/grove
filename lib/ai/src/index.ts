@@ -1,4 +1,10 @@
 import { createHash } from "node:crypto";
+export {
+  selectGenerationRoute,
+  type GenerationRouteAssessment,
+  type GenerationRouteRequest,
+  type GenerationRouteSelection,
+} from "./routing.ts";
 export { mp3DurationMs } from "./audio-duration.ts";
 export {
   createOpenAiSpeech,

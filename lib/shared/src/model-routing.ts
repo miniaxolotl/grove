@@ -1,0 +1,192 @@
+import { z } from "zod";
+
+export const generationCandidateIds = [
+  "llama-3.1-8b",
+  "hy4-flash",
+  "inkling-2-mini",
+  "minimax-m3.1-flash",
+] as const;
+export const generationCandidateIdSchema = z.enum(generationCandidateIds);
+export type GenerationCandidateId = z.infer<typeof generationCandidateIdSchema>;
+export const generationTaskSchema = z.enum([
+  "title_tags",
+  "summary",
+  "ask_planner",
+  "ask_answer",
+  "document_organization",
+  "write_preview",
+]);
+export const routingEffortSchema = z.enum([
+  "omit",
+  "none",
+  "low",
+  "medium",
+  "high",
+  "xhigh",
+  "max",
+]);
+export type RoutingEffort = z.infer<typeof routingEffortSchema>;
+export const routingEffortOrder: Record<RoutingEffort, number> = {
+  omit: 0,
+  none: 0,
+  low: 1,
+  medium: 2,
+  high: 3,
+  xhigh: 4,
+  max: 5,
+};
+
+type Candidate = {
+  provider: "deepinfra" | "minimax";
+  model: string;
+  maxContextTokens: number;
+  maxImages: number | null;
+  video: boolean;
+  reasoning: "unsupported" | "optional" | "always";
+  effortVocabulary: readonly RoutingEffort[];
+};
+// Catalog bounds are not endpoint qualification, funded capacity or task quality.
+// Null image limits remain unknown; a selector must not interpret them as unlimited.
+export const generationCandidates = {
+  "llama-3.1-8b": {
+    provider: "deepinfra",
+    model: "meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo",
+    maxContextTokens: 131072,
+    maxImages: 0,
+    video: false,
+    reasoning: "unsupported",
+    effortVocabulary: ["omit"],
+  },
+  "hy4-flash": {
+    provider: "deepinfra",
+    model: "tencent/Hy4-flash",
+    maxContextTokens: 1048576,
+    maxImages: 1,
+    video: false,
+    reasoning: "optional",
+    effortVocabulary: ["none", "low", "medium", "high"],
+  },
+  "inkling-2-mini": {
+    provider: "deepinfra",
+    model: "thinkingmachines/Inkling-2-Mini",
+    maxContextTokens: 1048576,
+    maxImages: null,
+    video: false,
+    reasoning: "always",
+    effortVocabulary: ["none", "low", "medium", "high"],
+  },
+  "minimax-m3.1-flash": {
+    provider: "minimax",
+    model: "MiniMax-M3.1-Flash",
+    maxContextTokens: 1000000,
+    maxImages: null,
+    video: true,
+    reasoning: "always",
+    effortVocabulary: ["low", "medium", "high", "xhigh", "max"],
+  },
+} as const satisfies Record<GenerationCandidateId, Candidate>;
+
+const outputTokens = z.number().int().min(256).max(16384);
+const taskOverrideSchema = z
+  .object({
+    task: generationTaskSchema,
+    effort: routingEffortSchema.optional(),
+    maxOutputTokens: outputTokens.optional(),
+  })
+  .strict()
+  .refine(
+    (value) =>
+      value.effort !== undefined || value.maxOutputTokens !== undefined,
+    "Specify an effort or output limit",
+  );
+const candidateSettingsSchema = z
+  .object({
+    id: generationCandidateIdSchema,
+    enabled: z.boolean().default(true),
+    weight: z.number().int().min(0).max(1000),
+    defaultEffort: routingEffortSchema,
+    maximumEffort: routingEffortSchema,
+    allowEffortIncrease: z.boolean().default(false),
+    maxOutputTokens: outputTokens.default(4096),
+    overrides: z.array(taskOverrideSchema).max(6).default([]),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    const vocabulary: readonly string[] =
+      generationCandidates[value.id].effortVocabulary;
+    const effort = (level: RoutingEffort, path: (string | number)[]) => {
+      if (
+        !vocabulary.includes(level) ||
+        routingEffortOrder[level] > routingEffortOrder[value.maximumEffort]
+      )
+        ctx.addIssue({
+          code: "custom",
+          path,
+          message: "Use a model effort within its configured ceiling",
+        });
+    };
+    effort(value.maximumEffort, ["maximumEffort"]);
+    effort(value.defaultEffort, ["defaultEffort"]);
+    const tasks = new Set<string>();
+    value.overrides.forEach((override, index) => {
+      if (tasks.has(override.task))
+        ctx.addIssue({
+          code: "custom",
+          path: ["overrides", index, "task"],
+          message: "Configure each task once",
+        });
+      tasks.add(override.task);
+      if (override.effort !== undefined)
+        effort(override.effort, ["overrides", index, "effort"]);
+      if (
+        override.maxOutputTokens !== undefined &&
+        override.maxOutputTokens > value.maxOutputTokens
+      )
+        ctx.addIssue({
+          code: "custom",
+          path: ["overrides", index, "maxOutputTokens"],
+          message: "Task output exceeds the model output ceiling",
+        });
+    });
+  });
+
+export const generationRoutingPolicySchema = z
+  .object({
+    enabled: z.boolean().default(false),
+    revision: z.number().int().positive().default(1),
+    candidates: z
+      .array(candidateSettingsSchema)
+      .length(4)
+      .refine(
+        (values) => new Set(values.map((value) => value.id)).size === 4,
+        "Configure each selected model exactly once",
+      )
+      .default(() =>
+        generationCandidateIds.map(
+          (id, index): z.infer<typeof candidateSettingsSchema> => ({
+            id,
+            enabled: true,
+            weight: [100, 70, 40, 5][index],
+            defaultEffort:
+              id === "llama-3.1-8b"
+                ? "omit"
+                : id === "minimax-m3.1-flash"
+                  ? "low"
+                  : "none",
+            maximumEffort:
+              id === "llama-3.1-8b"
+                ? "omit"
+                : id === "minimax-m3.1-flash"
+                  ? "low"
+                  : "none",
+            allowEffortIncrease: false,
+            maxOutputTokens: 4096,
+            overrides: [],
+          }),
+        ),
+      ),
+  })
+  .strict();
+export type GenerationRoutingPolicy = z.infer<
+  typeof generationRoutingPolicySchema
+>;
