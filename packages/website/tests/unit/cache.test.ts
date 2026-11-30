@@ -1,10 +1,15 @@
-import { test, expect } from "@playwright/test";
-import { InfiniteQueryObserver, QueryObserver } from "@tanstack/react-query";
+import { afterEach, test } from "node:test";
+import { expect } from "@playwright/test";
+import {
+  InfiniteQueryObserver,
+  QueryObserver,
+  type Query,
+} from "@tanstack/react-query";
 import type { GroveLinkPreview } from "@lib/shared/internal-links";
 import type { Memory, MemoryList } from "@lib/shared/contracts";
-import { WorkspaceCache, workspaceKeys } from "../src/lib/workspace-cache";
-import { DashboardApiError, type api } from "../src/lib/dashboard-api";
-import { operationForRequest } from "../src/lib/analytics-policy";
+import { WorkspaceCache, workspaceKeys } from "../../src/lib/workspace-cache";
+import { DashboardApiError, type api } from "../../src/lib/dashboard-api";
+import { operationForRequest } from "../../src/lib/analytics-policy";
 
 const note: Memory = {
   id: "00000000-0000-4000-a000-000000000001",
@@ -22,15 +27,26 @@ const note: Memory = {
   indexing: "ready",
 };
 const caches: WorkspaceCache[] = [];
+const queries = new Set<Query>();
 function cacheWith(
   handler: (...args: Parameters<typeof api>) => Promise<unknown>,
   denied?: () => void,
 ) {
   const cache = new WorkspaceCache(handler as typeof api, denied);
+  cache.client.getQueryCache().subscribe((event) => {
+    if (event.type === "added") queries.add(event.query);
+  });
   caches.push(cache);
   return cache;
 }
-test.afterEach(() => caches.splice(0).forEach((cache) => cache.dispose()));
+afterEach(async () => {
+  caches.splice(0).forEach((cache) => cache.dispose());
+  // Removed queries can finish cancellation after client.clear() and schedule a
+  // final GC timeout. Await them and destroy those detached queries as well.
+  await Promise.all([...queries].map((query) => query.cancel()));
+  queries.forEach((query) => query.destroy());
+  queries.clear();
+});
 
 const preview: GroveLinkPreview = {
   kind: "note",

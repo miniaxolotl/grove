@@ -1,5 +1,6 @@
-import { expect, test } from "@playwright/test";
-import { proofingRoute, boundedProofingBody } from "../src/lib/writing/bff";
+import { test } from "node:test";
+import { expect } from "@playwright/test";
+import { proofingRoute, boundedProofingBody } from "../../src/lib/writing/bff";
 
 test("proofing methods and streamed payloads are explicitly bounded", async () => {
   expect(proofingRoute("proofing/check", "POST")).toBe(true);

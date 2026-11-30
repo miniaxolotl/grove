@@ -17,7 +17,15 @@ function inventory(policy) {
   );
   assert.ok(Array.isArray(policy.rules));
   for (const rule of policy.rules) {
-    assert.ok(typeof rule.prefix === "string" && rule.prefix.length > 0);
+    assert.ok(
+      (typeof rule.prefix === "string" &&
+        rule.prefix.length > 0 &&
+        rule.path === undefined) ||
+        (typeof rule.path === "string" &&
+          rule.path.length > 0 &&
+          rule.prefix === undefined),
+      "Each rule needs one nonempty prefix or exact path",
+    );
     assert.ok(
       Array.isArray(rule.jobs) &&
         rule.jobs.length > 0 &&
@@ -43,7 +51,11 @@ export function classify(policy, paths) {
       continue;
     const matches = path.endsWith("/package.json")
       ? []
-      : policy.rules.filter((rule) => path.startsWith(rule.prefix));
+      : policy.rules.filter((rule) =>
+          rule.path === undefined
+            ? path.startsWith(rule.prefix)
+            : path === rule.path,
+        );
     for (const job of matches.length
       ? matches.flatMap((rule) => rule.jobs)
       : jobs)

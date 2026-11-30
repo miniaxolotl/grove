@@ -1,6 +1,7 @@
-import { test, expect } from "@playwright/test";
-import { campaignUrl } from "../src/lib/campaign-url";
-import { errorSummary } from "../src/lib/error-summary";
+import { test } from "node:test";
+import { expect } from "@playwright/test";
+import { campaignUrl } from "../../src/lib/campaign-url";
+import { errorSummary } from "../../src/lib/error-summary";
 
 test("campaign reporting keeps only unambiguous public dimensions", () => {
   const base = "https://example.test";

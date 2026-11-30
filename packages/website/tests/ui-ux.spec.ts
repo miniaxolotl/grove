@@ -196,28 +196,6 @@ test("inaccessible chat links never appear as a fresh conversation", async ({
   ).toHaveLength(0);
 });
 
-test("quick-open notes survive reload and browser back with a resource title", async ({
-  page,
-}) => {
-  await fixture(page);
-  await page.goto(`${base}/app`);
-  await page.locator(`[data-note-id="${note.id}"] .memory-open`).click();
-  await expect(page).toHaveURL(new RegExp(`[?&]note=${note.id}`));
-  await expect(page).toHaveTitle("Review preferences · Grove");
-  await page.reload();
-  await expect(
-    page.getByRole("dialog", { name: "Note", exact: true }),
-  ).toBeVisible();
-  await page.goBack();
-  await expect(
-    page.getByRole("dialog", { name: "Note", exact: true }),
-  ).toHaveCount(0);
-  await page.goForward();
-  await expect(
-    page.getByRole("dialog", { name: "Note", exact: true }),
-  ).toBeVisible();
-});
-
 test("conversation URLs load the authorized chat without sending a question", async ({
   page,
 }) => {

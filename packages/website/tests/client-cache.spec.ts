@@ -868,6 +868,11 @@ test("bulk delete restores a conflicted note instead of hiding it", async ({
     id: "00000000-0000-4000-a000-000000000012",
     content: "# Second thought\n\nStill here",
   };
+  const records = new Map([
+    [note.id, state.note],
+    [second.id, second],
+  ]);
+  const submitted: { id: string; expectedVersion: number }[][] = [];
   await page.route("**/api/grove/memories/search", async (route) => {
     await route.fulfill({
       json: {
@@ -877,16 +882,22 @@ test("bulk delete restores a conflicted note instead of hiding it", async ({
     });
   });
   await page.route("**/api/grove/memories/delete", async (route) => {
-    const items = route.request().postDataJSON().items as { id: string }[];
+    const items = route.request().postDataJSON().items as {
+      id: string;
+      expectedVersion: number;
+    }[];
+    submitted.push(items);
+    const results = items.map((item) => {
+      if (records.get(item.id)?.version !== item.expectedVersion)
+        return { id: item.id, outcome: "conflict" };
+      records.delete(item.id);
+      return { id: item.id, outcome: "deleted" };
+    });
     await route.fulfill({
       json: {
         success: true,
         data: {
-          results: items.map((item) =>
-            item.id === second.id
-              ? { id: item.id, outcome: "conflict" }
-              : { id: item.id, outcome: "deleted" },
-          ),
+          results,
         },
       },
     });
@@ -897,6 +908,9 @@ test("bulk delete restores a conflicted note instead of hiding it", async ({
     "Second thought",
   ]);
   await page.getByLabel("Select these notes").check();
+  // A concurrent writer advances the saved version, while the search response
+  // above deliberately remains stale. Rollback must lift only this tombstone.
+  records.set(second.id, { ...second, version: 2 });
   await page
     .getByRole("group", { name: "Selected notes" })
     .getByRole("button", { name: "Delete", exact: true })
@@ -906,6 +920,14 @@ test("bulk delete restores a conflicted note instead of hiding it", async ({
     .getByRole("button", { name: "Delete 2 notes", exact: true })
     .click();
   await expect(dialog).not.toBeVisible();
+  expect(submitted).toEqual([
+    [
+      { id: note.id, expectedVersion: 1 },
+      { id: second.id, expectedVersion: 1 },
+    ],
+  ]);
+  expect(records.has(note.id)).toBe(false);
+  expect(records.get(second.id)?.version).toBe(2);
   // Both rows leave instantly; only the conflicted note snaps back, which
   // proves the rollback lifted its client tombstone before the refetch landed.
   await expect(page.locator(".memory-open")).toHaveText(["Second thought"]);
