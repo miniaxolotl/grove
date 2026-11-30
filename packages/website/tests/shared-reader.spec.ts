@@ -7,6 +7,69 @@ const one = "00000000-0000-4000-a000-000000000011";
 const two = "00000000-0000-4000-a000-000000000012";
 const fixture = `http://127.0.0.1:${process.env.SHARING_TEST_PORT || 4378}`;
 
+test("shared reading hierarchy handles long nested headings and notebook navigation", async ({
+  page,
+  request,
+}, info) => {
+  const share = `gsh_${"E".repeat(43)}`;
+  const title = "Field notes: a shared guide to the winter garden";
+  await request.post(`${fixture}/_fixture/${share}`, {
+    data: {
+      notebook: true,
+      title,
+      content: `# ${title}\n\nA practical guide for the next growing season. Keep observations together so everyone can build on them.\n\n## Planning the beds\n\nStart with what thrived last year.\n\n### What the soil samples tell us about the next planting\n\nCompare the beds before making changes.\n\n### Choosing plants for a sheltered corner of the garden\n\nLeave room for the slower growers.\n\n## A checklist for the first cold week\n\n- Check the water supply\n- Protect the young plants\n\n## Questions to bring to our next visit\n\nWrite down what needs another look.`,
+    },
+  });
+  try {
+    for (const width of [1440, 1280, 768, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`/s/${share}/notes/${one}`);
+      await expect(page.locator("article h1")).toHaveText(title);
+      const outline = page.locator(".shared-outline");
+      if (width < 1180) await outline.locator("summary").click();
+      await expect(
+        outline.getByRole("textbox", { name: "Find a heading" }),
+      ).toBeVisible();
+      await page.screenshot({
+        path: info.outputPath(`reader-note-${width}.png`),
+        fullPage: true,
+      });
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+      await outline
+        .getByRole("textbox", { name: "Find a heading" })
+        .fill("soil");
+      await expect(outline.getByRole("link")).toHaveCount(1);
+      await outline
+        .getByRole("textbox", { name: "Find a heading" })
+        .press("Enter");
+      await expect(
+        page.getByRole("heading", {
+          name: "What the soil samples tell us about the next planting",
+          exact: true,
+        }),
+      ).toBeFocused();
+      await expect(page).toHaveURL(/#section-what-the-soil-samples/);
+      await page.goto(`/s/${share}`);
+      await expect(page.locator("article h1")).toHaveText("Ideas for autumn");
+      await page.screenshot({
+        path: info.outputPath(`reader-notebook-${width}.png`),
+        fullPage: true,
+      });
+      expect(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      ).toBe(true);
+    }
+  } finally {
+    await request.post(`${fixture}/_fixture/${share}`, { data: {} });
+  }
+});
+
 test("cold nested note supports intent preload, live validation and history without a document request", async ({
   page,
 }) => {
@@ -101,7 +164,10 @@ test("reader layout fits phones and supports no-JavaScript section navigation", 
   ).toBe(true);
   const audit = await new AxeBuilder({ page }).analyze();
   expect(audit.violations).toEqual([]);
-  const context = await browser.newContext({ javaScriptEnabled: false });
+  const context = await browser.newContext({
+    javaScriptEnabled: false,
+    viewport: { width: 390, height: 844 },
+  });
   const plain = await context.newPage();
   await plain.goto(`${root}/notes/${one}`);
   await plain.locator(".shared-outline summary").click();

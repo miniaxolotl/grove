@@ -1,5 +1,34 @@
 # Shared readers
 
+## Reading hierarchy polish — 29 November 2026
+
+Synthetic notebook and long/nested headings; no signed-in session or personal
+content. Before uses development `1dd1be5`'s reader build. After uses the copy
+simplification worktree on that base, production build `alaRAlQqFOabvQrLmssvw`.
+The PR must identify the final committed source and its complete verification.
+
+| Before · 1280px                                           | After · 1280px                                        | Expanded outline · 390px                            | Notebook · 1440px                                             |
+| --------------------------------------------------------- | ----------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------- |
+| ![Outline above the article](polish-before-note-1280.png) | ![Separate reading lanes](polish-after-note-1280.png) | ![Bounded phone outline](polish-after-note-390.png) | ![Notebook folders and notes](polish-after-notebook-1440.png) |
+
+The expanded desktop outline no longer pushes the article below it at1280px.
+Notebook search and contents recede beside the note; nesting and the current
+section are distinct. Smaller screens retain native disclosures; the expanded
+outline scrolls within its own height. Notebook indexes align search with the
+title and group folders separately from notes. Authored titles are not shortened.
+
+The reader cases pass in Chromium, including long/nested headings at
+1440/1280/768/390/320px, search/jump, history, slow navigation, revoked candidates,
+paging, blocked copying and no-JavaScript section links. The component lint and
+rendered inspector report zero findings. The inspector's320px capture uses an
+unusually short viewport; normal-height320px acceptance uses Playwright instead.
+This is browser emulation, not physical-device or screen-reader qualification.
+
+Visual review: the article leads on desktop; navigation is quieter and aligned;
+phone reading stays full-width with folded controls. Long outline titles still
+wrap rather than truncate. Sparse notebooks remain sparse—no decorative filler
+or invented content is added.
+
 ## Notebook navigation — 27 November 2026
 
 Synthetic notes, no signed-in session. Application source: `b449cd2` on `de69345`,
