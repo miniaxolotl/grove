@@ -131,6 +131,17 @@ for (const width of [1440, 390, 320]) {
         (element) => element.scrollWidth <= element.clientWidth + 1,
       ),
     ).toBe(true);
+    // Headless WebKit can retain an entrance frame's computed opacity after
+    // the animation clock finishes. Audit the settled, rendered dialog.
+    await dialog.evaluate(async (element) => {
+      await Promise.all(
+        element.getAnimations().map((animation) => animation.finished),
+      );
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => resolve()),
+      );
+    });
+    await expect(dialog).toHaveCSS("opacity", "1");
     const accessibility = await new AxeBuilder({ page })
       .include(".quick-search")
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
