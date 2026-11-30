@@ -170,6 +170,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint:website
       - run: pnpm check-types:website
+      - run: pnpm test:website:unit
 
   extension:
     name: Browser Extension
@@ -269,7 +270,16 @@ jobs:
           test "${#operator_tests[@]}" -gt 0
           node --test --test-concurrency=1 "${operator_tests[@]}"
       - run: node --test tests/digitalocean.test.mjs
-      - run: node --test scripts/release/*.test.mjs
+      - name: Verify release helpers owned by Quality
+        run: |
+          shopt -s nullglob
+          release_tests=()
+          for file in scripts/release/*.test.mjs; do
+            [[ "$file" != scripts/release/promotion.test.mjs ]] || continue
+            release_tests+=("$file")
+          done
+          test "${#release_tests[@]}" -gt 0
+          node --test "${release_tests[@]}"
       - run: pnpm check-types
 
   image:

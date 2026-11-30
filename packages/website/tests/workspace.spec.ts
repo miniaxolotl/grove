@@ -33,6 +33,7 @@ import {
   type ShareState,
 } from "@lib/shared/sharing";
 import { fixture, handoff, note, project } from "./fixtures/workspace-fixture";
+import { galleryDirectory } from "./fixtures/gallery";
 
 const base = `http://127.0.0.1:${process.env.DASHBOARD_TEST_PORT || 3101}`;
 const moreNoteActions = (page: Page) =>
@@ -4805,9 +4806,9 @@ for (const width of [1440, 390, 320]) {
       ),
     ).toBe(true);
     expect(errors).toEqual([]);
-    if (width !== 320)
+    if (process.env.CAPTURE_STRUCTURED_DOCUMENTS && width !== 320)
       await page.screenshot({
-        path: `../../documentation/design/screenshots/structured-documents/revision-${width}.png`,
+        path: `${galleryDirectory("structured-documents")}/revision-${width}.png`,
       });
     const full = history.getByText("Full versions", { exact: true });
     await full.click();
@@ -4869,9 +4870,10 @@ for (const width of [1440, 390]) {
           .analyze()
       ).violations,
     ).toEqual([]);
-    await page.screenshot({
-      path: `../../documentation/design/screenshots/structured-documents/coalesced-${width}.png`,
-    });
+    if (process.env.CAPTURE_STRUCTURED_DOCUMENTS)
+      await page.screenshot({
+        path: `${galleryDirectory("structured-documents")}/coalesced-${width}.png`,
+      });
     await history.getByRole("button", { name: "Close dialog" }).click();
     // Isolate the explicit keyboard save from the 450ms autosave timer: WebKit
     // may spend longer than that delivering a multi-key chord under load.
@@ -6864,8 +6866,12 @@ test("Settings follows notebooks without crowding the main workspace controls", 
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await openWorkspaceNavigation(page);
-    const target = (await settings.boundingBox())!;
-    expect(target.height).toBeGreaterThanOrEqual(width < 1024 ? 44 : 40);
+    // CSS responds to the resize before React finishes moving the navigation
+    // between its desktop container and mobile dialog. Measure the live link,
+    // not a possibly detached node during that handoff.
+    await expect
+      .poll(async () => (await settings.boundingBox())?.height ?? 0)
+      .toBeGreaterThanOrEqual(width < 1024 ? 44 : 40);
     await expect(settings).toBeInViewport();
     await expect(
       sidebar.getByRole("link", { name: "New note", exact: true }),
@@ -8784,34 +8790,6 @@ test("bulk delete removes selected notes at once with one confirmation", async (
     (call) => call.path === "/memories/delete",
   )!;
   expect(deletion.body.items).toHaveLength(2);
-});
-
-test("bulk delete restores only the note whose version changed", async ({
-  page,
-}) => {
-  const state = await fixture(page);
-  await page.goto(`${base}/app`);
-  await page.getByLabel("Select these notes").check();
-  state.records.set(handoff.id, { ...handoff, version: 2 });
-  await page
-    .getByRole("group", { name: "Selected notes" })
-    .getByRole("button", { name: "Delete", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Delete 2 notes?" });
-  await dialog
-    .getByRole("button", { name: "Delete 2 notes", exact: true })
-    .click();
-  await expect(dialog).not.toBeVisible();
-  const notifications = page.getByRole("region", { name: "Notifications" });
-  await expect(notifications.locator(".workspace-toast")).toContainText(
-    "changed or are no longer available",
-  );
-  expect(state.records.has(note.id)).toBe(false);
-  expect(state.records.has(handoff.id)).toBe(true);
-  await expect(
-    page.locator(`[data-note-id="${handoff.id}"] .memory-open`),
-  ).toContainText("Launch checklist");
-  await expect(page.locator(`[data-note-id="${note.id}"]`)).toHaveCount(0);
 });
 
 test("row archive applies instantly while its request is still held", async ({

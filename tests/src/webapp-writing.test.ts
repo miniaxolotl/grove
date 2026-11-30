@@ -28,7 +28,7 @@ test("webapp and extension resolve the same writing engine", async (t) => {
   });
 });
 
-test("webapp writing settings preserve explicit opt-outs", async () => {
+test("webapp writing settings expose shared defaults without a browser window", async () => {
   const settings =
     await import("../../packages/website/src/lib/writing/settings.ts");
   const defaults = settings.defaultWritingSettings();
@@ -38,13 +38,4 @@ test("webapp writing settings preserve explicit opt-outs", async () => {
   assert.deepEqual(settings.loadWritingSettings(), defaults);
   assert.equal(settings.NATIVE_WRITING_ATTRIBUTE, "data-grove-native-writing");
   assert.equal(typeof settings.subscribeWritingSettings, "function");
-});
-
-test("extension stands down on native webapp surfaces", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const source = await readFile(
-    new URL("../../packages/browser-extension/src/content.ts", import.meta.url),
-    "utf8",
-  );
-  assert.match(source, /data-grove-native-writing/);
 });

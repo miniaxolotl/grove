@@ -838,7 +838,7 @@ test("original attempts are tracked before storage failure and cancelled workers
   );
 });
 
-test("expired staging is cleared without deleting retained originals or imported notes", async () => {
+test("expired unconfirmed uploads deny access and clear staged bytes", async () => {
   const f = await fixture(),
     id = randomUUID();
   await f.subject.create(f.principal, { id });

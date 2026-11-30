@@ -57,4 +57,29 @@ test("extension user messages never surface server details", async (t) => {
       "Allow sharing links in Grove first.",
     );
   });
+  await t.test(
+    "backend, validation and provider details never enter user copy",
+    () => {
+      const privateDetail =
+        "postgres://private-host token=secret provider=internal-model account=private-id";
+      for (const code of [
+        "unavailable",
+        "invalid_request",
+        "timeout",
+        "sharing_permission_required",
+        "forbidden",
+        "version_conflict",
+        "sharing_unavailable",
+      ])
+        assert.ok(
+          !userMessage({ code, message: privateDetail }).includes(
+            privateDetail,
+          ),
+        );
+      assert.equal(
+        userMessage(new Error(privateDetail)),
+        "Couldn’t finish. Try again.",
+      );
+    },
+  );
 });

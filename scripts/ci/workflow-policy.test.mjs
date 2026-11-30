@@ -45,7 +45,8 @@ test("release contract checks retain the history needed to validate source ancho
   const quality = workflow
     .split("\n  contracts-quality:\n")[1]
     .split(/\n {2}[\w-]+:\n/)[0];
-  assert.match(quality, /node --test scripts\/release\/\*\.test\.mjs/);
+  assert.match(quality, /for file in scripts\/release\/\*\.test\.mjs/);
+  assert.match(quality, /node --test "\$\{release_tests\[@\]\}"/);
   const checkout = quality
     .split(/- uses: actions\/checkout@/)[1]
     .split(/\n {6}- /)[0];

@@ -37,7 +37,8 @@ test("real Next navigation preserves a quick-open list, URL, focus, reload and B
   page,
 }) => {
   await fixture(page);
-  await page.goto(`${base}/app?notebook=personal&sort=title_asc`);
+  const listUrl = `${base}/app?notebook=personal&sort=title_asc`;
+  await page.goto(listUrl);
   const row = page.locator(`[data-note-id="${note.id}"] .memory-open`);
   await expect(row).toBeVisible();
   const mounted = await row.elementHandle();
@@ -51,11 +52,21 @@ test("real Next navigation preserves a quick-open list, URL, focus, reload and B
   ).toBe(true);
   await page.goBack();
   await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(listUrl);
+  await expect(row).toBeVisible();
   await page.goForward();
   await expect(dialog).toBeVisible();
   await page.reload();
   await expect(dialog).toBeVisible();
   await expect(page).toHaveTitle("Review preferences · Grove");
+  // Reload must preserve the prior list history entry, not replace it with the
+  // quick-open URL. Exercise this separately from Back/Forward before reload.
+  await page.goBack();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(listUrl);
+  await expect(row).toBeVisible();
+  await page.goForward();
+  await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
   await expect(row).toBeFocused();

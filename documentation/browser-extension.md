@@ -679,11 +679,19 @@ keyboard-switch focus and 320/390/768px accessibility/overflow (including short
 windows and dark Settings). The host test starts with a signed-out, offline spelling
 and grammar check. The installed margin fixture additionally exercises prose inputs,
 DOM rich-text formatting/Undo, CSS-hidden projection barriers, open shadow roots,
-field pause, category filtering and scoped sidebar actions. By default both packages
-use Playwright Chromium. To test branded
+field pause, category filtering and scoped sidebar actions. Default CI runs the
+complete shared journey once with the Chrome package, plus short installed-worker,
+manifest/permission, native side-panel and capture-message smoke checks for both Chrome and
+Edge packages. All-target artifact and native Firefox checks remain distinct.
+Both installed packages use Playwright Chromium by default; this is package
+qualification, not evidence from branded browsers. Use
+`EXTENSION_FULL_TARGETS=1 pnpm test:extension:browser` to replay the complete shared
+journey for both packages. To test branded
 desktop browsers in isolated profiles, set `EXTENSION_CHROME_BINARY` to a Chrome
 executable with CDP `Extensions.loadUnpacked` support and `EXTENSION_EDGE_BINARY`
-to an Edge executable. The Edge run checks side-panel API acceptance, not visibility.
+to an Edge executable. Either branded-binary override also enables the full
+two-target journey. The short package smokes still use Playwright Chromium; the
+branded Edge journey checks side-panel API acceptance, not visibility.
 
 `MOZ_REMOTE_ALLOW_SYSTEM_ACCESS=1 python scripts/testing/browser-extension-firefox.py`
 uses an isolated native Firefox profile and temporary add-on to check signed-out

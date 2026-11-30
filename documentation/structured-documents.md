@@ -72,7 +72,8 @@ API leaves the ordinary link usable with unavailable-preview feedback.
 
 Verify with `internal-links.test.ts` and `internal-link-previews.test.ts` against
 real non-owner PostgreSQL roles, plus website `internal-links.spec.ts`,
-`link-editor.spec.ts`, `cache.spec.ts` and `sharing.spec.ts`. Cover held/denied/
+`link-editor.spec.ts`, `sharing.spec.ts` and the browser-free
+`tests/unit/cache.test.ts` contract checks. Cover held/denied/
 expired reads, literal versus title-following captions, private/public separation,
 source changes during editing, Undo and keyboard/focus at desktop/390/short-320.
 The [gallery](design/screenshots/structured-documents/README.md#internal-links--26-november-2026)
