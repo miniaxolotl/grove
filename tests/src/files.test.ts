@@ -19,6 +19,7 @@ import type { FilePage } from "@lib/shared/files";
 import { createApp } from "../../packages/api/src/app.ts";
 import { localMedia } from "../../packages/api/src/media-store.ts";
 import { extractDocument } from "../../packages/api/src/document-extraction.ts";
+import { pdf } from "../fixtures/pdf.ts";
 
 const url = process.env.TEST_MIGRATION_DATABASE_URL!;
 assert(url && new URL(url).pathname.endsWith("_test"));
@@ -410,6 +411,131 @@ test("preview chooses one accessible prepared import when several conversions sh
   });
   assert.equal(preview.status, 200);
   assert.equal((await preview.json()).data.text, "Seedlings need damp mulch.");
+});
+test("PDF previews use an authorized retained original, not filename guesses or staged bytes", async () => {
+  const f = await fixture(),
+    other = await fixture();
+  const chat = await f.service.conversations.create(f.principal, {
+    id: randomUUID(),
+    includePersonal: false,
+  });
+  const id = randomUUID();
+  await f.drain(
+    (await f.docs.upload(f.principal, chat.id, id, "Field guide.pdf", pdf()))
+      .taskId,
+  );
+  const input = { source: "chat", id };
+  const staged = (await (await f.request("/files/preview", input)).json()).data;
+  assert.equal(staged.kind, "document");
+  assert.equal(staged.status, "ready");
+  assert.equal(staged.path, undefined);
+  const list = await f.docs.list(f.principal, chat.id);
+  await f.docs.accept(
+    f.principal,
+    chat.id,
+    { expectedVersion: list.version },
+    f.store,
+    new AbortController().signal,
+  );
+  const before = await owner("background_tasks").count("id as total").first();
+  assert.deepEqual(
+    (await (await f.request("/files/preview", input)).json()).data,
+    {
+      kind: "pdf",
+      status: "ready",
+      path: `/conversations/${chat.id}/documents/${id}/original`,
+    },
+  );
+  assert.equal((await other.request("/files/preview", input)).status, 404);
+  assert.deepEqual(
+    await owner("background_tasks").count("id as total").first(),
+    before,
+  );
+  await f.docs.remove(f.principal, chat.id, id);
+  assert.equal((await f.request("/files/preview", input)).status, 404);
+  const plain = await f.chatUpload("Reference.txt", true);
+  await assert.rejects(
+    owner("conversation_documents")
+      .where({ id: plain.id })
+      .update({ filename: "renamed.pdf" }),
+    /document_identity_immutable/,
+  );
+  assert.equal(
+    (
+      await (
+        await f.request("/files/preview", { source: "chat", id: plain.id })
+      ).json()
+    ).data.kind,
+    "document",
+  );
+});
+test("retained import PDFs use the existing original reader and revoke with their saved notes", async () => {
+  const f = await fixture(),
+    batchId = randomUUID(),
+    id = randomUUID();
+  await f.imports.create(f.principal, { id: batchId });
+  await f.imports.upload(
+    f.principal,
+    batchId,
+    id,
+    "Source.pdf",
+    pdf(
+      Array.from(
+        { length: 12 },
+        (_, index) =>
+          `Reference page ${index + 1}\n${Array(24).fill("Seedlings need damp mulch and gentle light.").join("\n")}`,
+      ),
+    ),
+  );
+  await f.drain(
+    (await f.imports.prepare(f.principal, batchId, randomUUID())).taskId,
+  );
+  const review = await f.imports.get(f.principal, batchId);
+  await f.drain(
+    (
+      await f.imports.confirm(f.principal, batchId, {
+        id: randomUUID(),
+        expectedVersion: review.version,
+      })
+    ).taskId,
+  );
+  const input = { source: "import", id };
+  assert.deepEqual(
+    (await (await f.request("/files/preview", input)).json()).data,
+    {
+      kind: "pdf",
+      status: "ready",
+      path: `/import-batches/${batchId}/files/${id}/original`,
+    },
+  );
+  const binding = await owner("document_import_notes")
+    .where({ fileId: id })
+    .first();
+  const parts = await owner("document_import_notes")
+    .where({ fileId: id })
+    .count("id as total")
+    .first();
+  assert(
+    parts && Number(parts.total) > 1,
+    "the fixture must prepare multiple saved parts",
+  );
+  const note = await owner("memories").where({ id: binding.memoryId }).first();
+  await f.service.forget(f.principal, {
+    operationId: randomUUID(),
+    items: [{ id: note.id, expectedVersion: note.version }],
+  });
+  // Other prepared parts still have saved notes; one deletion is not source erasure.
+  assert.equal((await f.request("/files/preview", input)).status, 200);
+  const remaining = await owner("document_import_notes as n")
+    .join("memories as m", "m.id", "n.memoryId")
+    .where("n.fileId", id)
+    .whereNull("m.deletedAt")
+    .select("m.id", "m.version");
+  await f.service.forget(f.principal, {
+    operationId: randomUUID(),
+    items: remaining.map((n) => ({ id: n.id, expectedVersion: n.version })),
+  });
+  assert.equal((await f.request("/files/preview", input)).status, 404);
 });
 test("file previews read prepared text only and recheck source visibility", async () => {
   const f = await fixture(),

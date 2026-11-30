@@ -72,7 +72,7 @@ export type FileLocations = {
 };
 export type FilePreview =
   | { kind: UploadedFile["kind"]; status: "pending" | "unavailable" }
-  | { kind: "image" | "recording"; status: "ready"; path: string }
+  | { kind: "image" | "recording" | "pdf"; status: "ready"; path: string }
   | { kind: "document"; status: "ready"; text: string; truncated: boolean };
 export type FileStorage = {
   budgetBytes: number;

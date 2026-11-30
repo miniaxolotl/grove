@@ -23,13 +23,13 @@ const inventory = `WITH
     WHERE m.deleted_at IS NULL AND (m.expires_at IS NULL OR m.expires_at>now())
   ),
   imports AS (
-    SELECT f.id,f.batch_id,f.filename,f.bytes,f.status,f.original_ready,f.object_key,b.created_at,b.expires_at FROM document_import_files f
+    SELECT f.id,f.batch_id,f.filename,f.mime,f.bytes,f.status,f.original_ready,f.object_key,b.created_at,b.expires_at FROM document_import_files f
     JOIN document_import_batches b ON b.account_id=f.account_id AND b.id=f.batch_id
     WHERE (f.original_ready AND EXISTS(SELECT 1 FROM document_import_notes n JOIN notes m ON m.id=n.memory_id WHERE n.file_id=f.id))
       OR (NOT f.original_ready AND f.staging IS NOT NULL AND b.expires_at>now() AND b.status IN ('uploading','preparing','ready','applying'))
   ),
   chats AS (
-    SELECT d.id,d.conversation_id,d.filename,d.bytes,d.status,d.accepted,d.object_key,d.removed_at,d.created_at,d.expires_at,c.title AS chat_title,c.id AS live_chat FROM conversation_documents d
+    SELECT d.id,d.conversation_id,d.filename,d.mime,d.bytes,d.status,d.accepted,d.object_key,d.removed_at,d.created_at,d.expires_at,c.title AS chat_title,c.id AS live_chat FROM conversation_documents d
     LEFT JOIN conversations c ON c.account_id=d.account_id AND c.id=d.conversation_id AND c.deleted_at IS NULL
     WHERE (d.removed_at IS NULL AND c.id IS NOT NULL AND (d.accepted OR (d.staging IS NOT NULL AND d.expires_at>now())))
       OR (d.accepted AND (EXISTS(SELECT 1 FROM conversation_document_bindings b JOIN notes m ON m.id=b.memory_id WHERE b.document_id=d.id)
@@ -260,6 +260,7 @@ export class Files {
       const { source, id } = filePreviewSchema.parse(raw);
       const { rows: files } = await trx.raw(
         `${inventory} SELECT f.kind,f.status,
+        coalesce((SELECT d.mime FROM chats d WHERE f.source='chat' AND d.id=f.id),(SELECT i.mime FROM imports i WHERE f.source='import' AND i.id=f.id)) AS mime,
         (SELECT l.download_path FROM locations l WHERE l.source=f.source AND l.id=f.id AND l.download_path IS NOT NULL ORDER BY l.key LIMIT 1) AS path
         FROM files f WHERE f.source=? AND f.id=?`,
         [source, id],
@@ -275,6 +276,8 @@ export class Files {
         return file.path
           ? { kind: file.kind, status: "ready", path: file.path }
           : { kind: file.kind, status: "unavailable" };
+      if (file.mime === "application/pdf" && file.path)
+        return { kind: "pdf", status: "ready", path: file.path };
 
       // Read only already-prepared source text. Never parse an original, start a
       // task, use edited note content or reopen removed/expired evidence here.
