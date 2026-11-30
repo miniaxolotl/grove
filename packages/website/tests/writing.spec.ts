@@ -132,6 +132,10 @@ for (const width of [1440, 390, 320]) {
         .locator("li[data-writing-rule=spelling]")
         .filter({ hasText: "teh" });
       await expect(typos).toHaveCount(2, { timeout: 30000 });
+      await expect(list.getByText(/On-device English checks/)).toHaveCount(0);
+      await expect(
+        typos.getByText("Possible spelling mistake.", { exact: true }),
+      ).toHaveCount(0);
       await expect(
         list.locator("li[data-writing-rule=repetition]"),
       ).not.toHaveCount(0);
@@ -188,7 +192,10 @@ for (const width of [1440, 390, 320]) {
       await expect(typos).toHaveCount(2, { timeout: 30000 });
       await typos
         .first()
-        .getByRole("button", { name: "Apply “the” to 2 similar", exact: true })
+        .getByRole("button", {
+          name: "Replace 2 matches with “the” in current suggestions",
+          exact: true,
+        })
         .click();
       await expect(typos).toHaveCount(0);
       await expect(editor).toContainText("teh first note.");
@@ -208,7 +215,10 @@ for (const width of [1440, 390, 320]) {
       await expect(typos).toHaveCount(2, { timeout: 30000 });
       await typos
         .first()
-        .getByRole("button", { name: "Ignore 2 similar", exact: true })
+        .getByRole("button", {
+          name: "Ignore 2 matches in current suggestions for “teh”",
+          exact: true,
+        })
         .click();
       await expect(typos).toHaveCount(0);
       await expect(editor).toHaveText(
@@ -258,7 +268,7 @@ for (const width of [1440, 390, 320]) {
         .filter({ hasText: "teh" })
         .first();
       await expect(typo).toBeVisible({ timeout: 30000 });
-      await typo.getByRole("button", { name: /Show in text/ }).click();
+      await typo.getByRole("button", { name: /Go to text/ }).click();
       await expect(list).not.toBeVisible();
       await expect(editor).toBeFocused();
       await expect
@@ -378,7 +388,10 @@ test("similar corrections protect Markdown code and link destinations", async ({
   await expect(typos).toHaveCount(2, { timeout: 30000 });
   await typos
     .first()
-    .getByRole("button", { name: "Apply “the” to 2 similar", exact: true })
+    .getByRole("button", {
+      name: "Replace 2 matches with “the” in current suggestions",
+      exact: true,
+    })
     .click();
   await page.keyboard.press("Escape");
   const corrected = source

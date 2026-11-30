@@ -40,7 +40,13 @@ test("an interrupted upload keeps its identity and blocks Send until retried or 
     ) {
       ids.push(path.split("/").at(-1)!);
       if (ids.length === 1) {
-        await route.abort("failed");
+        await route.fulfill({
+          status: 503,
+          json: {
+            success: false,
+            error: { code: "upload_failed", message: "PRIVATE_UPLOAD_CANARY" },
+          },
+        });
         return;
       }
       list.documents = [
@@ -65,16 +71,23 @@ test("an interrupted upload keeps its identity and blocks Send until retried or 
   await page
     .getByRole("textbox", { name: "Ask about your notes" })
     .fill("Explain this file");
-  await page
-    .getByLabel("Attach notes and documents")
-    .setInputFiles({
-      name: "Retry.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from("Text"),
-    });
+  await page.getByLabel("Attach notes and documents").setInputFiles({
+    name: "Retry.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Text"),
+  });
   await expect(
     page.getByRole("button", { name: "Retry", exact: true }),
   ).toBeVisible();
+  await expect(page.getByText("PRIVATE_UPLOAD_CANARY")).toHaveCount(0);
+  await expect(
+    page.getByRole("alert").filter({
+      has: page.getByRole("button", {
+        name: "Discard unfinished upload",
+        exact: true,
+      }),
+    }),
+  ).toContainText("Upload not confirmed. Retry or remove the file.");
   await expect(
     page.getByRole("button", { name: "Send question", exact: true }),
   ).toBeDisabled();

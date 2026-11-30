@@ -178,8 +178,7 @@ export function AskSourcePicker({
             id: book.id,
             label: book.name,
             detail: `${path(book.id)} · Direct notes only`,
-            excerpt:
-              "Relevant notes are retrieved within this notebook. Large notebooks may have partial coverage.",
+            excerpt: "",
             updatedAt: undefined,
           }));
   const count =
@@ -241,11 +240,15 @@ export function AskSourcePicker({
             ]}
           />
         </div>
+        {kind === "notebooks" && (
+          <p className="palette-toolbar text-muted">
+            Large notebooks may be partly covered.
+          </p>
+        )}
         <div className="ask-source-results">
           {(kind === "notes" ? error : projectsError) ? (
             <LoadError
               title="Sources couldn’t load"
-              message="Try loading your sources again."
               retry={() => {
                 if (kind === "notebooks") reload();
                 else {
@@ -278,7 +281,9 @@ export function AskSourcePicker({
                         ? ` · ${new Date(updatedAt).toLocaleDateString()}`
                         : ""}
                     </small>
-                    <small className="ask-source-excerpt">{excerpt}</small>
+                    {excerpt && (
+                      <small className="ask-source-excerpt">{excerpt}</small>
+                    )}
                   </span>
                   {selection?.context[kind].includes(id) && <Check size={17} />}
                 </button>
@@ -296,7 +301,7 @@ export function AskSourcePicker({
               </div>
             ))
           ) : (
-            <p>No matching {kind}. Try another name or conversation scope.</p>
+            <p>No matching {kind}.</p>
           )}
           {kind === "notes" &&
             !pending &&

@@ -155,7 +155,7 @@ test("fresh Notes, Settings and note-detail revisits reuse snapshots without new
   await expect(
     page.getByRole("checkbox", { name: "Answers and writing", exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("Keyword search is available.")).toBeVisible();
+  await expect(page.getByText("Keyword search", { exact: true })).toBeVisible();
   const reads = state.reads.length;
   for (let visit = 0; visit < 3; visit++) {
     await navigate(page, "/app");

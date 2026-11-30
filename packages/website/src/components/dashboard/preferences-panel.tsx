@@ -95,12 +95,12 @@ export function AiPreferencesPanel() {
         <h3 id="settings-search-heading">Note search</h3>
         <p className="text-sm text-muted">
           {models.error
-            ? "Search availability couldn’t load."
+            ? "Search settings couldn’t load."
             : models.data?.config
               ? models.data.config.embedding.provider === "disabled"
-                ? "Keyword search is available."
-                : "Meaning search is configured. Each search reports whether it used meaning or keyword fallback."
-              : "Checking search availability…"}
+                ? "Keyword search"
+                : "Meaning search enabled"
+              : "Loading search settings…"}
         </p>
         {models.error && (
           <button

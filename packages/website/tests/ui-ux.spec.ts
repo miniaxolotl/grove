@@ -150,7 +150,7 @@ test("billing keeps mounted usage on a failed refresh and clears it on access lo
     .getByRole("button", { name: "Refresh usage", exact: true })
     .click();
   const receipt = page.getByText(
-    "Couldn’t refresh usage. Showing the last loaded values. Try Refresh usage again.",
+    "Couldn’t refresh usage. Showing earlier values.",
     { exact: true },
   );
   await expect(receipt).toBeInViewport();

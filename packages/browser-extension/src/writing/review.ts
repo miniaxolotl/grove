@@ -214,14 +214,20 @@ export class WritingReview {
     this.summaryText = !state
       ? "Select a supported field on the page to review its writing."
       : state.phase === "ready"
-        ? `${spelling} spelling, ${grammar} grammar${!state.spelling ? "; spelling off" : ""}${!state.grammar ? "; grammar off" : ""}${!state.complete ? ". Checked part of this field; more text is unchecked." : ""}`
+        ? [
+            !state.spelling ? "Spelling off." : "",
+            !state.grammar ? "Grammar off." : "",
+            !state.complete ? "Partly checked. More text is unchecked." : "",
+          ]
+            .filter(Boolean)
+            .join(" ")
         : state.phase === "paused"
           ? "Checks are paused only in this field."
           : state.phase === "failed"
-            ? "Writing check failed. Try again."
+            ? ""
             : state.phase === "disabled"
               ? "Enable spelling or grammar in Writing settings."
-              : "Ready to check this field.";
+              : "";
     this.toggle.checked = !!state && state.phase !== "paused";
     this.toggle.disabled = !state || state.phase === "disabled";
     this.checkButton.disabled =

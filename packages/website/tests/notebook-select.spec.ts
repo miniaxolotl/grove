@@ -121,7 +121,7 @@ test("quick search keeps its own focus, scope and text when the nested picker is
   );
   await page.setViewportSize({ width: 320, height: 700 });
   await page.goto(`${base}/app`);
-  const opener = page.getByRole("button", { name: /Search anything/ });
+  const opener = page.getByRole("button", { name: /Search notes/ });
   await opener.click();
   const search = page.getByRole("dialog", { name: "Search your Grove" });
   const scope = search.getByRole("combobox", { name: "Search in notebook" });

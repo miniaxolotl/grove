@@ -248,7 +248,7 @@ export function BillingPanel() {
                   {query.isFetching
                     ? "Refreshing usage…"
                     : query.error
-                      ? "Couldn’t refresh usage. Showing the last loaded values. Try Refresh usage again."
+                      ? "Couldn’t refresh usage. Showing earlier values."
                       : ""}
                 </span>
               </div>

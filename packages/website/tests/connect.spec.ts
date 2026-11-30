@@ -130,7 +130,7 @@ test("browser setup asks for scoped approval without a Settings visit", async ({
     page.getByRole("heading", { name: "Connect your browser" }),
   ).toBeVisible();
   const name = page.getByLabel("Name", { exact: true });
-  await expect(name).toHaveValue("Grove browser extension");
+  await expect(name).toHaveValue(connection.name);
   await name.fill("My writing browser");
   await expect(
     page.getByLabel("Delete notes", { exact: true }),
@@ -144,7 +144,7 @@ test("browser setup asks for scoped approval without a Settings visit", async ({
   await save.uncheck();
   const approve = page.getByRole("button", { name: "Approve access" });
   await approve.click();
-  await expect(page.getByRole("alert")).toContainText("Try again shortly.");
+  await expect(page.getByRole("alert")).toContainText("Approval not confirmed");
   await expect(save).not.toBeChecked();
   await expect(name).toHaveValue("My writing browser");
   fail = false;
@@ -287,7 +287,7 @@ test("contextual approval starts with every permission selected, preserves narro
     .getByRole("button", { name: "Connect OpenCode", exact: true })
     .click();
   await expect(page.getByRole("alert")).toHaveText(
-    "Please retry your connection",
+    "Approval not confirmed. Review access before trying again.",
   );
   await expect(
     page.getByLabel("Save and update notes", { exact: true }),
@@ -391,7 +391,7 @@ test("optional projects failure leaves compact approval usable and retries prese
   await page.getByLabel("Unfiled notes", { exact: true }).uncheck();
   await page.getByText("Customize access", { exact: true }).click();
   await expect(page.getByRole("alert")).toContainText(
-    "Other projects could not load",
+    "Other notebooks couldn’t load",
   );
   fail = false;
   await page.getByRole("button", { name: "Try again", exact: true }).click();

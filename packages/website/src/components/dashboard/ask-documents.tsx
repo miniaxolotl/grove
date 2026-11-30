@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Paperclip, FileText, X } from "lucide-react";
 import type { DocumentList } from "@lib/shared/conversation-documents";
 import { useWorkspaceCache } from "./workspace-cache";
-import { errorMessage } from "@/lib/dashboard-api";
+import { DashboardApiError, errorMessage } from "@/lib/dashboard-api";
 import { Dialog } from "./dialog";
 import { ImportNotesPanel } from "./import-notes-button";
 import "./ask-documents.css";
@@ -117,8 +117,14 @@ export function AskDocuments({
         );
         const result = await response.json();
         if (!response.ok || !result.success)
-          throw new Error(
-            result.error?.message ?? "Upload failed. Retry or remove the file.",
+          throw new DashboardApiError(
+            typeof result.error?.code === "string"
+              ? result.error.code
+              : "upload_failed",
+            typeof result.error?.message === "string"
+              ? result.error.message
+              : "Upload failed",
+            response.status,
           );
       }
       retry.current = null;
@@ -132,7 +138,10 @@ export function AskDocuments({
       await cache.client.cancelQueries(documents);
       await cache.client.invalidateQueries(documents);
     } catch (e) {
-      if (!request.signal.aborted) setError(errorMessage(e));
+      if (!request.signal.aborted)
+        setError(
+          errorMessage(e, "Upload not confirmed. Retry or remove the file."),
+        );
     } finally {
       running.current = false;
       setBusy(false);
@@ -336,8 +345,8 @@ export function AskDocuments({
       )}
       {!!list.length && (
         <p className="ask-document-hint">
-          Send or Save retains private originals; Remove revokes access.
-          Passages go to your AI provider. No library notes are saved without
+          Send or Save keeps private originals, even after removal or chat
+          deletion. Passages are sent for an AI answer. Saving notes needs
           confirmation.
         </p>
       )}
@@ -347,8 +356,7 @@ export function AskDocuments({
           <p>
             Ask for a summary, study notes or a notebook to review generated
             notes. “Save document text” imports all extracted text instead.
-            Unsent uploads expire after 24 hours. Accepted originals stay
-            private and retained, including after removal or chat deletion.
+            Unsent uploads expire after 24 hours.
           </p>
         </details>
       )}

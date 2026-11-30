@@ -421,10 +421,12 @@ export function AskGrove({
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
           id,
         )
-      )
-        throw new Error(
+      ) {
+        setError(
           "This conversation link is invalid. Open History or start a new conversation.",
         );
+        return;
+      }
       const chat = await api<Conversation>(
         `/conversations/${id}`,
         undefined,
@@ -739,7 +741,9 @@ export function AskGrove({
   const visibleSearch = searchReady
     ? {
         result: searchQuery.data,
-        error: searchQuery.error ? errorMessage(searchQuery.error) : undefined,
+        error: searchQuery.error
+          ? errorMessage(searchQuery.error, "Search is currently unavailable.")
+          : undefined,
       }
     : undefined;
   const historyButton = (
@@ -1732,7 +1736,7 @@ function ContextDetails({ turn }: { turn: ConversationTurn }) {
       </p>
       <details>
         <summary>
-          Selected scope · {context.notes.length}{" "}
+          Sources · {context.notes.length}{" "}
           {context.notes.length === 1 ? "note" : "notes"},{" "}
           {context.notebooks.length}{" "}
           {context.notebooks.length === 1 ? "notebook" : "notebooks"}
@@ -1760,19 +1764,17 @@ function ContextDetails({ turn }: { turn: ConversationTurn }) {
           ))}
         </ul>
         <p className="ask-context-summary">
-          Citations identify supporting notes, not every note provided to the
-          model.
+          Citations show supporting notes, not every note used for the answer.
         </p>
       </details>
       {coverage && (
         <p className="ask-context-summary">
-          {coverage.provided} of {coverage.eligible} selected-scope notes
-          provided as evidence.
+          Used {coverage.provided} of {coverage.eligible} selected notes.
           {coverage.partial
             ? " Partial coverage; not a complete notebook review."
             : ""}
           {coverage.notebookEligible > 0 && coverage.notebookProvided === 0
-            ? " Pinned notes filled the budget; no additional notebook notes were provided."
+            ? " Selected notes took all the space; no additional notebook notes were used."
             : ""}
         </p>
       )}

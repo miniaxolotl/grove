@@ -566,7 +566,7 @@ export class WritingController {
             this.allowed()
           ) {
             this.feedback =
-              "Enhanced check unavailable. Local checks are ready.";
+              "Enhanced checks unavailable. Basic results are shown.";
             this.emit();
           }
         } finally {
