@@ -126,9 +126,21 @@ test("public note is readable signed out, safe, responsive and not indexed", asy
   await expect(
     page.locator('article [contenteditable="true"], article textarea'),
   ).toHaveCount(0);
+  const headingSearch = page.getByRole("textbox", {
+    name: "Find a heading",
+    exact: true,
+  });
+  // Phone readers start with the outline folded, outside the accessibility tree.
+  if (!(await headingSearch.isVisible()))
+    await page.locator(".shared-outline > summary").click();
+  await expect(headingSearch).toBeVisible();
+  await headingSearch.fill("Next");
   await expect(
-    page.getByRole("textbox", { name: "Find a heading", exact: true }),
-  ).toHaveCount(1);
+    page
+      .getByRole("navigation", { name: "Sections in this note" })
+      .getByRole("link", { name: "Next steps", exact: true }),
+  ).toBeVisible();
+  await headingSearch.clear();
   expect(await page.title()).toBe("Shared with you · Grove");
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
     "content",
