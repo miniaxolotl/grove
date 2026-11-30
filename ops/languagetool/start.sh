@@ -8,5 +8,7 @@ exec java -Xms64m -Xmx512m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 \
   -XX:+DisableAttachMechanism -XX:-UsePerfData -XX:-HeapDumpOnOutOfMemoryError \
   -XX:+ExitOnOutOfMemoryError -XX:-CreateCoredumpOnCrash -XX:ErrorFile=/dev/null \
   -Djava.awt.headless=true -Duser.home=/nonexistent -Djava.io.tmpdir=/tmp \
+  -Djna.nounpack=true -Djna.boot.library.path=/opt/lt/native/com/sun/jna/linux-x86-64 \
+  -Djna.library.path=/opt/lt/native/linux-x86-64 \
   -Dotel.sdk.disabled=true -Dsun.net.httpserver.maxReqTime=10 -Dsun.net.httpserver.maxRspTime=30 \
   -cp '.:languagetool-server.jar:libs/*' org.languagetool.server.GroveServer

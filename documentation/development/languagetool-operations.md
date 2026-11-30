@@ -28,6 +28,15 @@ Port 8081 is reachable on the dedicated internal network shared only with the AP
 
 The Compose budget is **one CPU, 1 GiB RAM, zero additional swap**, a read-only root and a 32 MiB `/tmp` tmpfs. The non-root JVM uses Serial GC, `-Xms64m -Xmx512m`, one active HTTP check, no HTTP executor queue, a byte cap and independent text/time limits. Only English (`en-US`) pipelines are pre-warmed during startup, outside the normal 10-second check budget. The fixed synthetic startup check may retry at most three times; readiness still requires its actual expected correction. Container health allows 180 seconds for startup and the local rehearsal waits at most 240 seconds. Busy connections may close before a response. Do not retry or enqueue a draft. No n-grams, credentials, result cache, request logging, tracing exporter, core dumps or heap dumps are configured. The pipeline pool reuses an engine, not completed check results. Do not add debug output: upstream errors can include input.
 
+The Linux/amd64 image extracts JNA and Hunspell native libraries from the same
+pinned upstream JARs at build time into read-only `/opt/lt/native` paths. JNA
+runtime unpacking is disabled: do not make `/tmp` executable to load a dictionary.
+The private fixture also checks the native Swiss German speller's real correction
+and `ss` orthography under these restrictions. Its bounded synthetic setup retries
+and warm timings are separate from first-request/API latency acceptance. Native
+library availability does not enable new client languages or establish complete
+regional coverage; qualify other architectures and multilingual capacity separately.
+
 ## Build and refresh the image
 
 [`ops/languagetool/Dockerfile`](../../ops/languagetool/Dockerfile) pins the builder and Temurin JRE by digest and the **6.8** standalone ZIP from Maven Central by SHA-256. It fetches through [Google's documented public Maven Central cache](https://docs.cloud.google.com/docs/buildpacks/java#google_cloud_hosted_maven_central_mirror), rather than repeatedly fetching directly from Central through shared CI egress. This is a fixed public artifact URL, not a provisioned service or runtime dependency; no account or credentials are needed. The authoritative archive checksum is unchanged, and changed bytes fail the build before extraction.

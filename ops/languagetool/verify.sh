@@ -69,6 +69,9 @@ docker exec "$id" sh -ec 'if grep -rla GroveSyntheticMarker /tmp /dev/shm; then 
 docker restart "$id" >/dev/null
 fixture up -d --no-recreate --wait --wait-timeout 240 languagetool
 known
+docker run --rm -i --read-only --log-driver none --network "${project}_proofing" \
+  python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e \
+  python -I - <ops/languagetool/verify-native.py
 test -z "$(docker logs "$id" 2>&1)"
 checked_image=$(docker inspect -f '{{.Image}}' "$id")
 bash ops/languagetool/test-cold-start.sh "$checked_image"

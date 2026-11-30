@@ -6,6 +6,10 @@ RUN curl --fail --show-error --silent --location --proto '=https' --proto-redir 
 WORKDIR /src
 RUN jar xf /tmp/lt.zip
 WORKDIR /src/LanguageTool-6.8
+RUN mkdir -p native && cd native \
+    && jar xf ../libs/jna.jar com/sun/jna/linux-x86-64/libjnidispatch.so \
+    && jar xf ../libs/hunspell.jar linux-x86-64/libhunspell.so \
+    && chmod 0444 com/sun/jna/linux-x86-64/libjnidispatch.so linux-x86-64/libhunspell.so
 COPY GroveServer.java /src/
 RUN javac -proc:none -cp 'languagetool-server.jar:libs/*' -d . /src/GroveServer.java
 
