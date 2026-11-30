@@ -143,18 +143,20 @@ test("preferences retain newer edits during saving and errors do not move the fo
   expect(saves[0]).toEqual({ recallEnabled: false });
   await button.click();
   await expect(page.locator(".settings-save-status")).toHaveText(
-    "All changes saved",
+    "No unsaved changes",
   );
   expect(saves[1]).toEqual({ captureEnabled: false });
   await titles.uncheck();
   await button.click();
-  await expect(page.getByRole("alert")).toHaveText("Please try again shortly.");
+  await expect(page.getByRole("alert")).toHaveText(
+    "Save not confirmed. Your changes are kept.",
+  );
   await expect(titles).not.toBeChecked();
   expect(await geometry()).toEqual(before);
   await expect(button).toBeEnabled();
   await button.click();
   await expect(page.locator(".settings-save-status")).toHaveText(
-    "All changes saved",
+    "No unsaved changes",
   );
   expect(await geometry()).toEqual(before);
 });
@@ -367,7 +369,7 @@ test("preference drafts survive settings tabs, discard restores saved choices, a
   );
   await save.click();
   await expect(page.locator(".settings-save-status")).toHaveText(
-    "All changes saved",
+    "No unsaved changes",
   );
   expect(saves).toEqual([
     { titlesTagsEnabled: false },
@@ -421,7 +423,7 @@ test("provider availability attributes connections to generation and keeps keywo
     }),
   );
   await page.goto(`${base}/app/settings/models`);
-  await expect(page.getByText("Keyword search is available.")).toBeVisible();
+  await expect(page.getByText("Keyword search", { exact: true })).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Manage model providers" }),
   ).toHaveCount(0);
@@ -707,7 +709,7 @@ for (const editable of [true, false])
         .fill("new-secret-fixture");
       await save.click();
       await expect(page.getByRole("alert")).toContainText(
-        "Provider settings could not save",
+        "Settings save not confirmed. Your edits are kept.",
       );
       await expect(
         page.getByLabel("API key", { exact: true }).first(),
@@ -738,12 +740,9 @@ for (const editable of [true, false])
         page.getByText("Technical details", { exact: true }),
       ).toHaveCount(0);
       await expect(
-        page.getByText(
-          "Meaning search is configured. Each search reports whether it used meaning or keyword fallback.",
-          {
-            exact: true,
-          },
-        ),
+        page.getByText("Meaning search enabled", {
+          exact: true,
+        }),
       ).toBeVisible();
       await expect(
         page.getByRole("button", { name: "Save model settings" }),
@@ -838,6 +837,70 @@ test("saving a summary preference refreshes derived content in another open tab"
     other.getByRole("link", { name: "AI preferences", exact: true }),
   ).toBeVisible();
   await other.close();
+});
+
+test("a failed summary read keeps earlier content without claiming fresh success", async ({
+  page,
+}) => {
+  let failed = false;
+  let updates = 0;
+  await page.route("**/api/grove/**", async (route) => {
+    const path = fixturePath(route.request().url());
+    if (path.endsWith("/briefs/refresh")) {
+      updates++;
+      failed = true;
+    } else if (path.endsWith("/briefs") && failed) {
+      await route.fulfill({
+        status: 503,
+        json: {
+          success: false,
+          error: { code: "unavailable", message: "PRIVATE_SUMMARY_CANARY" },
+        },
+      });
+      return;
+    }
+    const data = path.includes("/briefs")
+      ? {
+          scope: { projectId: null },
+          status: "ready",
+          content: { title: "Earlier working context", sections: [] },
+          sourceCount: 0,
+          updatedAt: "2026-10-19T10:00:00Z",
+          truncated: false,
+        }
+      : path.endsWith("/me")
+        ? { accountId: "summary-refresh", ...preferencesFor({}) }
+        : [];
+    await route.fulfill({
+      json: {
+        success: true,
+        data: catalogResponse(route.request().url(), data),
+      },
+    });
+  });
+  await page.goto(`${base}/app/profile`);
+  await expect(
+    page.getByText("Earlier working context", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Refresh summary", exact: true })
+    .click();
+  await expect(
+    page.locator(".brief-document").getByRole("alert"),
+  ).toBeVisible();
+  await expect(page.getByText("Up to date", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("Refresh failed", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("Earlier working context", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("PRIVATE_SUMMARY_CANARY")).toHaveCount(0);
+  failed = false;
+  await page
+    .locator(".brief-document")
+    .getByRole("button", { name: "Try again", exact: true })
+    .click();
+  await expect(page.getByText("Up to date", { exact: true })).toBeVisible();
+  expect(updates).toBe(1);
 });
 
 test("source-linked personal context exposes current revision links and honest queued refresh", async ({

@@ -143,7 +143,7 @@ export function Installation() {
           <div className="setup-checkpoint">
             <p>
               {hosted
-                ? "Return to the chat where you added Grove and check that its tools are available. A completed Grove approval alone does not prove the chat has loaded the connection."
+                ? "Return to your chat and check that Grove’s tools are available."
                 : client === "opencode"
                   ? "OpenCode reloads watched configuration automatically. Check its MCP tools for Grove; use /reload if it has not appeared."
                   : client === "claude"

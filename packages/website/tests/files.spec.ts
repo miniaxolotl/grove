@@ -26,6 +26,107 @@ const file = {
   locationCount: 1,
 };
 
+for (const width of [1440, 390, 320]) {
+  test(`Files copy keeps storage consequences and downloads without narration at ${width}px`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await fixture(page);
+    await page.route("**/api/grove/admin", (route) =>
+      route.fulfill({ json: { success: true, data: { role: "member" } } }),
+    );
+    await page.route("**/api/grove/files/storage", (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: { ...storage, budgetBytes: 300, attempts: 7 },
+        },
+      }),
+    );
+    await page.route("**/api/grove/files/search", (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: {
+            items: [
+              {
+                ...file,
+                source: "media",
+                kind: "image",
+                filename: "Image.png",
+              },
+            ],
+            nextCursor: null,
+          },
+        },
+      }),
+    );
+    await page.route("**/api/grove/files/locations", (route) =>
+      route.fulfill({
+        json: {
+          success: true,
+          data: {
+            items: [
+              {
+                key: `note:${note.id}`,
+                title: "Review preferences",
+                memoryId: note.id,
+                projectId: null,
+                projectName: null,
+                conversationId: null,
+                batchId: null,
+                archived: false,
+                historical: false,
+                downloadPath: `/memories/${note.id}/media/${id}`,
+              },
+            ],
+            nextCursor: null,
+          },
+        },
+      }),
+    );
+    await page.goto(`${base}/app/settings/files`);
+    await page.locator(".files-storage summary").click();
+    await page.getByText("Image.png", { exact: true }).click();
+    await expect(
+      page.getByRole("link", { name: "Download original", exact: true }),
+    ).toHaveAttribute("href", `/api/grove/memories/${note.id}/media/${id}`);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({
+      path: info.outputPath(`files-copy-${width}.png`),
+      fullPage: true,
+    });
+    await expect(
+      page.getByText(
+        "This is a generated filename; the original filename wasn’t stored.",
+        { exact: true },
+      ),
+    ).toHaveCount(0);
+    const summary = page.locator(".files-storage");
+    await expect(summary).toContainText(
+      "Removing a file or deleting a note doesn’t free retained storage.",
+    );
+    await expect(summary).toContainText("7 of 1,000 upload attempts used.");
+    await expect(summary).toContainText(
+      "Unsaved document uploads expire after 24 hours.",
+    );
+    await expect(summary).toContainText(
+      "Temporary space is freed after cleanup.",
+    );
+    await expect(summary).toContainText("300 B");
+    await expect(summary).toContainText("100 B");
+    await expect(summary).not.toContainText("uncertain or repeated writes");
+    await expect(summary).not.toContainText(
+      "Read-aloud audio and export archives",
+    );
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+  });
+}
+
 test("Files returns from a note to its scoped lookup, expanded location and focus", async ({
   page,
 }) => {
@@ -231,7 +332,7 @@ for (const width of [320, 1440]) {
     const kind = page.getByLabel("File type", { exact: true });
     await kind.selectOption("image");
     await expect(page.getByRole("alert")).toContainText(
-      "Files are unavailable",
+      "Files are currently unavailable",
     );
     await expect(results).toHaveCount(0);
     unavailable = false;
@@ -312,7 +413,9 @@ test("files recover from errors, paginate and never show stale locations after a
     await route.fulfill({ json: { success: true, data } });
   });
   await page.goto(`${base}/app/settings/files`);
-  await expect(page.getByRole("alert")).toContainText("Files are unavailable");
+  await expect(page.getByRole("alert")).toContainText(
+    "Files are currently unavailable",
+  );
   fails = false;
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   await expect(page.getByText("Reference.txt", { exact: true })).toBeVisible();
@@ -324,7 +427,9 @@ test("files recover from errors, paginate and never show stale locations after a
   await page
     .getByRole("button", { name: "Refresh files", exact: true })
     .click();
-  await expect(page.getByRole("alert")).toContainText("File is unavailable");
+  await expect(page.getByRole("alert")).toContainText(
+    "This item is no longer available",
+  );
   await expect(
     page.getByRole("link", { name: "Private source chat", exact: true }),
   ).toHaveCount(0);
@@ -559,7 +664,7 @@ test("an invalid page cursor can recover directly to the first file page", async
   await page.goto(`${base}/app/settings/files`);
   await expect(page.getByText("Reference.txt", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Next files", exact: true }).click();
-  await expect(page.getByRole("alert")).toContainText("Files changed");
+  await expect(page.getByRole("alert")).toContainText("The list changed");
   await page
     .getByRole("button", { name: "Start from first page", exact: true })
     .click();

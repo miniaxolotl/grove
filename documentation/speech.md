@@ -144,6 +144,10 @@ bill or an installation-wide spending limit.
 
 All four voices share the same synthesis allowance and provider slots. Selecting
 another voice does not create a separate quota.
+Workspace progress/failures identify transcription or read aloud independently
+of the action label. Choosing a voice and saving that preference remain separate
+from preparing audio. If its save is unconfirmed, the local choice stays applied
+and the player offers **Retry saving voice** without claiming a confirmed save.
 
 Every send/publication/read checks current account and session authorization,
 active/unexpired note, exact source revision and audio binding/checksum,

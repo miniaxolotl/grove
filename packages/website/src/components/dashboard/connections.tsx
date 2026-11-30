@@ -567,11 +567,8 @@ function GrantForm({
   const creating =
     !connection || (!connection.capabilities.length && !connection.revokedAt);
   const [name, setName] = useState(
-    browserSetup
-      ? "Grove browser extension"
-      : connection?.name === "Awaiting approval"
-        ? "Connected app"
-        : (connection?.name ?? "Grove API key"),
+    connection?.name ??
+      (browserSetup ? "Grove browser extension" : "Grove API key"),
   );
   const [selected, setSelected] = useState<string[]>(
     browserSetup
@@ -655,7 +652,12 @@ function GrantForm({
           );
           done(data.secret);
         } catch (e) {
-          setError(errorMessage(e));
+          setError(
+            errorMessage(
+              e,
+              "Approval not confirmed. Review access before trying again.",
+            ),
+          );
           if (
             e instanceof DashboardApiError &&
             (e.code === "connection_conflict" ||
@@ -702,7 +704,7 @@ function GrantForm({
         />
       </label>
       <fieldset>
-        <legend className="mb-3 text-xs font-medium">Capabilities</legend>
+        <legend className="mb-3 text-xs font-medium">Permissions</legend>
         <div className="grid gap-3">
           {capabilities.map((capability) => (
             <label key={capability} className="check">
@@ -734,9 +736,9 @@ function GrantForm({
             Allow AI writing tools
           </label>
           <p className="text-sm text-muted">
-            Separate from note access. AI runs only when you choose a writing
-            tool and consent to sending your selection and bounded nearby
-            sentence context. Local checks stay on your device.
+            Separate from note access. AI sends your selection and nearby text
+            only when you choose a tool and consent. Basic checks stay on your
+            device.
           </p>
         </fieldset>
       ) : null}
@@ -758,14 +760,14 @@ function GrantForm({
         </fieldset>
       ) : null}
       <fieldset className="space-y-3">
-        <legend className="mb-3 text-xs font-medium">Memory scope</legend>
+        <legend className="mb-3 text-xs font-medium">Note access</legend>
         <label className="check">
           <input
             type="checkbox"
             checked={personal}
             onChange={(e) => setPersonal(e.target.checked)}
           />
-          Personal memories
+          Personal notes
         </label>
         <label className="check">
           <input
@@ -845,7 +847,7 @@ function GrantForm({
             id="all-scopes-description"
             className="mb-2 text-xs leading-5 text-muted"
           >
-            Approving all scopes grants read, save and delete access to personal
+            Approving all access grants read, save and delete access to personal
             notes and all current and future notebooks
             {connection.clientId
               ? ", plus AI writing tools and sharing links"
@@ -859,7 +861,7 @@ function GrantForm({
             disabled={busy || unavailable}
             aria-describedby="all-scopes-description"
           >
-            Approve all scopes
+            Approve all access
           </Button>
         </div>
       )}

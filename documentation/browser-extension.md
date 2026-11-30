@@ -95,6 +95,9 @@ reviews the most recently focused eligible field on the active website, includin
 while signed out. Select a text field on the page if no review is available. The note editor
 shows writing feedback and the character count together. **Notebook and source**
 shows the save destination and page details.
+Basic checks need no account. The panel does not present the anonymous grace
+marker as expired product access. Search shows a count and last checked time;
+a failed refresh labels retained results as earlier data, not a fresh result.
 
 ### Writing languages and regions
 
@@ -337,6 +340,9 @@ When the allowance runs out the card says so with the reset date — local
 checks, Copy and your draft keep working. Allowances reset on the first of
 each UTC month and do not roll over. See the
 [billing guide](billing.md) for the full allowance table.
+The tool menu does not repeat both plan allowances before every request. The
+limit state uses the returned rewrite allowance/reset information; configured
+provider disclosures and consent renewal remain unchanged.
 
 Requests persist before HTTP **202** acceptance; Grove's existing enrichment workers
 perform generation. The UI reads durable queued, processing, backoff, expired-lease

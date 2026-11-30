@@ -6,6 +6,10 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
+    "./browser-panel": "./src/browser-panel.ts",
+    "./editor-actions": "./src/editor-actions.ts",
+    "./reader-actions": "./src/reader-actions.ts",
+    "./speech-kind": "./src/speech-kind.ts",
     "./proofing-contract": "./src/proofing-contract.ts",
     "./writing-assistance": "./src/writing-assistance.ts",
     "./writing-core": "./src/writing-core.ts",

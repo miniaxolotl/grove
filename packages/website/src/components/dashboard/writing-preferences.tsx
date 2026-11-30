@@ -185,7 +185,7 @@ export function WritingPreferences() {
           Writing
         </h2>
         <p className="settings-section-description">
-          Choose how Grove checks your writing on this device.
+          Changes apply immediately.
         </p>
       </header>
       <WritingLocaleFields
@@ -221,7 +221,7 @@ export function WritingPreferences() {
         <p className="writing-paused-status" role="status">
           {!settings.enabled
             ? "Checks paused. Your saved choices are kept."
-            : "Your text stays on this device for these checks."}
+            : "Basic checks keep your text on this device."}
         </p>
         <fieldset
           className="writing-local-options"
@@ -255,14 +255,14 @@ export function WritingPreferences() {
             <Row
               id="writing-automatic"
               label="Check as I type"
-              description="Check after a pause in typing. You can still check manually when this is off."
+              description="When off, use Check writing."
               checked={settings.automatic}
               onChange={(automatic) => update({ automatic })}
             />
             <Row
               id="writing-highlights"
-              label="Inline highlights"
-              description="Underline issues in the note. Off keeps the accessible issue list."
+              label="Underline suggestions"
+              description="You can still review suggestions when this is off."
               checked={settings.highlights}
               onChange={(highlights) => update({ highlights })}
             />
@@ -321,7 +321,7 @@ export function WritingPreferences() {
         <Row
           id="writing-enhanced"
           label="Enhanced grammar"
-          description="Send only the paragraph you check to Grove’s private grammar service for additional suggestions."
+          description="Send the paragraph to Grove for more grammar suggestions."
           checked={enhanced.preference?.enabled ?? false}
           disabled={
             (!settings.enabled && !enhanced.preference?.enabled) ||
@@ -336,7 +336,7 @@ export function WritingPreferences() {
           <Row
             id="writing-enhanced-auto"
             label="Automatically check edited paragraphs"
-            description="Send the edited paragraph after a typing pause. Leave off to check only when you ask."
+            description="Send edited paragraphs after a typing pause. When off, check only when you ask."
             checked={enhanced.grant.automatic}
             disabled={!settings.enabled}
             onChange={(automatic) =>
@@ -345,10 +345,7 @@ export function WritingPreferences() {
           />
         )}
         {enhanced.preference?.available === false && (
-          <p role="status">
-            Enhanced grammar is unavailable on this installation. On-device
-            checks still work.
-          </p>
+          <p role="status">Enhanced checks are unavailable.</p>
         )}
         {enhanced.failed && (
           <p role="status">
@@ -368,8 +365,8 @@ export function WritingPreferences() {
           <summary>Personal dictionary</summary>
           <fieldset className="ai-preference-group">
             <p className="ai-preference-description">
-              Names, brands and terms this device won’t flag. This list is
-              separate from the browser extension’s dictionary.
+              Words accepted for spelling on this device. This dictionary
+              doesn’t sync with the browser extension.
             </p>
             {settings.words.length > 0 ? (
               <ul className="grove-writing-words">

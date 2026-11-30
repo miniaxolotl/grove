@@ -28,18 +28,19 @@ function IssueReplacements({
         <button
           type="button"
           className="grove-writing-replacement"
+          aria-label={label}
           onClick={() => apply(replacement, false)}
         >
-          {label}
+          {replacement || "Delete extra word"}
         </button>
         {matching > 1 && (
           <button
             type="button"
             className="text-button"
-            aria-label={`${label} to ${matching} similar`}
+            aria-label={`Replace ${matching} matches with “${replacement}” in current suggestions`}
             onClick={() => apply(replacement, true)}
           >
-            Apply to {matching} similar
+            Replace {matching} matches
           </button>
         )}
       </div>
@@ -50,10 +51,7 @@ function IssueReplacements({
       {alternatives[0]}
       {alternatives.length > 1 && (
         <details>
-          <summary>
-            {alternatives.length - 1} more replacement
-            {alternatives.length === 2 ? "" : "s"}
-          </summary>
+          <summary>More suggestions</summary>
           {alternatives.slice(1)}
         </details>
       )}
@@ -137,27 +135,18 @@ export function WritingSuggestions({
         </p>
       ) : status === "off" ? (
         <p>
-          Enable spelling or basic grammar in{" "}
-          <a href="/app/settings">Writing settings</a>. Your saved choices have
-          not changed.
+          Enable checks in <a href="/app/settings">Writing settings</a>.
         </p>
       ) : (
         <>
-          <p className="text-muted grove-writing-review-help">
-            {proofing.localGrammar
-              ? "On-device spelling and basic grammar."
-              : "On-device spelling; enhanced grammar is separate."}{" "}
-            Similar actions affect existing matching issues only.
-          </p>
           {proofing.enhancedStatus && (
             <p role="status">{proofing.enhancedStatus}</p>
           )}
           {issues.length === 0 && status === "ready" && (
             <p>
               {proofing.localGrammar
-                ? "No issues found by spelling and basic grammar checks. This is not"
-                : "No on-device spelling issues found. This is not"}{" "}
-              a complete grammar guarantee.
+                ? "No suggestions in the checked text."
+                : "No spelling suggestions in the checked text."}
             </p>
           )}
           {issues.length > 0 && (
@@ -182,12 +171,13 @@ export function WritingSuggestions({
                         type="button"
                         className="text-button"
                         data-writing-jump
+                        aria-label={`Go to text · line ${line?.number ?? 1} · ${issue.original}`}
                         onClick={() => {
                           pendingJump.current = issue;
                           proofing.setListOpen(false);
                         }}
                       >
-                        Show in text · line {line?.number ?? 1}
+                        Go to text
                       </button>
                     </div>
                     <p className="grove-writing-excerpt">
@@ -199,9 +189,14 @@ export function WritingSuggestions({
                       {source.slice(issue.to, contextTo)}
                       {contextTo < (line?.to ?? source.length) ? "…" : ""}
                     </p>
-                    <p>
-                      {writingMessage(issue.message, proofing.settings.locale)}
-                    </p>
+                    {issue.rule !== "spelling" && (
+                      <p>
+                        {writingMessage(
+                          issue.message,
+                          proofing.settings.locale,
+                        )}
+                      </p>
+                    )}
                     <IssueReplacements
                       issue={issue}
                       issues={issues}
@@ -228,11 +223,12 @@ export function WritingSuggestions({
                       {similar > 1 && (
                         <button
                           type="button"
+                          aria-label={`Ignore ${similar} matches in current suggestions for “${issue.original}”`}
                           onClick={() =>
                             act(index, () => proofing.ignoreIssue(issue, true))
                           }
                         >
-                          Ignore {similar} similar
+                          Ignore {similar} matches
                         </button>
                       )}
                     </div>
@@ -243,8 +239,7 @@ export function WritingSuggestions({
           )}
           {issues.length >= 50 && (
             <p className="text-muted">
-              Checks return up to 50 suggestions at a time. Resolve these, then
-              choose Check writing for remaining issues.
+              Showing up to 50 suggestions. Check again after reviewing these.
             </p>
           )}
         </>

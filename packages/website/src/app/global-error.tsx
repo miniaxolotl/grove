@@ -25,9 +25,7 @@ export default function GlobalError({
       </head>
       <body className="recovery-document">
         <RecoveryPage
-          label="Page unavailable"
           title="This page couldn’t open"
-          description="Something interrupted loading. Try again in a moment, or return to Grove."
           actions={
             <>
               <button type="button" className="recovery-button" onClick={retry}>

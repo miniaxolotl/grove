@@ -1,16 +1,22 @@
 /** Portable names use authored content, never stale enrichment or internal IDs. */
-export function noteExportTitle(content: string) {
+function authoredTitle(content: string) {
   const first = content.trim().split(/\r?\n/)[0] ?? "";
-  return (
-    first
-      .replace(/^\s*#{1,6}\s+/, "")
-      .replace(/\s+#+\s*$/, "")
-      .trim() || "Untitled note"
-  );
+  return first
+    .replace(/^\s*#{1,6}\s+/, "")
+    .replace(/\s+#+\s*$/, "")
+    .trim();
 }
 
+export function noteExportTitle(content: string) {
+  return authoredTitle(content) || "Untitled note";
+}
+
+// Frozen portable-name compatibility, not the displayed empty-title label.
+// Existing authored “Untitled note” exports keep their historical filename too.
+const legacyExportNames = new Map([["Untitled note", "untitled-note"]]);
+
 export function noteExportFilename(content: string, extension: "md" | "pdf") {
-  let name = noteExportTitle(content)
+  let name = authoredTitle(content)
     .normalize("NFC")
     .replace(/[\p{Cc}\p{Cf}<>:"/\\|?*]/gu, "-")
     .replace(/\s+/g, " ")
@@ -20,8 +26,8 @@ export function noteExportFilename(content: string, extension: "md" | "pdf") {
   const encoder = new TextEncoder();
   while (encoder.encode(characters.join("")).length > 180) characters.pop();
   name = characters.join("").replace(/[. ]+$/g, "");
-  if (!name || /^[-. ]+$/.test(name) || name === "Untitled note")
-    name = "untitled-note";
+  name = legacyExportNames.get(name) ?? name;
+  if (!name || /^[-. ]+$/.test(name)) name = "untitled-note";
   if (/^(con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³])(?:\.|$)/i.test(name))
     name = `note-${name}`;
   return `${name}.${extension}`;

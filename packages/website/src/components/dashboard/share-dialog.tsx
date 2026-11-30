@@ -225,7 +225,7 @@ function ShareSettings({
             "Could not refresh sharing settings. Close and reopen this dialog to try again.",
           );
         }
-      } else setError(errorMessage(error));
+      } else setError(errorMessage(error, "Change not confirmed. Try again."));
     } finally {
       pending.current = false;
       setAction(null);
@@ -295,9 +295,7 @@ function ShareSettings({
         </div>
       </div>
       {!state.available && (
-        <p className="app-notice">
-          Public sharing is currently unavailable.
-        </p>
+        <p className="app-notice">Public sharing is currently unavailable.</p>
       )}
       {!state.canShare && (
         <p className="app-notice">
@@ -477,8 +475,7 @@ function ShareSettings({
           )}
           {!url && state.available && (
             <p className="app-notice">
-              This link cannot be recovered with the current server key. Replace
-              it to get a new link, or turn it off.
+              This link is unavailable. Replace it or turn it off.
             </p>
           )}
           <div className="share-link-tools">

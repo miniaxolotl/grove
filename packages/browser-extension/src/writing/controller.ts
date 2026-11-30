@@ -601,8 +601,8 @@ export class WritingController {
             this.allowed()
           ) {
             this.feedback = localEnabled
-              ? "Enhanced check unavailable. Local checks are ready."
-              : "Enhanced check unavailable. On-device checks are off.";
+              ? "Enhanced checks unavailable. Basic results are shown."
+              : "Enhanced checks unavailable. Basic checks are off.";
             this.emit();
           }
         } finally {

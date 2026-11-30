@@ -8,13 +8,19 @@ import {
 } from "@lib/shared/writing-locales";
 import { writingRegionFor } from "@lib/shared/writing-preferences";
 import { NOTE_CONTENT_MAX } from "@lib/shared/limits";
+import {
+  PanelSearchPhase,
+  PanelNoticeKind,
+  panelNoticeVisible,
+  resumePanelSearch,
+} from "@lib/shared/browser-panel";
 import { unavailableWriting } from "@lib/shared/writing-assistance";
 import type { CaptureDraft } from "./drafts.ts";
 import { formatCaptureDraft } from "./drafts.ts";
 import type { ExtensionClient } from "./client.ts";
 import { renderNote } from "./reader.ts";
 import { ShareController } from "./sharing.ts";
-import { userMessage } from "./messages.ts";
+import { userMessage, noticeKind } from "./messages.ts";
 import { copyText } from "./writing/clipboard.ts";
 import { nativeBrowser as host, extensionConfig } from "./webextension.ts";
 import { WritingController } from "./writing/controller.ts";
@@ -103,9 +109,9 @@ async function refreshEnhanced() {
         ? "Enhanced checks are currently unavailable."
         : result.enabled
           ? result.automatic
-            ? "Enhanced checks are on as you type."
-            : "Use Check writing to check a paragraph."
-          : "Off. Local checks are unchanged.";
+            ? "Checking paragraphs as you type."
+            : "Check paragraphs with Check writing."
+          : "Enhanced checks off.";
   } catch (error) {
     if (epoch === enhancedEpoch)
       $("enhanced-status").textContent = userMessage(
@@ -618,10 +624,12 @@ const sharing = new ShareController({
 function closeDialogs() {
   for (const dialog of document.querySelectorAll("dialog")) dialog.close();
 }
-function notice(message = "") {
+let currentNoticeKind = PanelNoticeKind.Message;
+function notice(message = "", kind = PanelNoticeKind.Message) {
+  currentNoticeKind = kind;
   $("notice").textContent = message;
   $("notice-area").hidden =
-    !message || (view === "writing" && !state && /^Sign in/.test(message));
+    !message || !panelNoticeVisible(kind, view === "writing", !!state);
 }
 async function rpc<T>(kind: string, payload?: unknown): Promise<T> {
   const epoch = sessionEpoch;
@@ -666,7 +674,7 @@ async function action(run: () => Promise<void>) {
     notice();
     await run();
   } catch (error) {
-    notice(userMessage(error));
+    notice(userMessage(error), noticeKind(error));
   }
 }
 function on(id: string, run: () => Promise<void>) {
@@ -710,9 +718,7 @@ function show(next: string) {
   $("writing-view").hidden = next !== "writing" || !preferences.enabled;
   $("notice-area").hidden =
     !$("notice").textContent ||
-    (next === "writing" &&
-      !state &&
-      /^Sign in/.test($("notice").textContent ?? ""));
+    !panelNoticeVisible(currentNoticeKind, next === "writing", !!state);
   document
     .querySelectorAll<HTMLButtonElement>("[data-nav]")
     .forEach((button) => {
@@ -766,6 +772,7 @@ function paintPreferences(next: Preferences) {
     cancelSearch();
     if ($<HTMLInputElement>("query").value.trim()) {
       resultState.status = "Search paused. Earlier results below.";
+      resultState.phase = PanelSearchPhase.Paused;
       resultState.cursor = null;
     }
     closeDialogs();
@@ -1090,10 +1097,11 @@ async function replace(run: () => Promise<void>) {
 }
 function emptyResults() {
   return {
+    phase: PanelSearchPhase.Idle,
     cursor: null as string | null,
     input: { query: "" },
     items: [] as Memory[],
-    status: "Search by a word or phrase you remember.",
+    status: "",
   };
 }
 let resultState = emptyResults();
@@ -1154,6 +1162,7 @@ function scheduleSearch(immediate = false) {
   resultState.status = resultState.items.length
     ? "Waiting to search… Previous results below."
     : "Waiting to search…";
+  resultState.phase = PanelSearchPhase.Waiting;
   paintResults();
   searchTimer = setTimeout(
     () => void find(false, revision),
@@ -1170,6 +1179,7 @@ async function find(more = false, revision = searchRevision) {
     : { query: $<HTMLInputElement>("query").value.trim() };
   if (!input.query) return;
   current.status = "Finding notes…";
+  current.phase = PanelSearchPhase.Searching;
   $("search-retry").hidden = true;
   $<HTMLButtonElement>("results-more").disabled = true;
   paintResults();
@@ -1193,10 +1203,12 @@ async function find(more = false, revision = searchRevision) {
         ]),
       ).values(),
     ];
-    current.status = `${current.items.length} ${current.items.length === 1 ? "note" : "notes"}${data.nextCursor ? "; more available" : ""}. Checked at ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+    current.status = `${current.items.length} ${current.items.length === 1 ? "note" : "notes"} · Checked ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+    current.phase = PanelSearchPhase.Ready;
   } catch {
     if (!active()) return;
-    current.status = "Could not refresh. Any previous results below are stale.";
+    current.status = "Refresh failed. Showing earlier results.";
+    current.phase = PanelSearchPhase.Failed;
     $("search-retry").hidden = false;
   } finally {
     if (active()) {
@@ -1782,41 +1794,21 @@ $("theme").addEventListener("change", () => {
     }),
   );
 });
-async function paintGrace() {
-  const note = document.querySelector<HTMLElement>("#grace-note");
-  if (!note || state) {
-    if (note) note.hidden = true;
-    return;
-  }
-  try {
-    const grace = await rpc<{
-      state: "active" | "expired";
-      daysLeft: number;
-    }>("grace");
-    note.hidden = false;
-    note.textContent =
-      grace.state === "expired"
-        ? "Your free start has ended. Local writing checks still work."
-        : "Choose notebook access after signing in.";
-  } catch {
-    // Anonymous grace is advisory only; local checks never depend on it.
-    note.hidden = true;
-  }
-}
 async function connectView() {
   writingPreferences = await rpc<WritingPreferences>("writingState");
   paintWriting();
   try {
     await refresh();
-    if (resultState.status.startsWith("Search paused")) scheduleSearch(true);
+    if (resumePanelSearch(resultState.phase)) scheduleSearch(true);
   } catch (error) {
     if (!state) {
       show(view);
-      await paintGrace();
-      notice(userMessage(error, "Sign in to connect Grove."));
+      notice(
+        userMessage(error, "Couldn’t connect Grove. Try again."),
+        noticeKind(error),
+      );
     } else throw error;
   }
-  if (!state) await paintGrace();
 }
 void action(async () => {
   const window = await host.windows.getCurrent();

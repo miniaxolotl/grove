@@ -5,9 +5,11 @@
 | ![German Switzerland writing settings on desktop](regions-settings-1440.png) | ![Paired selectors at 390px with a dark system preference](regions-settings-390.png) | ![Stacked regional controls at 320px](regions-settings-320.png) | ![French Canada guest checker flags the typo but accepts GitHub and Shopify](regions-guest-french-1440.png) |
 | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 
-Local production build `xlaCDPiHP44939C4ENj2N` on
+Local production build `GmneCvy2VoveSehiWLy21` on
 `feat/writing-languages-regions`, with the source and captures committed together.
-Playwright Chromium, synthetic workspace HTTP responses and real bundled workers.
+Includes the merged product-copy cleanup; earlier pre-integration captures were
+replaced after review. Playwright Chromium, synthetic workspace HTTP responses
+and real bundled workers.
 Viewports: 1440, 390 and 320 × 1000; settings/form crops, not complete pages.
 Grove's webapp currently keeps its light interface even with the tested dark
 system preference; this is not a dark-theme screenshot. The narrow settings page

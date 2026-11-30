@@ -52,7 +52,7 @@ export const kindOptions = [
 ];
 const sources = [
   ["", "Any source"],
-  ["website", "Written by me"],
+  ["website", "Grove web app"],
   ["opencode", "OpenCode"],
   ["claude", "Claude Code"],
   ["codex", "Codex"],
@@ -364,7 +364,7 @@ export function LibraryFilterBar({
             className="apply-tag"
             disabled={tag.trim() === value.tag}
           >
-            Apply tag
+            Filter by tag
           </Button>
           {archive && (
             <Select
@@ -414,62 +414,64 @@ export function LibraryFilterBar({
           >
             {value.lifetime && (
               <FilterChip
-                label="lifetime"
+                label="retention"
+                value={value.lifetime === "ephemeral" ? "Temporary" : "Kept"}
                 onRemove={() => update({ lifetime: "" })}
-              >
-                {value.lifetime === "ephemeral" ? "Temporary" : "Kept"}
-              </FilterChip>
+              />
             )}
             {value.search && (
               <FilterChip
                 label="search"
+                value={`“${value.search}”`}
                 onRemove={() => {
                   setQuery("");
                   update({ search: "" });
                 }}
-              >
-                “{value.search}”
-              </FilterChip>
+              />
             )}
             {value.kind && (
-              <FilterChip label="kind" onRemove={() => update({ kind: "" })}>
-                {kindOptions.find((k) => k.value === value.kind)?.label}
-              </FilterChip>
+              <FilterChip
+                label="type"
+                value={
+                  kindOptions.find((k) => k.value === value.kind)?.label ??
+                  value.kind
+                }
+                onRemove={() => update({ kind: "" })}
+              />
             )}
             {value.tag && (
               <FilterChip
                 label="tag"
+                value={value.tag}
                 onRemove={() => {
                   setTag("");
                   update({ tag: "" });
                 }}
-              >
-                {value.tag}
-              </FilterChip>
+              />
             )}
             {value.sourceAgent && (
               <FilterChip
                 label="source"
+                value={
+                  sources.find((s) => s[0] === value.sourceAgent)?.[1] ??
+                  value.sourceAgent
+                }
                 onRemove={() => update({ sourceAgent: "" })}
-              >
-                {sources.find((s) => s[0] === value.sourceAgent)?.[1]}
-              </FilterChip>
+              />
             )}
             {value.updatedAfter && (
               <FilterChip
                 label="date"
+                value={`Last ${value.period} days`}
                 onRemove={() => update({ updatedAfter: "", period: "" })}
-              >
-                Last {value.period} days
-              </FilterChip>
+              />
             )}
             {value.status === "expired" && (
               <FilterChip
-                label="expired"
+                label="status"
+                value="Expired notes"
                 onRemove={() => update({ status: "archived" })}
-              >
-                Expired notes
-              </FilterChip>
+              />
             )}
           </div>
         )}

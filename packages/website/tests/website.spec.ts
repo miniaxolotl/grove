@@ -434,7 +434,7 @@ test("social metadata, crawler routes, and generated images are usable", async (
   expect(application.installUrl).toBe(`${siteURL}/sign-up`);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
     "content",
-    "An AI notebook for study and thoughtful work. Keep notes, PDFs and short recordings together, ask source-linked questions and listen back. Start free.",
+    "Keep notes, PDFs and short recordings together. Ask questions, check the linked notes and listen back. Start free with Grove.",
   );
 
   const image = await request.get("/opengraph-image");

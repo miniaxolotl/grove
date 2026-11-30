@@ -30,10 +30,6 @@ export default function WritingPage() {
         aria-labelledby="guest-account-heading"
       >
         <h2 id="guest-account-heading">Keep your notes in Grove</h2>
-        <p>
-          With an account, you can save and search notes, use Ask Grove, and
-          connect the browser extension.
-        </p>
         <div className="home-resource-links">
           <Link className="text-link" href="/sign-up">
             Create an account

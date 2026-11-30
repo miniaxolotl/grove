@@ -37,7 +37,7 @@ export function DraftRecoverySettings() {
             Recover drafts on this device
           </span>
           <span id="draft-recovery-help">
-            Encrypted here for up to 7 days. Not a server save.
+            Encrypted device copies for up to 7 days, not saved notes.
           </span>
         </span>
         <input

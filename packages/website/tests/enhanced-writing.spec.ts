@@ -84,7 +84,9 @@ test("French enhanced-only grammar sends the selected locale without an empty lo
     ),
   ).toBeVisible();
   await expect(
-    page.getByText(/No on-device spelling issues found/),
+    page.getByText(
+      /No (?:on-device spelling issues found|(?:spelling )?suggestions in the checked text)/,
+    ),
   ).toHaveCount(0);
   await page.keyboard.press("Escape");
   expect(bodies).toHaveLength(0);

@@ -27,25 +27,25 @@ On the guest checker, you can start typing while the page loads. Once the
 checker is ready, choose **Check writing** without having to edit the text again.
 
 - Spelling issues use a red wavy underline; grammar uses a dotted green one.
-  Color is never the only signal: every issue opens the same short explanation.
+  Color is never the only signal: every issue identifies its category and text.
 - Choose **Spelling and grammar** in the note toolbar, or press **Alt+Enter**,
   for the current issue list. The toolbar shows the number of found suggestions;
   existing notes are checked as well as newly edited prose. The list stays open
   as results arrive and shows every currently found spelling and grammar issue,
-  its surrounding text, explanation and available replacements.
+  its surrounding text, useful grammar explanation and available replacements.
   On narrow editors, modes and tools occupy two stable rows to keep the
   spelling/grammar control and other touch targets usable. Additional replacement
-  choices are behind **More replacements** in each issue, not hidden in a new page.
-- **Apply** changes just that occurrence. **Apply … to N similar** changes the
+  choices are behind **More suggestions** in each issue, not hidden in a new page.
+- Choose a correction to change just that occurrence. **Replace N matches** changes the
   currently found occurrences with the same exact text, rule, explanation and
   offered replacement in one Undo step. It is not a global find-and-replace:
   protected Markdown, other wording and ignored occurrences are untouched. All
   ranges and any required enhanced-check consent are revalidated before the
   atomic edit; a stale batch is refused rather than partly applied.
-- **Ignore** hides one occurrence; **Ignore N similar** hides matching issues
+- **Ignore** hides one occurrence; **Ignore N matches** hides matching issues
   already found in this note. These ignores last only in the current editor
   session, follow unrelated edits, and do not add dictionary words or disable a
-  rule. **Show in text** closes the list, scrolls to and selects the exact issue
+  rule. **Go to text** closes the list, scrolls to and selects the exact issue
   in the existing editor without changing the text or its Undo history.
 - Click an underline for the compact card. It
   shows the category, an explanation and up to three replacements, then
@@ -59,8 +59,8 @@ checker is ready, choose **Check writing** without having to edit the text again
   load. When checks are off or the note is empty, it shows nothing rather
   than a success panel.
 - The editor checks visible prose against its Markdown source. You can correct a word inside a heading, formatted link label, or table cell without rewriting the surrounding Markdown. Code, link destinations and markup are protected. Suggestions arriving after a newer edit cannot replace the newer text.
-- **No issues found by spelling and basic grammar checks** means exactly that:
-  it is not a complete grammar guarantee.
+- **No suggestions in the checked text** describes only the checked scope, not
+  a complete grammar guarantee or confirmation of enhanced checking.
 
 ## Settings → Writing
 
@@ -69,7 +69,7 @@ typing, highlighting, and individual rule preferences. Each control applies
 immediately and stays on this device:
 
 - **Writing assistance** master switch, **Spelling**, **Basic grammar**,
-  **Check as I type** and **Inline highlights** (off keeps the accessible issue
+  **Check as I type** and **Underline suggestions** (off keeps the accessible issue
   list while removing underlines).
 - Turning off **Check as I type** discards a pending automatic check. Use
   **Check writing** when you want results in manual mode.

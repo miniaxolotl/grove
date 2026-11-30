@@ -284,12 +284,6 @@ function FileRow({ file }: { file: UploadedFile }) {
                 : ""}
             </p>
             <FilePlaces file={file} />
-            {file.source === "media" ? (
-              <p className="file-date">
-                This is a generated filename; the original filename wasn’t
-                stored.
-              </p>
-            ) : null}
           </div>
         ) : null}
       </details>

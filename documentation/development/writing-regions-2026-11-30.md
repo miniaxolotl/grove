@@ -36,10 +36,11 @@ independent dictionaries or exhaustive regional vocabulary.
   profile. All thirteen regional spelling selections correct their synthetic typo
   offline, including Swiss `Straße` → `Strasse`. Separate enhanced consent, native
   sidebar and capture/search/reader paths use synthetic HTTP/auth responses.
-- The focused website run passes 54 cases, including French enhanced-only grammar,
+- The integrated website run passes 72 cases, including French enhanced-only grammar,
   exact Apply/Undo, migration confirmation, concurrent tabs, opt-out/word restoration,
-  blocked persistence and 1440/390/320px controls. A later seven-case gallery run
-  changes only capture framing and accurately labels the dark system preference.
+  blocked persistence, product copy/discovery and 1440/390/320px controls. Captures
+  were refreshed after integrating the current base and accurately label the dark
+  system preference.
 - Web and extension preferences remain independent. Format-2 migration retains
   English keys and deletion tombstones. Older loaded web tabs require explicit
   retirement confirmation; cooperating tabs use Web Locks. Failed persistence or
