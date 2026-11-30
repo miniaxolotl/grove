@@ -26,6 +26,12 @@ without publishing. Docker Hub uses the existing repository credentials; GHCR
 uses the publishing job's package-write token. Missing registry permission is a
 failure, not permission to skip a destination or suppress a registry error.
 
+Before migrations, the read-only production `preflight` job runs the image helper's
+`qualify` command: verify existing immutable digests or build/probe missing images
+locally without publishing. This is not an artifact handoff; publication still runs
+its own checks and prepares the images below. The [preflight contract](../pipeline-conventions.md#before-production-migrations)
+owns credential boundaries, cleanup, exporter differences and qualification limits.
+
 `scripts/release/container-images.mjs` preflights all immutable component tags
 across both registries before writes. It rejects conflicting digests and verifies
 existing image source/component labels and runtime smoke checks before creating
@@ -77,7 +83,7 @@ and product version; it is not evidence that this image serves the live website.
 After installing locked dependencies, run:
 
 ```sh
-node --test scripts/release/container-images.test.mjs scripts/release/website.test.mjs
+node --test scripts/release/container-images.test.mjs scripts/release/container-qualify-cli.test.mjs scripts/release/website.test.mjs
 bash scripts/testing/verify-images.sh
 bash ops/languagetool/verify.sh
 ```
