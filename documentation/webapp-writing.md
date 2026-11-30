@@ -1,7 +1,25 @@
 # Writing checks in the webapp
 
-The note editor and browser extension use Harper to check English spelling and grammar on your device. Both checks are on by default. There is nothing to install and no setup step: checks run
-after a typing pause, and saving never waits for them.
+The note editor, guest checker and extension support regional English, French and
+German spelling on your device. US English is the initial choice. In notes,
+checks run after a typing pause and saving never waits for them. The guest checker
+stays manual and never uploads its draft.
+
+| Language | Regions                                                                     | On-device grammar                 |
+| -------- | --------------------------------------------------------------------------- | --------------------------------- |
+| English  | United States, Canada, United Kingdom, Australia, New Zealand, South Africa | US, Canada, UK and Australia only |
+| French   | France, Canada, Belgium, Switzerland                                        | Unavailable; spelling only        |
+| German   | Germany, Austria, Switzerland                                               | Unavailable; spelling only        |
+
+Harper handles the four English grammar varieties. The remaining regions use
+bundled Hunspell dictionaries, not an English grammar fallback. French regions
+share the reviewed French spelling dictionary; the selector does not claim
+exclusive regional vocabulary. German Switzerland uses its own Swiss data and
+does not normalize `ß` into `ss`. These are writing preferences, not interface
+translation or automatic language detection.
+
+See the [reviewed controls](design/screenshots/webapp-writing/README.md#languages-and-regions--30-november-2026)
+and [scoped regional qualification](development/writing-regions-2026-11-30.md).
 
 ## Reviewing suggestions
 
@@ -55,21 +73,29 @@ immediately and stays on this device:
   list while removing underlines).
 - Turning off **Check as I type** discards a pending automatic check. Use
   **Check writing** when you want results in manual mode.
-- **Advanced rules**: ten independent rule switches. Turning a parent off keeps
+- **Advanced rules**: switches for the selected language's available rules. Turning a parent off keeps
   the individual choices for when it returns.
   Local child controls are nested under the master and paused while it is off;
   a checked child records the saved choice, not an effective running check.
-- **Personal dictionary**: save up to 1,000 names, brands and terms. Case,
+- **Writing language** and **Region** restore the last region chosen for each
+  language. Switching clears stale suggestions and session ignores, not drafts,
+  personal words, rule opt-outs or consent. The extension has an independent choice.
+- **Personal dictionary**: save up to 1,000 names, brands and terms across all
+  three language lists. English regions share one list; French and German words
+  are separate. Case,
   straight or curly apostrophes, and equivalent forms of accented letters count
-  as the same entry. A saved name also covers its possessive.
+  as the same entry. English names also cover their possessives.
   This list is separate from the browser extension’s dictionary until a shared
   store lands; adding the same word in both places is expected for now.
 
-Web preferences still use the English-only v1 record, independently of the
-extension's versioned store. Saves remain readable by older tabs; unsupported
-explicit language choices pause checks rather than falling back to US English.
-Regional selection stays unavailable until the guarded web migration and
-already-open older-tab behavior are qualified.
+The versioned web store preserves existing English preferences and words. Before
+the first non-US choice, confirm that other older Grove tabs were closed or
+reloaded: a storage-key upgrade cannot retire code already running in a tab.
+An old-format guard pauses subsequently opened old clients; legacy interference
+or an unknown saved locale pauses checking until a valid region is reselected.
+Cooperating tabs serialize short writes with Web Locks. If storage or locking
+is unavailable, a real tab-local choice is retained and labelled as unsaved;
+a conflicting durable update pauses that tab rather than overwriting it.
 
 Grove also recognizes a small bundled list of product names, including Excalidraw,
 Canva and ClickUp. These entries use no personal-dictionary space. Recognition is
@@ -91,10 +117,15 @@ automatic brand-name corrections. Local and enhanced checks use the same list.
 - Bundled engine data includes separate licensed regional spelling assets. Their
   [source, notices and replacement instructions](../lib/shared/data/writing/README.md)
   travel with the assets; no third-party dictionary download is needed. This does
-  not change the current English-only settings or grant enhanced checking.
+  not grant enhanced checking.
   Worker replies are bound to the asset revision and language. An incompatible
   cached worker fails closed rather than reporting another language's results.
-- Only English is supported. Protected Markdown spans are excluded from edits.
+  Dictionaries and Harper's WASM bytes are bounded and hash-checked before use.
+  A never-loaded language may need its first-party assets while online; previously
+  loaded assets are not a promise that a new page works offline.
+- Protected Markdown spans are excluded from edits. A spelling-only pass says
+  **No spelling issues found**, not that grammar passed. With local spelling off
+  and no local grammar engine, no empty success is reported.
 - Checks are bounded to the existing local-check window (6,000 characters or
   the selected eligible paragraph for longer drafts) and up to 50 suggestions
   per pass. At the suggestion limit, the list explains that resolving issues
@@ -112,6 +143,12 @@ automatic brand-name corrections. Local and enhanced checks use the same list.
 Where the private LanguageTool service is configured, signed-in writers can enable **Enhanced grammar** in Writing settings. It is off by default. An enhanced check sends one eligible paragraph to Grove's private checker; it never sends the complete note, a link destination or the personal dictionary. Masking Markdown is not anonymization: the words you wrote in the paragraph are still sent. Guests use local checks only. The [extension's enhanced checks](browser-extension.md#enhanced-spelling-and-grammar) require their own connection/site grant, independent of the webapp's account setting.
 
 When the private service is not configured, enhanced checks are unavailable and existing opt-ins can still be revoked in Settings.
+
+Enhanced requests carry the selected canonical locale and enable only its
+reviewed spelling/grammar rules. French/German agreement explanations do not use
+English a/an guidance. An older API rejecting a region leaves the local region
+unchanged; clients never retry the paragraph as US English. AI sentence tools
+remain English-only and changing the region does not grant AI permission.
 
 Manual and automatic checking are separate choices. Corrections from both engines use the same editor underlines, issue list and Undo history. Saving does not depend on either engine. If hosted checking is busy or unavailable, local feedback remains available. Turn off Enhanced grammar to stop sending paragraphs.
 

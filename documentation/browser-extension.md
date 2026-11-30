@@ -41,7 +41,7 @@ The ZIPs also carry the pinned local spelling data, full notices and correspondi
 source archives under `dictionaries/<asset revision>/`. See the
 [data maintenance and replacement guide](../lib/shared/data/writing/README.md).
 Builds verify the data and native binary hashes. These bundled assets do not
-change the current English-only settings or enable enhanced transmission.
+enable enhanced transmission or change the webapp's independent preference.
 The worker rejects incompatible asset revisions, retains one active dictionary
 and coalesces obsolete queued checks without retaining personal words in WASM.
 Protected production delivery also attaches verified browser ZIPs and checksums
@@ -96,7 +96,7 @@ while signed out. Select a text field on the page if no review is available. The
 shows writing feedback and the character count together. **Notebook and source**
 shows the save destination and page details.
 
-### English writing checks
+### Writing languages and regions
 
 Spelling and basic grammar run locally by default in eligible prose fields across normal
 website tabs, even while signed out, and they keep working after the anonymous
@@ -120,17 +120,29 @@ store keeps French and German lists separate within the same 1,000-word allowanc
 Upgrade preserves existing opt-outs rather than resetting them.
 They do not contain draft text or check results. Turning Grove off overrides them.
 
-The current settings interface remains English-only. The regional preference
+**Writing language** and **Region** offer English US/CA/GB/AU/NZ/ZA, French
+FR/CA/BE/CH and German DE/AT/CH, restoring the last region per language. US/CA/GB/AU
+use Harper for local spelling and basic grammar; the other nine choices use
+bundled Hunspell spelling only. French regions share reviewed French spelling
+data; Swiss German uses Swiss orthography. The controls do not translate the
+interface or detect language from drafts. The regional preference
 store verifies an old-format pause record before activating a non-US choice.
 An incompatible older writer leaves checks paused until a region is selected
 again; unknown saved locales never silently become US English. Completed word
 migrations and empty lists take precedence over retained legacy words. Result
 checks include both generations and the bounded active word list, including
-interrupted saves and deleted dictionary bundles. Enhanced requests remain US-only
-until regional routing is qualified; French/German AI tools stay unavailable
+interrupted saves and deleted dictionary bundles. The trusted background supplies
+the canonical enhanced locale and rejects page overrides; the API filters only
+that region's reviewed rules. French/German AI tools stay unavailable
 without erasing their saved choices.
 
-The extension bundles Harper's English spelling and grammar engine, including its WebAssembly file. It works locally while signed in, signed out or offline. Adding a personal word suppresses spelling findings for that term without changing the page's text. Check a suggestion in context before applying it; grammar checks do not guarantee that every error will be found. Optional enhanced checks and AI sentence tools are separate workflows.
+The extension bundles the engines, regional dictionaries, source archives and
+notices. WASM and dictionary hashes are checked before use. Local spelling works
+signed in, signed out and offline without third-party downloads. Adding a personal
+word suppresses only spelling findings in that language, not nearby grammar.
+Spelling-only checks do not claim grammar passed, and turning spelling off where
+local grammar is unavailable does not report an empty successful local pass.
+Optional enhanced checks and AI sentence tools remain separate workflows.
 
 A small bundled product-name list recognizes approved spellings such as Excalidraw,
 Canva and ClickUp without using personal-dictionary space. It does not suppress
