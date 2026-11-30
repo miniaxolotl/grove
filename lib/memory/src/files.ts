@@ -5,14 +5,16 @@ import {
   fileCursorSchema,
   filePositionSchema,
   fileLocationsSchema,
+  filePreviewSchema,
   type FilePage,
   type FileLocations,
   type FileStorage,
+  type FilePreview,
 } from "@lib/shared/files";
 import type { MemoryService } from "./index.ts";
 
 // Read projections under existing tenant RLS, not an alternate source reader.
-// No keys, hashes, content or staging bytes leave this module. A conversion may
+// Inventory never returns keys, hashes, content or staging bytes. A conversion may
 // reuse a chat original: collapse that alias and merge saved-note locations.
 const inventory = `WITH
   notes AS (
@@ -250,6 +252,70 @@ export class Files {
           rows.length > 30
             ? this.next(account.id, binding, rows[29].key)
             : null,
+      };
+    });
+  }
+  async preview(principal: Principal, raw: unknown): Promise<FilePreview> {
+    return this.service.access(principal, "admin", async ({ trx }) => {
+      const { source, id } = filePreviewSchema.parse(raw);
+      const { rows: files } = await trx.raw(
+        `${inventory} SELECT f.kind,f.status,
+        (SELECT l.download_path FROM locations l WHERE l.source=f.source AND l.id=f.id AND l.download_path IS NOT NULL ORDER BY l.key LIMIT 1) AS path
+        FROM files f WHERE f.source=? AND f.id=?`,
+        [source, id],
+      );
+      const file = files[0];
+      if (!file) throw unavailable();
+      if (file.status !== "ready")
+        return {
+          kind: file.kind,
+          status: file.status === "pending" ? "pending" : "unavailable",
+        };
+      if (file.kind !== "document")
+        return file.path
+          ? { kind: file.kind, status: "ready", path: file.path }
+          : { kind: file.kind, status: "unavailable" };
+
+      // Read only already-prepared source text. Never parse an original, start a
+      // task, use edited note content or reopen removed/expired evidence here.
+      let parts: { content: string; ordinal: number }[] = [];
+      if (source === "chat") {
+        const { rows } = await trx.raw(
+          `${inventory} SELECT left(p.content,6001) AS content,p.ordinal
+          FROM conversation_document_chunks p JOIN chats d ON d.id=p.document_id
+          WHERE d.id=? AND d.removed_at IS NULL AND d.live_chat IS NOT NULL
+          ORDER BY p.ordinal LIMIT 4`,
+          [id],
+        );
+        parts = rows;
+      }
+      if (!parts.length) {
+        const { rows } = await trx.raw(
+          `${inventory} SELECT left(n.content,6001) AS content,n.ordinal
+          FROM imports f JOIN document_import_notes n ON n.file_id=f.id
+          WHERE ${source === "import" ? "f.id=?" : "f.id=(SELECT f2.id FROM imports f2 JOIN chats d ON d.accepted AND d.object_key=f2.object_key WHERE d.id=? AND f2.original_ready ORDER BY f2.id LIMIT 1)"}
+          AND (EXISTS(SELECT 1 FROM notes m WHERE m.id=n.memory_id)
+            OR (n.memory_id IS NULL AND NOT f.original_ready AND f.expires_at>now()))
+          ORDER BY f.id,n.ordinal LIMIT 4`,
+          [id],
+        );
+        parts = rows;
+      }
+      const content = parts
+        .slice(0, 3)
+        .map((p) => p.content)
+        .join("\n\n");
+      if (!content.trim()) return { kind: "document", status: "unavailable" };
+      let text = content.slice(0, 6000);
+      if (/[\uD800-\uDBFF]$/.test(text)) text = text.slice(0, -1);
+      return {
+        kind: "document",
+        status: "ready",
+        text,
+        truncated:
+          parts.length > 3 ||
+          text.length < content.length ||
+          parts.some((part, index) => part.ordinal !== index),
       };
     });
   }

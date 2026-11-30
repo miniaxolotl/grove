@@ -803,6 +803,12 @@ export function createApp(deps: AppDependencies) {
       data: await files.locations(c.get("principal"), await c.req.json()),
     }),
   );
+  app.post("/v1/files/preview", async (c) =>
+    c.json({
+      success: true,
+      data: await files.preview(c.get("principal"), await c.req.json()),
+    }),
+  );
   const documentImports = new DocumentImports(service);
   const conversationDocuments = new ConversationDocuments(service);
   app.post("/v1/import-batches/:id/conversation", async (c) =>

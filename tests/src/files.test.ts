@@ -225,6 +225,7 @@ test("inventory and locations deny foreign accounts, agents, malformed input and
   for (const [path, method] of [
     ["/files/search", "POST"],
     ["/files/locations", "POST"],
+    ["/files/preview", "POST"],
     ["/files/storage", "GET"],
   ]) {
     const response = await agent.request(`http://localhost/v1${path}`, {
@@ -318,6 +319,13 @@ test("file locations follow current notebooks, deduplicate multi-chunk notes and
   );
   assert.equal((await f.search({ view: "history" })).items.length, 1);
   assert.equal((await f.search({ view: "unfiled" })).items.length, 1);
+  const preview = await f.request("/files/preview", { source: "media", id });
+  assert.equal(preview.status, 200);
+  assert.deepEqual((await preview.json()).data, {
+    kind: "image",
+    status: "ready",
+    path: history.downloadPath,
+  });
 });
 test("chat to full-text conversion lists one retained original with all saved-note associations", async () => {
   const f = await fixture(),
@@ -367,6 +375,161 @@ test("chat to full-text conversion lists one retained original with all saved-no
   assert.equal(stillAvailable.length, 1);
   assert.equal(stillAvailable[0].memoryId, memoryId);
   assert(stillAvailable[0].downloadPath.startsWith("/import-batches/"));
+  const retainedPreview = await f.request("/files/preview", {
+    source: "chat",
+    id: doc.id,
+  });
+  assert.equal(retainedPreview.status, 200);
+  assert.equal(
+    (await retainedPreview.json()).data.text,
+    "Seedlings need damp mulch.",
+  );
+});
+test("preview chooses one accessible prepared import when several conversions share an original", async () => {
+  const f = await fixture(),
+    doc = await f.chatUpload("Shared original.txt", true);
+  for (let i = 0; i < 2; i++) {
+    const converted = await f.docs.import(f.principal, doc.chat.id, {
+      id: randomUUID(),
+      expectedVersion: (await f.docs.list(f.principal, doc.chat.id)).version,
+    });
+    const review = await f.imports.get(f.principal, converted.id);
+    await f.drain(
+      (
+        await f.imports.confirm(f.principal, converted.id, {
+          id: randomUUID(),
+          expectedVersion: review.version,
+        })
+      ).taskId,
+    );
+  }
+  await f.docs.remove(f.principal, doc.chat.id, doc.id);
+  const preview = await f.request("/files/preview", {
+    source: "chat",
+    id: doc.id,
+  });
+  assert.equal(preview.status, 200);
+  assert.equal((await preview.json()).data.text, "Seedlings need damp mulch.");
+});
+test("file previews read prepared text only and recheck source visibility", async () => {
+  const f = await fixture(),
+    other = await fixture(),
+    doc = await f.chatUpload("Preview.txt");
+  const input = { source: "chat", id: doc.id };
+  const preview = await f.request("/files/preview", input);
+  assert.equal(preview.status, 200);
+  assert.deepEqual((await preview.json()).data, {
+    kind: "document",
+    status: "ready",
+    text: "Seedlings need damp mulch.",
+    truncated: false,
+  });
+  assert.equal((await other.request("/files/preview", input)).status, 404);
+  assert.equal(
+    (await f.request("/files/preview", { ...input, after: "unexpected" }))
+      .status,
+    400,
+  );
+  await f.docs.remove(f.principal, doc.chat.id, doc.id);
+  assert.equal((await f.request("/files/preview", input)).status, 404);
+  const expired = await f.chatUpload("Expired preview.txt");
+  await owner("conversation_documents")
+    .where({ id: expired.id })
+    .update({ expiresAt: owner.raw("now()-interval '1 second'") });
+  assert.equal(
+    (await f.request("/files/preview", { source: "chat", id: expired.id }))
+      .status,
+    404,
+  );
+});
+test("import preview is bounded, uses prepared source not edited notes, and never starts a job", async () => {
+  const f = await fixture(),
+    batchId = randomUUID(),
+    id = randomUUID();
+  await f.imports.create(f.principal, { id: batchId });
+  await f.imports.upload(
+    f.principal,
+    batchId,
+    id,
+    "Reference.md",
+    Buffer.from("# Source\n\n" + "Original paragraph. ".repeat(2000)),
+  );
+  const input = { source: "import", id };
+  const pending = await f.request("/files/preview", input);
+  assert.equal(pending.status, 200);
+  assert.deepEqual((await pending.json()).data, {
+    kind: "document",
+    status: "pending",
+  });
+  const task = await f.imports.prepare(f.principal, batchId, randomUUID());
+  await f.drain(task.taskId);
+  const before = await owner("background_tasks").count("id as total").first();
+  const preview = await f.request("/files/preview", input);
+  assert.equal(preview.status, 200);
+  const data = (await preview.json()).data;
+  assert.equal(data.kind, "document");
+  assert.equal(data.status, "ready");
+  assert(data.text.startsWith("# Source"));
+  assert(data.text.length <= 6000);
+  assert.equal(data.truncated, true);
+  assert(!JSON.stringify(data).match(/objectKey|sha256|staging|<iframe/));
+  assert.deepEqual(
+    await owner("background_tasks").count("id as total").first(),
+    before,
+  );
+  await owner("document_import_batches")
+    .where({ id: batchId })
+    .update({
+      expiresAt: owner.raw("now()-interval '1 second'"),
+    });
+  assert.equal((await f.request("/files/preview", input)).status, 404);
+});
+test("retained import preview uses its source text and disappears with its last accessible note", async () => {
+  const f = await fixture(),
+    batchId = randomUUID(),
+    id = randomUUID();
+  await f.imports.create(f.principal, { id: batchId });
+  await f.imports.upload(
+    f.principal,
+    batchId,
+    id,
+    "Original.txt",
+    Buffer.from("Original source text."),
+  );
+  await f.drain(
+    (await f.imports.prepare(f.principal, batchId, randomUUID())).taskId,
+  );
+  const review = await f.imports.get(f.principal, batchId);
+  await f.drain(
+    (
+      await f.imports.confirm(f.principal, batchId, {
+        id: randomUUID(),
+        expectedVersion: review.version,
+      })
+    ).taskId,
+  );
+  const binding = await owner("document_import_notes")
+    .where({ fileId: id })
+    .first();
+  const note = await owner("memories").where({ id: binding.memoryId }).first();
+  const changed = await f.service.remember(
+    f.principal,
+    rememberSchema.parse({
+      operationId: randomUUID(),
+      id: note.id,
+      expectedVersion: note.version,
+      content: "Changed note, not the original source.",
+    }),
+  );
+  const input = { source: "import", id };
+  const preview = await f.request("/files/preview", input);
+  assert.equal(preview.status, 200);
+  assert.equal((await preview.json()).data.text, "Original source text.");
+  await f.service.forget(f.principal, {
+    operationId: randomUUID(),
+    items: [{ id: note.id, expectedVersion: changed.version }],
+  });
+  assert.equal((await f.request("/files/preview", input)).status, 404);
 });
 test("file search uses signed filter/account-bound keyset pages and literal filename matching", async () => {
   const f = await fixture(),
@@ -438,7 +601,7 @@ test("uncertain media writes reserve budget but are not reported as accessible o
       mime: "audio/wav",
       sha256: "a".repeat(64),
     };
-  await media.claim(f.principal, upload);
+  const claim = await media.claim(f.principal, upload);
   const usage = (await (await f.request("/files/storage")).json()).data;
   assert.equal(usage.budgetBytes, 100);
   assert.equal(usage.visibleBytes, 0);
@@ -450,6 +613,46 @@ test("uncertain media writes reserve budget but are not reported as accessible o
     ).json()
   ).data;
   assert.equal(locations.items[0].downloadPath, null);
+  const preview = await f.request("/files/preview", {
+    source: "media",
+    id: upload.id,
+  });
+  assert.equal(preview.status, 200);
+  assert.deepEqual((await preview.json()).data, {
+    kind: "recording",
+    status: "pending",
+  });
+  await media.finish(f.principal, upload, claim.row.leaseId, {
+    width: 0,
+    height: 0,
+    durationMs: 1000,
+  });
+  const unbound = await f.request("/files/preview", {
+    source: "media",
+    id: upload.id,
+  });
+  assert.deepEqual((await unbound.json()).data, {
+    kind: "recording",
+    status: "unavailable",
+  });
+  const saved = await f.service.remember(
+    f.principal,
+    rememberSchema.parse({
+      operationId: randomUUID(),
+      id: note.id,
+      expectedVersion: note.version,
+      content: `[Recording](${mediaReference(upload.id)})`,
+    }),
+  );
+  const ready = await f.request("/files/preview", {
+    source: "media",
+    id: upload.id,
+  });
+  assert.deepEqual((await ready.json()).data, {
+    kind: "recording",
+    status: "ready",
+    path: `/memories/${note.id}/media/${upload.id}?version=${saved.version}`,
+  });
 });
 test("many imported-note locations paginate without duplicates and disappear with deleted notes", async () => {
   const f = await fixture(),
