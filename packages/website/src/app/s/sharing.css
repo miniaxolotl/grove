@@ -29,7 +29,7 @@ body:has(.shared-page) {
 }
 
 .shared-workspace {
-  /* Three reading lanes: 208px contents + flexible article + 208px outline,
+  /* Three reading lanes: 208px contents + flexible article + 232px outline,
      with two 32px gutters. Below 1180px the outline folds above the article. */
   position: relative;
   display: grid;
@@ -39,7 +39,7 @@ body:has(.shared-page) {
   align-items: start;
 }
 .shared-workspace[data-outline] {
-  grid-template-columns: minmax(0, 740px) 208px;
+  grid-template-columns: minmax(0, 740px) 232px;
 }
 .shared-reader {
   grid-column: 1;
@@ -123,9 +123,7 @@ body:has(.shared-page) {
   margin-bottom: 8px;
 }
 .shared-navigation .shared-folder {
-  margin: 0 0 12px 8px;
-  border-left: 1px solid var(--color-line);
-  border-radius: 0;
+  margin: 0 0 12px 24px;
   color: var(--color-muted);
 }
 .shared-navigation :is(.shared-notes, .shared-notebooks) h2 {
@@ -169,15 +167,20 @@ body:has(.shared-page) {
   min-height: 32px;
 }
 .shared-outline ul {
+  display: grid;
+  gap: 2px;
   list-style: none;
   padding: 0;
   margin: 0;
-  border-left: 1px solid var(--color-line);
 }
 .shared-outline li {
   display: flex;
   align-items: start;
-  min-height: 36px;
+  min-height: 40px;
+  border-radius: 7px;
+}
+.shared-outline li:is([data-depth="0"], [data-depth="1"]):not(:first-child) {
+  margin-top: 6px;
 }
 .shared-outline li > a {
   display: flex;
@@ -185,22 +188,30 @@ body:has(.shared-page) {
   gap: 8px;
   flex: 1;
   min-width: 0;
-  padding: 7px 8px;
-  font-size: 13px;
-  line-height: 1.5;
-  border-radius: 0 5px 5px 0;
+  min-height: 40px;
+  padding: 9px 8px;
+  font-size: 14px;
+  line-height: 1.55;
+  border-radius: 7px;
   overflow-wrap: anywhere;
   color: var(--color-muted);
-  border-left: 2px solid transparent;
-  margin-left: -1px;
 }
-.shared-outline li > a:is(:hover, :focus-visible) {
+.shared-outline li:is([data-depth="0"], [data-depth="1"]) > a {
   color: var(--color-forest);
+  font-weight: 500;
+}
+.shared-outline li[data-depth="0"] > a {
+  font-weight: 600;
+}
+.shared-outline li:has(> a[aria-current]) {
   background: var(--color-sage);
 }
+.shared-outline li:has(> a:is(:hover, :focus-visible), > button:focus-visible) {
+  background: var(--color-sage);
+}
+.shared-outline li > a:is(:hover, :focus-visible),
 .shared-outline li > a[aria-current] {
   color: var(--color-forest);
-  border-left-color: var(--color-leaf);
 }
 .shared-outline .outline-level {
   display: none;
@@ -223,20 +234,21 @@ body:has(.shared-page) {
     opacity: 1;
   }
 }
-.shared-outline [aria-current],
 .shared-notes [aria-current] {
   font-weight: 600;
   background: var(--color-sage);
 }
 .shared-copy {
   width: 32px;
-  height: 36px;
+  height: 40px;
   display: grid;
   place-items: center;
   flex-shrink: 0;
-  border-radius: 4px;
+  border-radius: 7px;
 }
-.shared-copy:hover,
+.shared-copy:is(:hover, :focus-visible) {
+  background: var(--color-line);
+}
 .shared-find:hover {
   background: var(--color-sage);
 }
@@ -432,7 +444,7 @@ body:has(.shared-page) {
 }
 @media (min-width: 1180px) {
   .shared-workspace[data-notebook][data-outline] {
-    grid-template-columns: 208px minmax(0, 740px) 208px;
+    grid-template-columns: 208px minmax(0, 740px) 232px;
   }
   .shared-workspace[data-notebook] .shared-reader {
     grid-row: 1;
@@ -562,14 +574,22 @@ body:has(.shared-page) {
 }
 .shared-reader > :is(.shared-notes, .shared-notebooks) h2 {
   color: var(--color-muted);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
-  margin-bottom: 12px;
+  margin: 0 12px 8px;
 }
 .shared-reader > :is(.shared-notes, .shared-notebooks) a {
   padding: 14px 12px;
   font-size: 16px;
   min-height: 56px;
+  gap: 14px;
+  align-items: start;
+}
+.shared-reader > :is(.shared-notes, .shared-notebooks) a > svg {
+  margin-top: 4px;
+}
+.shared-reader > .shared-notes .shared-note-label > span {
+  font-weight: 500;
 }
 .shared-reader > .shared-notes {
   margin-bottom: 8px;
@@ -578,22 +598,19 @@ body:has(.shared-page) {
   margin-top: 4px;
 }
 .shared-reader > .shared-notebooks a {
-  background: var(--color-sage);
   font-weight: 500;
-}
-.shared-reader > .shared-notebooks li + li {
-  border: 0;
-  margin-top: 8px;
 }
 .shared-notes ul,
 .shared-notebooks ul {
+  display: grid;
+  gap: 4px;
   list-style: none;
   padding: 0;
   margin-top: 8px;
 }
 .shared-notes li + li,
 .shared-notebooks li + li {
-  border-top: 1px solid var(--color-line);
+  border: 0;
 }
 .shared-notes a,
 .shared-notebooks a {
@@ -624,7 +641,7 @@ body:has(.shared-page) {
 }
 .shared-note-label time {
   flex-shrink: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-muted);
 }
 .shared-notes a > svg,
