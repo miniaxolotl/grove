@@ -1,5 +1,34 @@
 # Shared readers
 
+## Borderless reading lists — 30 November 2026
+
+Source `2ac21714867197812fa1021c8820310e896c90e6`, production build
+`7FKjfqTNw7F_RQELluwGM`, Node 24.21.0 / pnpm 10.33.0. Synthetic notebook,
+long nested headings and saved update times; no account or personal content.
+
+| Reading index · 1280px                              | Touch outline · 390px                                 | Keyboard copy · 320px                                                             | Notebook rows · 1440px                                                    |
+| --------------------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| ![Borderless section hierarchy](list-note-1280.png) | ![Expanded touch outline](list-outline-touch-390.png) | ![Visible keyboard focus on a section copy action](list-outline-keyboard-320.png) | ![Aligned note titles and dates after More notes](list-notebook-1440.png) |
+
+The [previous 1280px reader](polish-after-note-1280.png) is byte-identical to the
+pre-change capture. The new outline uses chapter spacing, indentation and text
+weight rather than rails. Selection and hover cover the whole row, including its
+reserved copy column. The desktop outline is 232px wide; full titles wrap without
+truncation. Folder/note lists share flat rows and aligned title/date information.
+
+These are actual Chromium captures from the production build. The phone outline
+images are cropped to the component and use touch emulation; the 320px image shows
+keyboard focus. Expanded outlines retain their bounded scrolling area, so later
+sections remain available by scrolling rather than extending the page indefinitely.
+The notebook capture includes the second page loaded through **More notes**.
+
+The final rendered inspector reports zero findings at 1440/768/390px. A five-width
+interaction probe also checks 320px, full titles, no hover movement, 44px touch
+actions, keyboard focus and pagination; expanded-outline and notebook-list audits
+have no automated accessibility violations in ten states. Final-head suite results
+belong in the PR. Browser emulation does not qualify physical devices or screen
+readers. Historical captures below remain unchanged.
+
 ## Reading hierarchy polish — 29 November 2026
 
 Synthetic notebook and long/nested headings; no signed-in session or personal
