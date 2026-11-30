@@ -24,7 +24,9 @@ controls and transient feedback should use space already available.
 - The account row retains the name/avatar without a redundant Private Grove line.
   Mobile navigation names Archive and Note graph explicitly, and preserves notebook,
   Unfiled, Ask and Settings context. Settings remains the last navigation item.
-- Account settings use aligned personal/sign-in/recovery sections. Account help
+- Account settings keep personal details and sign-in in bordered cards, with
+  aligned headings and actions below their content. Draft recovery stays outside
+  those cards without added section dividers. Account help
   discloses procedural profile instructions; connected identities, verification
   status and the draft-recovery deletion/privacy consequences remain visible.
 

@@ -1,5 +1,25 @@
 # Workspace refinement
 
+## Restored Account cards
+
+Review follow-up on `c72a2a5e` plus the Account changes in this revision.
+Production CSS build `M5nsqfS6dGB13B0v7kQB9`, Chromium `156.0.8078.4`;
+synthetic account/API data. Personal details and connected accounts keep the
+earlier bordered card treatment, with their actions below their content.
+Draft recovery remains unboxed, without added horizontal section dividers.
+Optional Account help stays collapsed; identities, verification and privacy
+consequences remain visible. The earlier divider-based captures below are historical.
+
+| Desktop, 1440×900                                         | Phone, 390×700                                         | Connected accounts, 320×700                                                               |
+| --------------------------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------------------------------------------- |
+| ![Restored desktop Account cards](account-cards-1440.png) | ![Restored phone Account cards](account-cards-390.png) | ![Mixed verification and long identifiers inside a card](account-cards-connected-320.png) |
+
+The connected-account fixture uses two synthetic providers and `.invalid`
+identifiers; it does not represent a live linked account. Browser checks cover
+empty, loading, unavailable and connected states, keyboard profile/help actions
+and retained recovery warnings. This is not live account-linking, physical-device
+or screen-reader acceptance.
+
 ## Shared controls and Account sections
 
 29 November 2026. Actual workspace components and real public-reader routes with
@@ -34,7 +54,8 @@ Archive and Note graph identify themselves in mobile navigation. Settings stays 
 Narrow message-formatting actions use one scrollable row so larger targets do not
 push Send below a long draft; keyboard focus reveals every action.
 
-Account uses aligned personal/sign-in/recovery sections rather than nested cards.
+This earlier version used aligned personal/sign-in/recovery sections rather than cards;
+the review follow-up above restores the owner's preferred card treatment.
 Procedural profile instructions live under Account help; identities, verification
 states and draft-recovery privacy/deletion consequences remain visible. The public
 header drops Read only without adding editing capabilities or changing share scope.

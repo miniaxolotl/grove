@@ -9,7 +9,7 @@ export function ConnectedAccounts() {
 
   return (
     <section
-      className="account-section"
+      className="app-panel account-section"
       aria-labelledby="connected-accounts-heading"
     >
       <div className="account-section-heading">
@@ -21,14 +21,6 @@ export function ConnectedAccounts() {
           connections.
         </p>
       </div>
-      <button
-        type="button"
-        className="app-button secondary"
-        disabled={!isLoaded || !user}
-        onClick={() => openUserProfile()}
-      >
-        {accounts.length ? "Manage connected accounts" : "Connect an account"}
-      </button>
       {!isLoaded ? (
         <p className="account-section-content text-sm text-muted" role="status">
           Loading connected accounts…
@@ -66,6 +58,14 @@ export function ConnectedAccounts() {
           You haven’t connected a social account yet.
         </p>
       )}
+      <button
+        type="button"
+        className="app-button secondary"
+        disabled={!isLoaded || !user}
+        onClick={() => openUserProfile()}
+      >
+        {accounts.length ? "Manage connected accounts" : "Connect an account"}
+      </button>
       <details className="account-section-content account-help">
         <summary>Account help</summary>
         <p>

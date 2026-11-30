@@ -86,17 +86,13 @@
   line-height: 1.5;
 }
 .settings-account {
-  gap: 24px;
-}
-.settings-account > :is(.account-section, .draft-recovery) {
-  border-top: 1px solid var(--color-line);
-  padding-top: 24px;
+  gap: 16px;
 }
 .account-section {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: 12px 24px;
+  gap: 12px;
   font-size: 14px;
   line-height: 1.5;
 }
@@ -130,12 +126,6 @@
 }
 .account-help p {
   max-width: 65ch;
-}
-@media (max-width: 640px) {
-  .account-section {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 12px;
-  }
 }
 .draft-recovery h2 {
   font-size: 16px;

@@ -50,7 +50,7 @@ function AccountSettings({ section }: { section: "account" | "data" }) {
         {section === "account" && (
           <>
             <AccountPlanDetails />
-            <section className="account-section">
+            <section className="app-panel account-section">
               <div className="account-section-heading">
                 <h2>About you</h2>
                 <p>Preferences and details you want Grove to remember.</p>
