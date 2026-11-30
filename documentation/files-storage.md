@@ -23,10 +23,11 @@ original filenames were not stored for images/recordings, so those have generate
 names. Unconfirmed imports have no saved notebook yet. Uploads in Ask create no
 notes unless you explicitly save them.
 
-Choose **Preview** inside an expanded file to view an image, listen to an original
+Choose the **Preview** eye icon inside an expanded file to view an image, listen to an original
 recording, read a retained PDF page, or read another document's prepared text.
 Originals are requested only when needed; recordings do not autoplay. Close the preview to return to the same file,
-filters and position. **Refresh preview** retries a failed or not-yet-ready
+filters and position. The filename header holds refresh, download (when available)
+and close icons, with status beside the filename. **Refresh preview** retries a failed or not-yet-ready
 preview without starting another processing job. Original downloads stay in the
 file's locations.
 
@@ -43,12 +44,12 @@ the UI thread.
 
 Images share the fit-width/zoom control. Recordings reuse Grove's audio player
 with play/pause, seeking, mute and speed; playback stops when the viewer closes.
-Offline reads show **Waiting for a connection…**, ignore repeat refresh activation
+Offline previews show **Offline**, ignore repeat refresh activation
 and resume on reconnect without losing focus.
 
 Other document previews are escaped text, not embedded DOCX/HTML files. They show at
 most 6,000 characters from up to three accessible prepared parts; partial results
-are labelled **Text preview · excerpt**. They use original extracted source text,
+are labelled **Excerpt** and support keyboard scrolling. They use original extracted source text,
 not later edits to the saved note. Unsupported or no-longer-accessible content has
 an unavailable state rather than a fabricated preview.
 

@@ -1,27 +1,26 @@
 "use client";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Eye } from "lucide-react";
+import { Download, Eye, RefreshCw } from "lucide-react";
 import type { FilePreview, UploadedFile } from "@lib/shared/files";
 import { useWorkspaceCache } from "./workspace-cache";
 import { InspectorDialog } from "./ui/inspector-dialog";
 import { AudioPlayer } from "./audio-player";
 import { PdfViewer } from "./pdf-viewer";
 import { ViewerZoomControl, type ViewerZoom } from "./file-viewer-controls";
+import { IconButton } from "./ui/button";
 
 export function FilePreviewButton({ file }: { file: UploadedFile }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button
-        type="button"
-        className="file-preview-button text-button"
-        aria-label={`Preview ${file.filename}`}
+      <IconButton
+        className="file-preview-button"
+        label={`Preview ${file.filename}`}
         onClick={() => setOpen(true)}
       >
-        <Eye size={16} aria-hidden="true" />
-        Preview
-      </button>
+        <Eye size={18} aria-hidden="true" />
+      </IconButton>
       {open ? <Preview file={file} close={() => setOpen(false)} /> : null}
     </>
   );
@@ -47,58 +46,75 @@ function Preview({ file, close }: { file: UploadedFile; close: () => void }) {
       ? undefined
       : query.data;
   const refreshing = query.isFetching || query.isPaused;
+  const status = query.isPaused
+    ? "Offline"
+    : query.error
+      ? "Preview failed"
+      : query.isFetching
+        ? "Loading…"
+        : !preview
+          ? "Unavailable"
+          : preview.status === "pending"
+            ? "Not ready"
+            : preview.status === "unavailable"
+              ? "No preview"
+              : preview.status === "ready" &&
+                  preview.kind === "document" &&
+                  preview.truncated
+                ? "Excerpt"
+                : "";
   return (
     <InspectorDialog
       title={file.filename}
       close={close}
-      header={<h2 title={file.filename}>{file.filename}</h2>}
+      header={
+        <div className="file-preview-heading">
+          <div className="file-preview-title">
+            <h2 title={file.filename}>{file.filename}</h2>
+            <div className="file-preview-status" role="status">
+              {status}
+            </div>
+          </div>
+          <div className="file-preview-actions">
+            <IconButton
+              className="file-preview-refresh"
+              label="Refresh preview"
+              aria-disabled={refreshing}
+              aria-busy={query.isFetching}
+              onClick={() => {
+                if (refreshing) return;
+                setAttempt((value) => value + 1);
+                void query.refetch({ cancelRefetch: false });
+              }}
+            >
+              <RefreshCw size={16} aria-hidden="true" />
+            </IconButton>
+            {preview?.status === "ready" && "path" in preview ? (
+              <a
+                className="app-icon"
+                href={`/api/grove${preview.path}`}
+                download
+                aria-label="Download original"
+                title="Download original"
+              >
+                <Download size={16} aria-hidden="true" />
+              </a>
+            ) : null}
+          </div>
+        </div>
+      }
     >
       <div className="file-preview" data-kind={preview?.kind ?? file.kind}>
-        <div className="file-preview-actions">
-          <button
-            type="button"
-            className="file-preview-refresh text-button"
-            aria-disabled={refreshing}
-            onClick={() => {
-              if (refreshing) return;
-              setAttempt((value) => value + 1);
-              void query.refetch({ cancelRefetch: false });
-            }}
-          >
-            Refresh preview
-          </button>
-          {preview?.status === "ready" && "path" in preview ? (
-            <a
-              className="text-button"
-              href={`/api/grove${preview.path}`}
-              download
-            >
-              Download original
-            </a>
-          ) : null}
-        </div>
-        <div className="file-preview-status" role="status">
-          {query.isPaused ? (
-            <p>Waiting for a connection…</p>
-          ) : query.error ? (
-            <p>Couldn’t load this preview.</p>
-          ) : query.isFetching ? (
-            <p>Loading preview…</p>
-          ) : !preview ? (
-            <p>This file is unavailable.</p>
-          ) : preview.status === "pending" ? (
-            <p>This preview isn’t ready yet.</p>
-          ) : preview.status === "unavailable" ? (
-            <p>No preview is available for this file.</p>
-          ) : preview.status === "ready" && preview.kind === "document" ? (
-            <p>
-              {preview.truncated ? "Text preview · excerpt" : "Text preview"}
-            </p>
-          ) : null}
-        </div>
         {preview?.status === "ready" ? (
           preview.kind === "document" ? (
-            <pre className="file-preview-text">{preview.text}</pre>
+            <pre
+              className="file-preview-text"
+              tabIndex={0}
+              role="region"
+              aria-label="Text preview"
+            >
+              {preview.text}
+            </pre>
           ) : (
             <MediaPreview
               key={`${preview.path}:${attempt}`}
