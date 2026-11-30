@@ -52,3 +52,18 @@ test("browser routes use named fixture roles, unique readiness and separate unit
     ["workspace", "dashboard", "connections", "public-sharing"],
   );
 });
+
+test("canonical WebKit retains the complete public-reader qualification without dashboard duplication", () => {
+  const publicReaders = qualification.projects?.find(
+    (project) => project.name === "public-sharing",
+  );
+  assert.ok(publicReaders);
+  assert.deepEqual(publicReaders.testMatch, readers.testMatch);
+  assert.equal(publicReaders.grep, undefined);
+  const dashboard = qualification.projects?.find(
+    (project) => project.name === "dashboard",
+  );
+  assert.ok(Array.isArray(dashboard?.testIgnore));
+  for (const file of ["shared-reader.spec.ts", "sharing.spec.ts"])
+    assert.ok(dashboard.testIgnore.includes(`**/${file}`));
+});

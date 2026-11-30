@@ -8,6 +8,7 @@ import stable from "./playwright.stable-webkit.config";
 import ask from "./playwright.ask-webkit.config";
 import relationships from "./playwright.relationships-webkit.config";
 import sharing from "./playwright.sharing-webkit.config";
+import readers from "./playwright.shared-reader.config";
 
 // Reuse the focused selectors, not another list of test titles. File-specific
 // selectors stay file-specific so their words cannot select unrelated cases.
@@ -43,6 +44,7 @@ export default defineConfig({
         "**/connect.spec.ts",
         "**/hosted-chat.spec.ts",
         "**/sharing.spec.ts",
+        "**/shared-reader.spec.ts",
       ],
       grep: union(...dashboard),
     },
@@ -52,8 +54,9 @@ export default defineConfig({
     },
     {
       name: "public-sharing",
-      testMatch: "sharing.spec.ts",
-      grep: sharing.grep,
+      // Include enhanced readers and all public-sharing cases from the focused
+      // reader route; the older sharing grep omits privacy/navigation fallbacks.
+      testMatch: readers.testMatch,
     },
   ],
 });
