@@ -78,6 +78,7 @@ function FilePlaces({ file }: { file: UploadedFile }) {
   const denied =
     query.error instanceof DashboardApiError &&
     [401, 403, 404].includes(query.error.status);
+  const refreshing = query.isFetching || query.isPaused;
   if (query.error && (!query.data || denied))
     return (
       <>
@@ -95,19 +96,26 @@ function FilePlaces({ file }: { file: UploadedFile }) {
   if (!query.data) return <p role="status">Loading locations…</p>;
   return (
     <div className="file-places">
-      <div className="file-locations-feedback" role="status">
-        {query.error ? (
-          <>
-            <span>Refresh failed. Showing saved locations.</span>{" "}
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => void query.refetch()}
-            >
-              Retry locations
-            </button>
-          </>
-        ) : null}
+      <div className="file-locations-feedback">
+        <span role="status">
+          {query.isPaused
+            ? "Waiting for a connection…"
+            : refreshing
+              ? "Refreshing locations…"
+              : query.error
+                ? "Refresh failed. Saved locations shown."
+                : ""}
+        </span>
+        <button
+          type="button"
+          className="text-button"
+          aria-disabled={refreshing}
+          onClick={() => {
+            if (!refreshing) void query.refetch({ cancelRefetch: false });
+          }}
+        >
+          Refresh locations
+        </button>
       </div>
       <ul aria-label={`Locations for ${file.filename}`}>
         {query.data.items.map((location) => (
@@ -361,13 +369,16 @@ function FilesView({ initial }: { initial: FileSearch }) {
             aria-disabled={refreshing}
             onClick={() => {
               if (refreshing) return;
-              void files.refetch();
-              void storage.refetch();
-              void cache.client.invalidateQueries({
-                queryKey: workspaceKeys
-                  .resource("/files/locations")
-                  .slice(0, -1),
-              });
+              void files.refetch({ cancelRefetch: false });
+              void storage.refetch({ cancelRefetch: false });
+              void cache.client.invalidateQueries(
+                {
+                  queryKey: workspaceKeys
+                    .resource("/files/locations")
+                    .slice(0, -1),
+                },
+                { cancelRefetch: false },
+              );
             }}
           >
             Refresh files

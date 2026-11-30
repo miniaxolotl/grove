@@ -1,5 +1,23 @@
 # Files experience refinement
 
+## Location refresh recovery
+
+Review follow-up on `457d737` plus the location recovery changes in this revision,
+website build `sNuDgHNoaocShqYiPcc5j`. Chromium 156, 320 × 900, using the real
+components/production CSS with one synthetic 100-byte `Reference.txt` upload and
+one conversation location. **Refresh locations** remains mounted and focusable
+through retry, success and reconnect; pending/paused reads ignore repeat activation.
+Global refresh reuses an already-running location read instead of cancelling it.
+
+| Failed location refresh                                                                           | Pending location retry                                                                       |
+| ------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| ![Saved location remains visible beside a local refresh action](locations-refresh-failed-320.png) | ![Focused location action stays mounted while refreshing](locations-refresh-pending-320.png) |
+
+Committed `files-recovery.spec.ts` covers these states and header recovery at
+320/390/768/1440px. These are synthetic browser fixtures, not live provider,
+physical-input or screen-reader acceptance. Earlier matched header captures below
+remain separate evidence; no API, authorization or retention changes are introduced.
+
 ## Refresh layout and mobile result entry
 
 29 November 2026. Matched Chromium 156 captures at 320 × 480, coarse input,

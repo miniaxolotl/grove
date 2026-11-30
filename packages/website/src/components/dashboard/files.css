@@ -18,7 +18,8 @@
   min-height: 44px;
   white-space: nowrap;
 }
-.files-refresh-controls > button[aria-disabled="true"] {
+.files-refresh-controls > button[aria-disabled="true"],
+.file-locations-feedback > button[aria-disabled="true"] {
   opacity: 0.5;
   cursor: wait;
 }
@@ -474,10 +475,13 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 44px;
+  min-height: 48px;
   font-size: 12px;
   line-height: 16px;
   color: var(--color-muted);
+}
+.file-locations-feedback > span {
+  min-width: 0;
 }
 .file-locations-feedback > button {
   flex: none;

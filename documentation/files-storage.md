@@ -32,8 +32,10 @@ Search keeps an accessible label without repeating the page heading. A reserved
 feedback line below the title and **Refresh files** keeps the action and results
 in place when refresh fails. Refresh remains focusable while busy but ignores
 repeat activation; paused reads show **Waiting for a connection…**. Expanded
-locations reserve their own message/retry row so a
-failed refresh does not push the saved location links down.
+locations reserve their own feedback row with a persistent **Refresh locations**
+action so failure and recovery do not move the saved links or remove keyboard focus.
+Location reads show their own refreshing/connection state and ignore repeat
+activation; overlapping global and location refreshes reuse the pending read.
 
 ## Storage numbers
 
@@ -92,6 +94,9 @@ microsecond-safe sort/filter cursors, shared-original deduplication and paged
 locations following current notebook membership. No migration or quota refund is
 introduced by this view. Browser `files.spec.ts` checks empty/error/retry, denied
 refresh, picker keyboard/focus, context-preserving reset and first-page recovery.
+`files-recovery.spec.ts` checks pending/failure/reconnect layout, retained row
+identity, search drafts, duplicate activation and location-action focus at
+320/390/768/1440px, with scoped automated accessibility scans.
 Review the [responsive recovery captures](design/screenshots/files-experience/README.md#refresh-layout-and-mobile-result-entry)
 for the compact default view and stable failure feedback; those fixture captures
 do not replace the service-backed authorization and download checks below.
