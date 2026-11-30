@@ -1676,6 +1676,10 @@
   }
 }
 @media (max-width: 600px) {
+  .connect-content .connect-form {
+    padding: 16px;
+    gap: 12px;
+  }
   .workspace-search {
     flex-wrap: wrap;
   }

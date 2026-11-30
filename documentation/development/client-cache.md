@@ -314,8 +314,9 @@ refresh failure keeps useful content and explicit retry. Check opt-out headers
 after token waits and forced refresh, cross-tab teardown and first-save focus.
 Synthetic JWT/Clerk probes do not qualify the initiating physical Safari incident.
 
-`tests/cache.spec.ts` covers ownership, cancellation, freshness/version/deletion,
-expiry and retention. `tests/client-cache.spec.ts` uses actual workspace components
+`tests/unit/cache.test.ts` covers ownership, cancellation, freshness/version/deletion,
+expiry and retention through `pnpm test:website:unit`, without browser/server startup.
+`tests/client-cache.spec.ts` uses actual workspace components
 for navigation, retained drafts, cross-tab changes, linked titles and request counts.
 The existing workspace suite covers mutations, conflicts, pagination, keyboard,
 accessible dragging, focus, mobile geometry and telemetry privacy.

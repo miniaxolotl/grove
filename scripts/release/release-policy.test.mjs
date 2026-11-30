@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
-import { Buffer } from "node:buffer";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { Manifest, VERSION, setLogger } from "release-please";
-
-setLogger({ info() {}, warn() {}, error() {}, debug() {}, trace() {} });
+import { VERSION } from "release-please";
+import { upstreamVersioning } from "./test-fixtures/upstream-versioning.mjs";
 const config = JSON.parse(readFileSync("release-please-config.json", "utf8"));
 const root = config.packages["."];
 const sections = [
@@ -55,9 +53,6 @@ test("family Release Please policy uses one pinned strategy and equivalent versi
   );
 });
 
-async function* iterate(values) {
-  yield* values;
-}
 for (const [version, message, expected] of [
   ["0.3.12", "feature(core): add capability", "0.3.13"],
   ["0.3.12", "fix(core)!: change contract\n\nRelease-As: 0.4.0", "0.4.0"],
@@ -68,63 +63,14 @@ for (const [version, message, expected] of [
   ["1.2.3", "docs(core): clarify behavior", null],
 ])
   test(`real upstream version/update contract: ${version} ${message}`, async () => {
-    const files = {};
-    const extra = (root["extra-files"] ?? []).map((item) =>
-      typeof item === "string" ? item : item.path,
-    );
-    for (const path of [
-      "package.json",
-      "package-lock.json",
-      "CHANGELOG.md",
-      ...extra,
-    ])
-      if (existsSync(path)) files[path] = readFileSync(path, "utf8");
-    files["package.json"] = JSON.stringify({
-      ...JSON.parse(files["package.json"]),
+    const { files, extra, proposals } = await upstreamVersioning({
       version,
+      message,
     });
-    files["release-please-config.json"] = JSON.stringify(config);
-    files[".release-please-manifest.json"] = JSON.stringify({ ".": version });
-    const base = "b".repeat(40);
-    const github = {
-      repository: {
-        owner: "fixture",
-        repo: "app",
-        defaultBranch: "development",
-      },
-      async getFileContentsOnBranch(path) {
-        if (!(path in files))
-          throw Object.assign(new Error("Fixture file absent"), {
-            status: 404,
-          });
-        return {
-          parsedContent: files[path],
-          content: Buffer.from(files[path]).toString("base64"),
-          sha: "f".repeat(40),
-        };
-      },
-      async getFileJson(path) {
-        return JSON.parse(files[path]);
-      },
-      releaseIterator: () =>
-        iterate([{ tagName: `v${version}`, sha: base, notes: "previous" }]),
-      tagIterator: () => iterate([{ name: `v${version}`, sha: base }]),
-      mergeCommitIterator: () =>
-        iterate([
-          { sha: "a".repeat(40), message, files: ["package.json"] },
-          { sha: base, message: "chore: previous", files: ["package.json"] },
-        ]),
-      pullRequestIterator: () => iterate([]),
-    };
-    const manifest = await Manifest.fromManifest(github, "development");
-    const proposals = await manifest.buildPullRequests();
     assert.equal(proposals.length, expected ? 1 : 0);
     if (!expected) return;
     const pr = proposals[0];
     assert.equal(pr.title.toString(), `chore(release): release ${expected}`);
-    for (const update of pr.updates)
-      if (update.path in files || update.createIfMissing)
-        files[update.path] = update.updater.updateContent(files[update.path]);
     assert.equal(JSON.parse(files["package.json"]).version, expected);
     assert.equal(
       JSON.parse(files[".release-please-manifest.json"])["."],

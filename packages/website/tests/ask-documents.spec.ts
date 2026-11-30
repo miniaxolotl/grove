@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import type { Conversation } from "@lib/shared/conversations";
 import type { DocumentList } from "@lib/shared/conversation-documents";
+import { galleryDirectory } from "./fixtures/gallery";
 
 const base = `http://127.0.0.1:${process.env.DASHBOARD_TEST_PORT || 3101}`;
 
@@ -65,13 +66,11 @@ test("an interrupted upload keeps its identity and blocks Send until retried or 
   await page
     .getByRole("textbox", { name: "Ask about your notes" })
     .fill("Explain this file");
-  await page
-    .getByLabel("Attach notes and documents")
-    .setInputFiles({
-      name: "Retry.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from("Text"),
-    });
+  await page.getByLabel("Attach notes and documents").setInputFiles({
+    name: "Retry.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Text"),
+  });
   await expect(
     page.getByRole("button", { name: "Retry", exact: true }),
   ).toBeVisible();
@@ -280,11 +279,10 @@ for (const width of [1440, 390, 320])
     await expect(page.locator(".ask-document-evidence")).toContainText(
       "damp mulch",
     );
-    const directory = resolve(
-      "../../documentation/design/screenshots/ask-documents",
-    );
-    await mkdir(directory, { recursive: true });
-    if (width === 390)
+    const directory = galleryDirectory("ask-documents");
+    if (process.env.CAPTURE_ASK_DOCUMENTS)
+      await mkdir(directory, { recursive: true });
+    if (process.env.CAPTURE_ASK_DOCUMENTS && width === 390)
       await page.screenshot({
         path: resolve(directory, `answer-${width}.png`),
         fullPage: true,
@@ -302,7 +300,7 @@ for (const width of [1440, 390, 320])
           .analyze()
       ).violations,
     ).toEqual([]);
-    if (width === 1440)
+    if (process.env.CAPTURE_ASK_DOCUMENTS && width === 1440)
       await page.screenshot({ path: resolve(directory, "source-1440.png") });
     await page.keyboard.press("Escape");
     await expect(source).not.toBeVisible();
