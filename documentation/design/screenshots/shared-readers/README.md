@@ -7,11 +7,15 @@ content. Before uses development `1dd1be5`'s reader build. After uses the copy
 simplification worktree on that base, production build `alaRAlQqFOabvQrLmssvw`.
 The PR must identify the final committed source and its complete verification.
 
+Replayed after integrating development through `a51c77e`: source `e16f1a3`,
+production build `pw3Yk-h4BCV1dLN42TQSG`. The three after captures below are
+byte-identical to that integrated Chromium replay and were reviewed again.
+
 | Before · 1280px                                           | After · 1280px                                        | Expanded outline · 390px                            | Notebook · 1440px                                             |
 | --------------------------------------------------------- | ----------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------- |
 | ![Outline above the article](polish-before-note-1280.png) | ![Separate reading lanes](polish-after-note-1280.png) | ![Bounded phone outline](polish-after-note-390.png) | ![Notebook folders and notes](polish-after-notebook-1440.png) |
 
-The expanded desktop outline no longer pushes the article below it at1280px.
+The expanded desktop outline no longer pushes the article below it at 1280px.
 Notebook search and contents recede beside the note; nesting and the current
 section are distinct. Smaller screens retain native disclosures; the expanded
 outline scrolls within its own height. Notebook indexes align search with the
@@ -20,8 +24,8 @@ title and group folders separately from notes. Authored titles are not shortened
 The reader cases pass in Chromium, including long/nested headings at
 1440/1280/768/390/320px, search/jump, history, slow navigation, revoked candidates,
 paging, blocked copying and no-JavaScript section links. The component lint and
-rendered inspector report zero findings. The inspector's320px capture uses an
-unusually short viewport; normal-height320px acceptance uses Playwright instead.
+rendered inspector report zero findings. The inspector's 320px capture uses an
+unusually short viewport; normal-height 320px acceptance uses Playwright instead.
 This is browser emulation, not physical-device or screen-reader qualification.
 
 Visual review: the article leads on desktop; navigation is quieter and aligned;
