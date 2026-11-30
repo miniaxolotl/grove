@@ -25,7 +25,12 @@ export function runHarperWorker(scope: DedicatedWorkerGlobalScope) {
       const data = queued;
       queued = undefined;
       try {
-        const locale = data.locale ?? defaultWritingLocale;
+        const locale =
+          data.locale !== undefined
+            ? data.locale
+            : data.settings.locale !== undefined
+              ? data.settings.locale
+              : defaultWritingLocale;
         const profile = resolveWritingLocale(locale);
         if (
           !profile ||
@@ -42,7 +47,11 @@ export function runHarperWorker(scope: DedicatedWorkerGlobalScope) {
           spelling ??= createSpellingChecker((key) =>
             loadSpellingDictionary(key, location),
           );
-          result = await spelling.check(data.text, data.settings, locale);
+          result = await spelling.check(
+            data.text,
+            data.settings,
+            profile.locale,
+          );
         } else {
           spelling?.dispose();
           spelling = undefined;

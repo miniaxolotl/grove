@@ -83,6 +83,13 @@ test("switching dialect reapplies custom rules and note vocabulary without leaki
 });
 
 test("the English engine refuses unqualified languages and regional aliases", async () => {
+  await assert.rejects(
+    checker.check(
+      "Bonjour.",
+      core.writingSettingsSchema.parse({ locale: "fr-CA" }),
+    ),
+    /unavailable/i,
+  );
   for (const locale of [
     "fr-CA",
     "de-CH",

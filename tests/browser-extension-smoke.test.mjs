@@ -1,4 +1,4 @@
-/* global URL, Headers, Response, crypto, console, chrome, document */
+/* global URL, Headers, Response, crypto, console, chrome, document, clients */
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createRequire } from "node:module";
@@ -132,6 +132,13 @@ for (const target of ["chrome", "edge"])
       const errors = [];
       page.on("pageerror", (error) => errors.push(error.message));
       await page.goto(`chrome-extension://${extensionId}/panel.html`);
+      const localState = await page.evaluate(async () =>
+        chrome.runtime.sendMessage({
+          kind: "writingState",
+          windowId: (await chrome.windows.getCurrent()).id,
+        }),
+      );
+      assert.equal(localState.ok, true, localState.error?.message);
       await expect(page.locator("#workspace")).toBeVisible();
       await page.getByRole("button", { name: "Notes", exact: true }).click();
       const content = `Installed ${target} package capture smoke.`;
@@ -146,6 +153,75 @@ for (const target of ["chrome", "edge"])
           .map((call) => call.body.content),
         [content],
       );
+      const check = (text) =>
+        page.evaluate(
+          async (text) =>
+            chrome.runtime.sendMessage({
+              kind: "writingCheck",
+              windowId: (await chrome.windows.getCurrent()).id,
+              accountId: "00000000-0000-4000-a000-000000000001",
+              connectionId: "00000000-0000-4000-a000-000000000002",
+              payload: { text },
+            }),
+          text,
+        );
+      assert.equal((await check("The coluor is wrong.")).ok, true);
+      // Emulate an already-open v1 host's reply, but use the real offscreen
+      // replacement and MessageChannel path. It must never receive a paragraph.
+      await worker.evaluate(() => {
+        const match = clients.matchAll.bind(clients);
+        let old = true;
+        clients.matchAll = async (options) =>
+          (await match(options)).map((client) => {
+            if (!old || client.url !== chrome.runtime.getURL("offscreen.html"))
+              return client;
+            return {
+              url: client.url,
+              postMessage(message, ports) {
+                old = false;
+                globalThis.staleHostSawText = "text" in message;
+                ports[0].postMessage({
+                  language: "en",
+                  issues: [],
+                  complete: true,
+                  checkedTo: 0,
+                });
+                ports[0].close();
+              },
+            };
+          });
+      });
+      const configureLocale = (locale) =>
+        page.evaluate(
+          async (locale) =>
+            chrome.runtime.sendMessage({
+              kind: "writingConfigure",
+              windowId: (await chrome.windows.getCurrent()).id,
+              payload: { patch: { locale } },
+            }),
+          locale,
+        );
+      assert.equal((await configureLocale("fr-CA")).ok, true);
+      const french = await check("L’ordinnateur est prêt.");
+      assert.equal(french.ok, true, french.error?.message);
+      assert.equal(french.data.language, "fr");
+      assert.ok(
+        french.data.issues.some((issue) =>
+          issue.replacements.includes("ordinateur"),
+        ),
+      );
+      assert.equal(
+        await worker.evaluate(() => globalThis.staleHostSawText),
+        false,
+      );
+      const guard = await worker.evaluate(
+        async () =>
+          (await chrome.storage.local.get("writing-browser:en"))[
+            "writing-browser:en"
+          ],
+      );
+      assert.equal(guard.settings.enabled, false);
+      assert.equal((await configureLocale("en-US")).ok, true);
       // Loading panel.html as a tab alone cannot prove that this package can
       // open its native side panel. Keep that target-specific boundary even
       // when the complete shared journey runs only for the Chrome package.

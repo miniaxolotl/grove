@@ -114,9 +114,21 @@ Settings → **Writing checks** contains independent spelling/grammar switches, 
 options** for individual rules, automatic checking and highlights, and a personal
 dictionary. Parent switches preserve individual choices. Writing switches and domain
 exceptions apply browser-wide on this device, including after sign-out. Personal
-dictionary words remain scoped to the API/account and English language (with a separate
-signed-out dictionary). Upgrade preserves existing opt-outs rather than resetting them.
+dictionary words remain scoped to the API/account and language family (with a separate
+signed-out dictionary). English regions share their original word key; the versioned
+store keeps French and German lists separate within the same 1,000-word allowance.
+Upgrade preserves existing opt-outs rather than resetting them.
 They do not contain draft text or check results. Turning Grove off overrides them.
+
+The current settings interface remains English-only. The regional preference
+store verifies an old-format pause record before activating a non-US choice.
+An incompatible older writer leaves checks paused until a region is selected
+again; unknown saved locales never silently become US English. Completed word
+migrations and empty lists take precedence over retained legacy words. Result
+checks include both generations and the bounded active word list, including
+interrupted saves and deleted dictionary bundles. Enhanced requests remain US-only
+until regional routing is qualified; French/German AI tools stay unavailable
+without erasing their saved choices.
 
 The extension bundles Harper's English spelling and grammar engine, including its WebAssembly file. It works locally while signed in, signed out or offline. Adding a personal word suppresses spelling findings for that term without changing the page's text. Check a suggestion in context before applying it; grammar checks do not guarantee that every error will be found. Optional enhanced checks and AI sentence tools are separate workflows.
 
@@ -665,7 +677,10 @@ scripts, WASM, fonts, logo, icons and their licenses are local. CSP permits the 
 worker and WebAssembly compilation, but forbids remote/inline scripts, JavaScript
 `eval`, frames and objects. No proofing resources are web-accessible. Chrome and Edge
 use a private offscreen document to host the dedicated worker; Firefox uses its
-background page. Network access outside the package is limited to the exact
+background page. Before sending draft text, Chromium probes that exact private
+document with a draft-free protocol/asset handshake and replaces an incompatible
+host. Replies must match the selected locale and language; raw legacy replies
+are rejected. Network access outside the package is limited to the exact
 API and issuer hosts. Self-hosted builds may set `--apiOrigin`, `--siteOrigin` and
 `--issuer` to exact HTTPS origins; rebuild manifests/CSP and qualify OAuth separately.
 No runtime arbitrary-host setting or wildcard redirect is offered.

@@ -1,3 +1,4 @@
+// eslint-disable-next-line @typescript-eslint/triple-slash-reference -- Ambient module declarations must enter consumers' narrower type graphs without a runtime import.
 /// <reference path="./writing-hunspell-runtime.d.ts" />
 // The package's browser map selects its equivalent browser-native build. Do not
 // import the wrapper: its ESM callable namespace imports are not browser-safe.

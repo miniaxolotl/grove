@@ -1,6 +1,8 @@
 import {
   writingPatchSchema,
   writingSettingsSchema,
+  legacyWritingPatchSchema,
+  legacyWritingSettingsSchema,
   type WritingPatch,
   type WritingSettings,
 } from "@lib/shared/writing-settings";
@@ -37,6 +39,7 @@ function applyPatch(
     words: [...base.words],
   };
   if (patch.language !== undefined) next.language = patch.language;
+  if (patch.locale !== undefined) next.locale = patch.locale;
   for (const key of [
     "enabled",
     "spelling",
@@ -60,17 +63,43 @@ export function loadWritingSettings(): WritingSettings {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return fallback;
-    const patch = writingPatchSchema.parse(JSON.parse(raw));
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed === "object" &&
+      ("locale" in parsed ||
+        (parsed.language !== undefined && parsed.language !== "en"))
+    ) {
+      const { locale: _locale, language: _language, ...other } = parsed;
+      const recovered = legacyWritingPatchSchema.parse(other);
+      return {
+        ...applyPatch(fallback, recovered),
+        enabled: false,
+        locale: null,
+      };
+    }
+    const patch = legacyWritingPatchSchema.parse(parsed);
     return applyPatch(fallback, patch);
   } catch {
-    return fallback;
+    return { ...fallback, enabled: false, locale: null };
   }
 }
 
 export function saveWritingSettings(patch: WritingPatch): WritingSettings {
-  const next = applyPatch(loadWritingSettings(), patch);
+  const validated = writingPatchSchema.parse(patch);
+  // Keep the active v1 record strictly readable until the guarded v2 web store
+  // is integrated. Never ignore a new locale or write it into an old schema.
+  if (validated.locale && validated.locale !== "en-US")
+    throw new Error("Writing language selection needs the preference upgrade.");
+  const next = applyPatch(loadWritingSettings(), validated);
+  if (next.locale !== "en-US")
+    throw new Error("Choose a supported writing language and region.");
+  const { locale: _locale, ...legacy } = next;
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify(legacyWritingSettingsSchema.parse(legacy)),
+    );
   } catch {
     // Private browsing or quota: keep the in-memory result, stay usable.
   }
@@ -79,9 +108,7 @@ export function saveWritingSettings(patch: WritingPatch): WritingSettings {
   return next;
 }
 
-export function subscribeWritingSettings(
-  listener: () => void,
-): () => void {
+export function subscribeWritingSettings(listener: () => void): () => void {
   if (typeof window === "undefined") return () => {};
   const onStorage = (event: StorageEvent) => {
     if (event.key === STORAGE_KEY) listener();

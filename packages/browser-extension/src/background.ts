@@ -31,6 +31,8 @@ import {
   WritingPreferencesStore,
   writingSettingsFor,
   writingBrowserKey,
+  legacyWritingBrowserKey,
+  sameWritingPreferences,
 } from "./writing/preferences.ts";
 import {
   effectiveWritingSettings,
@@ -344,7 +346,7 @@ async function localWriting(raw: unknown) {
   const after = await writing.read(identity.accountId);
   const current = (await session.get("identity")) as typeof identity;
   if (
-    after.version !== before.version ||
+    !sameWritingPreferences(after, before) ||
     !(await preferences()).enabled ||
     current?.accountId !== identity.accountId ||
     current?.connectionId !== identity.connectionId
@@ -450,7 +452,7 @@ async function websiteWriting(raw: unknown, sender: MessageSender) {
   const after = await writing.read(current?.accountId),
     identity = (await session.get("identity")) as typeof current;
   if (
-    before.version !== after.version ||
+    !sameWritingPreferences(before, after) ||
     identity?.accountId !== current?.accountId ||
     identity?.connectionId !== current?.connectionId ||
     !(await preferences()).enabled ||
@@ -704,7 +706,10 @@ async function enhancedWriting(
       (mode === "automatic" && !cached.data.automatic)
     )
       return message.kind === "writingEnhancedEligible" ? false : null;
-    if (message.kind === "writingEnhancedEligible") return true;
+    if (message.kind === "writingEnhancedEligible")
+      return (
+        (await writing.read(identity.accountId)).settings.locale === "en-US"
+      );
     const input = proofingCheckSchema.parse(message.payload.input);
     z.uuid().parse(message.payload.id);
     const before = await writing.read(identity.accountId);
@@ -716,10 +721,11 @@ async function enhancedWriting(
           ? current.settings
           : writingSettingsFor(current, site);
       if (
-        current.version !== before.version ||
+        !sameWritingPreferences(current, before) ||
         proofingSettingsPending.get(key)?.writing ||
         !(await preferences()).enabled ||
         !settings.enabled ||
+        settings.locale !== "en-US" ||
         (mode === "automatic" && !settings.automatic)
       )
         throw new Error("Writing checks are paused.");
@@ -1150,7 +1156,13 @@ host.storage.onChanged.addListener((changes, area) => {
     }).catch(() => {});
   }
   if (
-    (area === "local" && (changes.preferences || changes[writingBrowserKey])) ||
+    (area === "local" &&
+      (changes.preferences ||
+        changes[writingBrowserKey] ||
+        changes[legacyWritingBrowserKey] ||
+        Object.keys(changes).some((key) =>
+          key.startsWith("writing-words:"),
+        ))) ||
     (area === "session" && identityChanged)
   ) {
     abortProofing();

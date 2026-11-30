@@ -95,22 +95,26 @@ export function createHarperClient(worker: WorkerPort) {
     check(
       text: string,
       settings: WritingSettings,
-      locale: WritingLocale = defaultWritingLocale,
+      locale: WritingLocale | null = settings.locale === undefined
+        ? defaultWritingLocale
+        : settings.locale,
     ): Promise<WritingResult> {
       if (closed) return Promise.reject(unavailable());
+      const profile = resolveWritingLocale(locale);
+      if (!profile) return Promise.reject(unavailable());
       const id = ++sequence;
       return new Promise((resolve, reject) => {
         if (queued) {
           pending.get(queued.id)?.reject(new WritingCheckSuperseded());
           pending.delete(queued.id);
         }
-        pending.set(id, { resolve, reject, locale });
+        pending.set(id, { resolve, reject, locale: profile.locale });
         const data = {
           type: "check",
           id,
           text: text.slice(0, 6001),
           settings: structuredClone(settings),
-          locale,
+          locale: profile.locale,
           assets: writingAssetRevision,
         } satisfies HarperRequest;
         if (active !== undefined) queued = data;

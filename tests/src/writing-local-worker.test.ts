@@ -94,8 +94,7 @@ test("the client rejects stale asset replies instead of reporting a different re
   try {
     const result = client.check(
       "Die Straße.",
-      writingSettingsSchema.parse({}),
-      "de-CH",
+      writingSettingsSchema.parse({ locale: "de-CH" }),
     );
     void result.catch(() => undefined);
     assert.equal(sent[0].locale, "de-CH");

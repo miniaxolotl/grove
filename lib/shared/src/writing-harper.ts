@@ -83,7 +83,9 @@ export async function createHarperChecker(binary: BinaryModule) {
     async check(
       source: string,
       settings: WritingSettings,
-      locale: WritingLocale = defaultWritingLocale,
+      locale: WritingLocale | null = settings.locale === undefined
+        ? defaultWritingLocale
+        : settings.locale,
     ): Promise<WritingResult> {
       const profile = resolveWritingLocale(locale);
       if (!profile?.harperDialect)
@@ -105,7 +107,7 @@ export async function createHarperChecker(binary: BinaryModule) {
         activeLocale = undefined;
         await linter.setDialect(Dialect[profile.harperDialect]);
         await configure();
-        activeLocale = locale;
+        activeLocale = profile.locale;
       }
       const projection = harperInput(source.slice(0, checkedTo));
       const personal = new Set(settings.words.map(dictionaryWordKey));
@@ -174,7 +176,7 @@ export async function createHarperChecker(binary: BinaryModule) {
               continue;
             if (
               rule === "spelling" &&
-              isBundledWritingWord(source, from, to, locale)
+              isBundledWritingWord(source, from, to, profile.locale)
             )
               continue;
             if (name === "RepeatedWords" && /^(had|that)\s+\1$/i.test(original))

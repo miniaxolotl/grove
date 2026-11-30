@@ -13,6 +13,7 @@
     "./writing-assets": "./src/writing-assets.ts",
     "./writing-harper-worker": "./src/writing-harper-worker.ts",
     "./writing-settings": "./src/writing-settings.ts",
+    "./writing-preferences": "./src/writing-preferences.ts",
     "./markdown": "./src/markdown.ts",
     "./web-capture": "./src/web-capture.ts",
     "./files": "./src/files.ts",

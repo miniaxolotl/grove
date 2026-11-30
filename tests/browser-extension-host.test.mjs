@@ -239,7 +239,6 @@ for (const target of targets)
         await guestPanel.locator('[data-nav="search"]').isDisabled(),
         true,
       );
-      await guestPanel.close();
       await worker.evaluate(async () => {
         const stored = (await chrome.storage.local.get("writing-browser:en"))[
           "writing-browser:en"
@@ -313,6 +312,28 @@ for (const target of targets)
           },
         });
       });
+      const retainedRestriction = await guestPanel.evaluate(async () =>
+        chrome.runtime.sendMessage({
+          kind: "writingState",
+          windowId: (await chrome.windows.getCurrent()).id,
+        }),
+      );
+      assert.equal(retainedRestriction.ok, true);
+      assert.equal(
+        retainedRestriction.data.sites.find(
+          (site) => site.domain === "writing-fixture.test",
+        ).enabled,
+        false,
+        "an older writer cannot lift a migrated domain restriction",
+      );
+      const removeRestriction = await guestPanel.evaluate(async () =>
+        chrome.runtime.sendMessage({
+          kind: "writingConfigure",
+          windowId: (await chrome.windows.getCurrent()).id,
+          payload: { removeDomain: "writing-fixture.test" },
+        }),
+      );
+      assert.equal(removeRestriction.ok, true);
       await localPage
         .locator("div[data-grove-writing-ui]")
         .waitFor({ state: "attached" });
@@ -358,18 +379,15 @@ for (const target of targets)
         await worker.evaluate(() => globalThis.localOnlyRequests),
         0,
       );
-      await worker.evaluate(async () => {
-        const stored = (await chrome.storage.local.get("writing-browser:en"))[
-          "writing-browser:en"
-        ];
-        await chrome.storage.local.set({
-          "writing-browser:en": {
-            ...stored,
-            version: stored.version + 1,
-            settings: { ...stored.settings, enabled: true },
-          },
-        });
-      });
+      const enableWriting = await guestPanel.evaluate(async () =>
+        chrome.runtime.sendMessage({
+          kind: "writingConfigure",
+          windowId: (await chrome.windows.getCurrent()).id,
+          payload: { patch: { enabled: true } },
+        }),
+      );
+      assert.equal(enableWriting.ok, true);
+      await guestPanel.close();
       await localPage.close();
       await worker.evaluate(
         async ({ accountId, connectionId }) => {

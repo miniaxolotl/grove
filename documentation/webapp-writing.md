@@ -65,6 +65,12 @@ immediately and stays on this device:
   This list is separate from the browser extension’s dictionary until a shared
   store lands; adding the same word in both places is expected for now.
 
+Web preferences still use the English-only v1 record, independently of the
+extension's versioned store. Saves remain readable by older tabs; unsupported
+explicit language choices pause checks rather than falling back to US English.
+Regional selection stays unavailable until the guarded web migration and
+already-open older-tab behavior are qualified.
+
 Grove also recognizes a small bundled list of product names, including Excalidraw,
 Canva and ClickUp. These entries use no personal-dictionary space. Recognition is
 limited to approved spellings; it does not hide nearby grammar errors or apply
