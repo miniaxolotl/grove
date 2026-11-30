@@ -346,7 +346,7 @@ export function AskDocuments({
       {!!list.length && (
         <p className="ask-document-hint">
           Send or Save keeps private originals, even after removal or chat
-          deletion. Passages are sent for an AI answer. Saving notes needs
+          deletion. Passages go to your AI provider. Saving notes needs
           confirmation.
         </p>
       )}

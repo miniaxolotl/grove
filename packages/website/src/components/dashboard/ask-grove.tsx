@@ -422,10 +422,13 @@ export function AskGrove({
           id,
         )
       ) {
-        setError(
-          "This conversation link is invalid. Open History or start a new conversation.",
+        // Use the same identity/draft cleanup as other failed opens. Returning
+        // here would leave Retry and the composer bound to the previous chat.
+        throw new DashboardApiError(
+          "conversation_link_invalid",
+          "Invalid conversation link",
+          0,
         );
-        return;
       }
       const chat = await api<Conversation>(
         `/conversations/${id}`,

@@ -37,6 +37,10 @@ test("known codes preserve useful domain recovery without trusting their message
   for (const [code, text] of [
     ["unauthorized", "Sign in again to continue."],
     ["document_expired", "Upload expired. Choose the file again."],
+    [
+      "conversation_link_invalid",
+      "This conversation link is invalid. Open History or start a new conversation.",
+    ],
     ["import_destination", "The destination changed. Review the import."],
     [
       "connection_conflict",

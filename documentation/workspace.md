@@ -10,7 +10,7 @@ and Grove logo link to Notes. Connected agents
 share these notes and their approved permissions; technical references stay in
 **Note properties → Agent details**.
 
-In **Settings → Connections**, each connection shows its last recorded use in your local time. This is authenticated client activity, not necessarily a note edit. **Hide** only tidies this browser’s list. **Revoke** names the connection and asks you to confirm before stopping access. A revoked API key cannot be used again. In the access dialog, **Approve access** saves the checked permissions. **Approve all scopes** grants every note permission for personal notes and all current and future notebooks, plus writing and sharing for OAuth clients.
+In **Settings → Connections**, each connection shows its last recorded use in your local time. This is authenticated client activity, not necessarily a note edit. **Hide** only tidies this browser’s list. **Revoke** names the connection and asks you to confirm before stopping access. A revoked API key cannot be used again. In the access dialog, **Approve access** saves the checked permissions. **Approve all access** grants every note permission for personal notes and all current and future notebooks, plus writing and sharing for OAuth clients.
 
 Workspace search and the **Search** view in Ask Grove keep your query when you cancel a slow lookup. Choose **Search again** to retry it, or edit the query to start another. [See the search and connection previews](design/screenshots/connections-search/README.md).
 
@@ -78,8 +78,10 @@ owns connection commands and approval.
   remain real links to the canonical `/app/memories/<id>` for new-tab navigation.
   Opened resources name the browser tab from authorized current data.
 - Conversation links use `/app/ask?chat=<id>`. Entry reads the selected chat without
-  submitting a question; missing or denied chats offer a read retry, not a fresh
-  conversation. Unsent finder drafts still use their separate opaque session handle.
+  submitting a question; malformed, missing or denied chats do not become fresh
+  conversations. Retry stays with the attempted chat, including after Back or
+  History navigation; drafts remain with their original conversation or scratch
+  space. Unsent finder drafts still use their separate opaque session handle.
 - Scroll to the end of Notes, Archive, a notebook’s list, or the notes in an
   expanded sidebar notebook to load the next page. **Load more notes** is also
   available to screen readers and appears on keyboard focus. If your browser

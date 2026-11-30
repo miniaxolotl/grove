@@ -122,6 +122,8 @@ const messages: Readonly<Record<string, string>> = {
     "A selected source is unavailable. Remove it or choose it again.",
   conversation_busy: "Wait for the current reply before changing sources.",
   conversation_changed: "This conversation changed. Reopen it to continue.",
+  conversation_link_invalid:
+    "This conversation link is invalid. Open History or start a new conversation.",
   conversation_full: "Start a new conversation to keep going.",
   daily_note_deleted: "This day’s note was deleted. Your draft wasn’t saved.",
   daily_note_exists:
