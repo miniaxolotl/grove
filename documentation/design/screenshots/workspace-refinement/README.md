@@ -2,8 +2,8 @@
 
 ## Restored Account cards
 
-Review follow-up on `c72a2a5e` plus the Account changes in this revision.
-Production CSS build `M5nsqfS6dGB13B0v7kQB9`, Chromium `156.0.8078.4`;
+Review follow-up on `c72a2a5e` plus the Account changes and integrated development
+`a51c77e1` in this revision. Production CSS build `ocqXbCbSrK8GrDsE_6D6o`, Chromium `156.0.8078.4`;
 synthetic account/API data. Personal details and connected accounts keep the
 earlier bordered card treatment, with their actions below their content.
 Draft recovery remains unboxed, without added horizontal section dividers.

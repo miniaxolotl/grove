@@ -2,8 +2,8 @@
 
 ## File previews
 
-Review follow-up on `c72a2a5e` plus the preview changes in this revision.
-Production CSS build `M5nsqfS6dGB13B0v7kQB9`, Chromium `156.0.8078.4` and
+Review follow-up on `c72a2a5e` plus the preview changes and integrated development
+`a51c77e1` in this revision. Production CSS build `ocqXbCbSrK8GrDsE_6D6o`, Chromium `156.0.8078.4` and
 supported-container WebKit `27.2`. Expand a file and choose **Preview** to open
 a content-sized native dialog. Closing restores focus and the list position;
 locations and original downloads stay available without leaving Files.
@@ -30,7 +30,7 @@ or live accounts. Browser-native audio controls retain their platform appearance
 
 ## Location refresh recovery
 
-Review follow-up on `457d737` plus the location recovery changes in this revision,
+Earlier review follow-up on `457d737` plus #385's location recovery changes,
 website build `sNuDgHNoaocShqYiPcc5j`. Chromium 156, 320 × 900, using the real
 components/production CSS with one synthetic 100-byte `Reference.txt` upload and
 one conversation location. **Refresh locations** remains mounted and focusable
