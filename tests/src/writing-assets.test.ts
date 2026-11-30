@@ -2,6 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 import manifest from "../../lib/shared/data/writing/manifest.json" with { type: "json" };
 import * as assets from "../../lib/shared/src/writing-assets.ts";
 
@@ -32,6 +36,47 @@ test("Harper rejects stale or truncated runtime bytes before instantiation", asy
 });
 
 const root = new URL("../../lib/shared/data/writing/", import.meta.url);
+
+test("native worker bundles exclude Hunspell's unused wrapper and its ID dependency", async () => {
+  const workspace = fileURLToPath(new URL("../../", import.meta.url));
+  const bundle = await build({
+    entryPoints: [workspace + "lib/shared/src/writing-harper-worker.ts"],
+    bundle: true,
+    platform: "browser",
+    format: "esm",
+    conditions: ["worker"],
+    define: { process: "undefined" },
+    write: false,
+    metafile: true,
+  });
+  const inputs = Object.keys(bundle.metafile!.inputs);
+  assert.ok(inputs.some((input) => input.endsWith("lib/browser/hunspell.js")));
+  assert.ok(
+    inputs.every(
+      (input) =>
+        !/hunspellLoader|emscripten-wasm-loader|\/nanoid(?:\/|@)/.test(input),
+    ),
+  );
+  const { stdout } = await promisify(execFile)(
+    "pnpm",
+    ["--filter", "@lib/shared", "list", "--prod", "--depth", "1", "--json"],
+    { cwd: workspace, timeout: 30000 },
+  );
+  const [shared] = JSON.parse(stdout);
+  assert.equal(shared.name, "@lib/shared");
+  const engine = shared.dependencies["hunspell-asm"];
+  assert.ok(engine, "native runtime must remain installed");
+  assert.equal(
+    engine.dependencies?.nanoid,
+    undefined,
+    "the unused wrapper ID dependency must not enter the production graph",
+  );
+  assert.equal(
+    engine.dependencies?.["emscripten-wasm-loader"],
+    undefined,
+    "the unused loader must not retain an indirect vulnerable ID dependency",
+  );
+});
 
 test("all licensed source and notice assets are pinned and present", async () => {
   for (const entry of manifest.files) {

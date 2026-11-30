@@ -47,6 +47,13 @@ the distributed native binary. The pinned native commit is listed in the notices
 Grove makes no native-code modifications. The package's browser map selects its
 embedded browser binary; Node tests select the equivalent Node binary.
 
+Only the self-contained native entry is imported. Version-scoped pnpm overrides
+exclude the unused wrapper's Nanoid and loader dependencies, including the loader's
+indirect vulnerable Nanoid dependency, from the production graph; bundle and
+dependency tests enforce that boundary. Original wrapper source
+remains in the source archive for provenance, not as an executable loader. Review
+the overrides if the engine version or entry point changes; do not suppress audits.
+
 To replace/relink the native engine, build modified native source with that recipe
 and replace `hunspell-asm/dist/cjs/lib/{browser,node}/hunspell.js` in a local
 dependency installation. Rebuild with `node scripts/build-web-proofing.mjs` and
