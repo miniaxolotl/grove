@@ -164,6 +164,19 @@ never the installation's paid/uncertain totals. Erasure is refused for active
 accounts and cannot be invoked by the API role. Note title/tag cache work uses
 policy-aware identities and rechecks current source, profile, feature and lease
 before each send; additional sends consume the existing inference request limit.
+Writing-preview workers also supply their durable request identity and recheck
+the current task lease, account access, connection grant, consent, profile and
+expiry before every routed send. Selection-only output validation occurs before
+the routed attempt can settle successfully. Cancellation still cannot recall
+content already accepted by a provider.
+
+API/worker startup and release preflight require the routing checkpoint/revocation
+schema and executable admission grants, even while routing is disabled. The worker
+also requires its retention grant. Readiness uses read-only shape/catalog checks;
+it never reserves an attempt, publishes control or invokes cleanup. The historical
+048→053 online-rollout fixture checks only its reviewed batch, not current-runtime
+readiness. Unreviewed speech/routing cutovers still require the separate owner
+migration procedure; the online allowlist is not expanded by these checks.
 
 Focused offline verification:
 

@@ -1,0 +1,78 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { test } from "node:test";
+import {
+  createDatabase,
+  migrationSource,
+  probeDatabase,
+  type Knex,
+} from "@lib/database";
+
+async function fixture(
+  run: (owner: Knex, api: Knex, worker: Knex) => Promise<void>,
+) {
+  const source = process.env.TEST_MIGRATION_DATABASE_URL!;
+  assert(new URL(source).pathname.endsWith("_test"));
+  const authority = createDatabase(source);
+  const name = `grove_routing_readiness_${randomUUID().replaceAll("-", "")}_test`;
+  const target = (input: string) => {
+    const url = new URL(input);
+    url.pathname = `/${name}`;
+    return url.href;
+  };
+  await authority.raw("CREATE DATABASE ??", [name]);
+  const owner = createDatabase(target(source));
+  const api = createDatabase(target(process.env.TEST_DATABASE_URL!));
+  const worker = createDatabase(target(process.env.TEST_WORKER_DATABASE_URL!));
+  try {
+    await run(owner, api, worker);
+  } finally {
+    await Promise.all([owner.destroy(), api.destroy(), worker.destroy()]);
+    await authority.raw("DROP DATABASE ?? WITH (FORCE)", [name]);
+    await authority.destroy();
+  }
+}
+
+test("runtime readiness refuses the earlier routing ledger until checkpoint and revocation migration is applied", async () => {
+  await fixture(async (owner, api, worker) => {
+    const migrations = await migrationSource.getMigrations([]);
+    await owner.migrate.latest({
+      migrationSource: {
+        ...migrationSource,
+        getMigrations: async () =>
+          migrations.filter((m) => m.name <= "20261130_055_routing_ledger"),
+      },
+    });
+    for (const db of [api, worker]) await assert.rejects(probeDatabase(db));
+    await owner.migrate.latest({ migrationSource });
+    const control = await owner("routing_control").first();
+    for (const db of [api, worker])
+      await db.transaction(async (trx) => {
+        await trx.raw("SET TRANSACTION READ ONLY");
+        await probeDatabase(trx);
+      });
+    assert.deepEqual(await owner("routing_control").first(), control);
+    assert.equal((await owner("routing_operations")).length, 0);
+    assert.equal((await owner("routing_attempts")).length, 0);
+  });
+});
+
+test("readiness checks routing function grants without invoking admission, cleanup or provider effects", async () => {
+  await fixture(async (owner, api, worker) => {
+    await owner.migrate.latest();
+    await owner.raw(
+      "REVOKE EXECUTE ON FUNCTION grove_routing_cleanup(boolean) FROM grove_worker",
+    );
+    await assert.rejects(probeDatabase(worker), /routing.*grant/i);
+    await probeDatabase(api);
+    await owner.raw(
+      "GRANT EXECUTE ON FUNCTION grove_routing_cleanup(boolean) TO grove_worker",
+    );
+    await owner.raw(
+      "REVOKE EXECUTE ON FUNCTION grove_routing_reserve(text,jsonb) FROM grove_runtime",
+    );
+    await assert.rejects(probeDatabase(api), /routing.*grant/i);
+    await probeDatabase(worker);
+    assert.equal((await owner("routing_attempts")).length, 0);
+  });
+});

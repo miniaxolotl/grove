@@ -159,6 +159,26 @@ export async function probeDatabase(db: Knex) {
   );
   if (!order.rows[0]?.ready)
     throw new Error("The note-order migration (051) is required");
+  // Shape and grant checks only: readiness must not reserve paid work, expire a
+  // lease, publish installation control or run retention.
+  await db.raw(
+    "SELECT enabled,provider_keys,daily_micros,account_daily_micros,manifest_key,revoked_policy_revisions FROM routing_control LIMIT 0",
+  );
+  await db.raw(
+    "SELECT account_id,key,snapshot,max_attempts,max_quality_escalations,max_budget_micros,deadline,epoch,state FROM routing_operations LIMIT 0",
+  );
+  await db.raw(
+    "SELECT account_id,operation_key,stage,stage_key,manifest_key,outcome,lease_id,lease_until FROM routing_attempts LIMIT 0",
+  );
+  const routing = await db.raw(`SELECT
+    has_function_privilege(current_user,'public.grove_routing_healthy(text,text)','EXECUTE') AND
+    has_function_privilege(current_user,'public.grove_routing_expire(text)','EXECUTE') AND
+    has_function_privilege(current_user,'public.grove_routing_reserve(text,jsonb)','EXECUTE') AND
+    has_function_privilege(current_user,'public.grove_routing_settle(uuid,uuid,jsonb)','EXECUTE') AND
+    (NOT pg_has_role(current_user,'grove_worker','MEMBER') OR
+      has_function_privilege(current_user,'public.grove_routing_cleanup(boolean)','EXECUTE')) AS ready`);
+  if (!routing.rows[0]?.ready)
+    throw new Error("The routing schema and runtime grants are required");
 }
 
 /** Explicit transaction binding; no module-global connection or tenant state. */

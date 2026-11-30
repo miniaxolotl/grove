@@ -153,6 +153,7 @@ async function valid(
       id: row.accountId,
       status: "active",
       sentenceRewritesEnabled: true,
+      adminSuspended: false,
     })
     .first();
   const connection = await trx("connections")
@@ -607,7 +608,23 @@ export function writingHandlers(
                   ]
                 : []),
             ],
-            { ...options, signal: deadline },
+            {
+              ...options,
+              signal: deadline,
+              routing: {
+                accountId: row.accountId,
+                operationId: operation(row.id),
+                task: "write_preview",
+                complexity: "standard",
+              },
+              beforeAttempt: async () => {
+                if (!(await owned(async () => true)))
+                  throw new TaskError("writing_cancelled", false);
+              },
+              validateGeneration: (value) => {
+                validateWritingAlternatives(input, value);
+              },
+            },
           );
         },
       );
