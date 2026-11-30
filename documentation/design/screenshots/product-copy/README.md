@@ -1,5 +1,18 @@
 # Feature-focused copy
 
+## Document privacy repair — 30 November 2026 UTC
+
+Source `7e5741b`, production build `zYEv2AfhDE4kQ9okIfkzS`, Node 24.21.0 /
+pnpm 10.33.0. The actual Ask components use a synthetic `Oak.md` upload before
+Send; no live account, file or AI provider is involved.
+
+![Visible AI recipient and retained-original warning before Send at 320px](simplification-document-privacy-320.png)
+
+The visible hint names the AI provider and warns that originals remain after
+removal or chat deletion. It wraps without horizontal overflow and remains beside
+the attachment and composer at 320px. Browser-emulated evidence is not physical-
+device or screen-reader qualification. The PR records final-head checks.
+
 ## Removal-first copy — 30 November 2026 UTC
 
 Integrated source `e16f1a3` (development through `a51c77e`), production build
