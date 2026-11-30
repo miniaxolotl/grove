@@ -169,7 +169,15 @@ export function createSpellingChecker(
         original,
         replacements,
       });
-      if (result.issues.length === 50) break;
+      if (result.issues.length === 50) {
+        // The issue bound also stops scanning. Do not claim the remaining
+        // draft was checked merely because it fits the character window.
+        if (to < checkedTo) {
+          result.complete = false;
+          result.checkedTo = to;
+        }
+        break;
+      }
     }
     return result;
   };

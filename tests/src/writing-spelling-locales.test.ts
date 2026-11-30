@@ -154,11 +154,21 @@ test("real local regional spelling respects French forms, German compounds and S
     );
     assert.equal(bounded.complete, false);
     assert.deepEqual(bounded.issues, []);
-    assert.equal(
-      (await checker.check("quuxnotebrand ".repeat(80), defaults, "fr-FR"))
-        .issues.length,
-      50,
+    const manyTypos = await checker.check(
+      "quuxnotebrand ".repeat(80),
+      defaults,
+      "fr-FR",
     );
+    assert.equal(manyTypos.issues.length, 50);
+    assert.equal(manyTypos.complete, false);
+    assert.equal(manyTypos.checkedTo, manyTypos.issues.at(-1)!.to);
+    const exactlyFifty = await checker.check(
+      Array(50).fill("quuxnotebrand").join(" "),
+      defaults,
+      "fr-FR",
+    );
+    assert.equal(exactlyFifty.issues.length, 50);
+    assert.equal(exactlyFifty.complete, true);
   } finally {
     checker.dispose();
   }

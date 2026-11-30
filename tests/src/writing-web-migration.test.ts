@@ -149,3 +149,59 @@ test("failed Web Lock acquisition retains honest tab-local opt-outs without unlo
   assert.equal(store.load().settings.enabled, false);
   assert.equal(writes, 0);
 });
+
+test("a failed save cannot adopt another tab's new record as its own baseline", async () => {
+  for (const boundary of [2, 3]) {
+    const f = fixture();
+    await f.open().change({ addWord: "Axolotl" });
+    const original = f.values.get(storeModule.webWritingKeys.current)!;
+    const remote = JSON.parse(original);
+    remote.model.version++;
+    remote.model.controls.enabled = false;
+    remote.guard.enabled = false;
+    let reads = 0;
+    const store = new storeModule.WebWritingPreferences(() => ({
+      getItem(key) {
+        if (
+          key === storeModule.webWritingKeys.current &&
+          ++reads === boundary
+        ) {
+          // A different tab commits between the last pre-save read and recovery.
+          f.values.set(
+            storeModule.webWritingKeys.current,
+            JSON.stringify(remote),
+          );
+          f.values.set(
+            storeModule.webWritingKeys.legacy,
+            JSON.stringify(remote.guard),
+          );
+        }
+        return f.values.get(key) ?? null;
+      },
+      setItem() {
+        throw new Error("Must not write without a lock");
+      },
+    }));
+    const result = await store.change({ patch: { automatic: false } });
+    assert.equal(result.persisted, false);
+    assert.equal(result.compatibilityPaused, true);
+    assert.equal(result.settings.enabled, false);
+    await assert.rejects(
+      store.change({ addWord: "Orvet" }),
+      /another tab|reload/i,
+    );
+  }
+});
+
+test("a failed migration marker preserves the tab's own committed record", async () => {
+  const f = fixture();
+  const store = f.open();
+  f.failNext(3);
+  const result = await store.change({ addWord: "Axolotl" });
+  assert.equal(result.persisted, false);
+  assert.equal(result.compatibilityPaused, false);
+  assert.deepEqual(result.settings.words, ["Axolotl"]);
+  const saved = await store.change({ patch: { automatic: false } });
+  assert.equal(saved.persisted, true);
+  assert.deepEqual(f.open().load().settings.words, ["Axolotl"]);
+});

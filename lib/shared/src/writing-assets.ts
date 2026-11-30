@@ -9,6 +9,9 @@ export const writingHarperBytes = manifest.binaries[0].bytes;
 const unavailable = () => new Error("Local writing checks are unavailable.");
 
 async function boundedBytes(stream: ReadableStream<Uint8Array>, limit: number) {
+  // This helper owns the stream and always consumes or cancels it. Releasing a
+  // closed decompression reader can synchronously hang WebKit workers; no later
+  // consumer needs its lock, so let the terminal stream/reader be collected.
   const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
   let size = 0;
@@ -23,8 +26,6 @@ async function boundedBytes(stream: ReadableStream<Uint8Array>, limit: number) {
   } catch (error) {
     await reader.cancel().catch(() => undefined);
     throw error;
-  } finally {
-    reader.releaseLock();
   }
   const result = new Uint8Array(size);
   let offset = 0;

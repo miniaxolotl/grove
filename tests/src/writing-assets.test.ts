@@ -130,6 +130,52 @@ test("dictionary loads stay same-origin, reject tampering and bound decompressio
   );
 });
 
+test("owned terminal asset streams need no closed-reader release and still cancel oversized input", async (t) => {
+  // Some WebKit worker builds synchronously hang in releaseLock after EOF.
+  // The loader owns these streams; neither completed nor cancelled readers
+  // need to be handed back for another consumer.
+  const release = t.mock.method(
+    ReadableStreamDefaultReader.prototype,
+    "releaseLock",
+    () => {
+      throw new Error("Synthetic closed-reader release failure");
+    },
+  );
+  const dictionary = await assets.loadSpellingDictionary(
+    "fr",
+    new URL("https://grovenote.app/proofing/worker.js"),
+    async (input) =>
+      new Response(
+        await readFile(
+          new URL(new URL(String(input)).pathname.split("/").at(-1)!, root),
+        ),
+      ),
+  );
+  assert.equal(dictionary.aff.byteLength, manifest.dictionaries.fr.aff.bytes);
+  assert.equal(dictionary.dic.byteLength, manifest.dictionaries.fr.dic.bytes);
+  let cancelled = false;
+  await assert.rejects(
+    assets.loadSpellingDictionary(
+      "fr",
+      new URL("https://grovenote.app/proofing/worker.js"),
+      async () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new Uint8Array(7 * 1024 * 1024));
+            },
+            cancel() {
+              cancelled = true;
+            },
+          }),
+        ),
+    ),
+    /unavailable/i,
+  );
+  assert.equal(cancelled, true);
+  assert.equal(release.mock.callCount(), 0);
+});
+
 test("the packaged offline loader admits only exact pinned dictionary paths", async () => {
   const { fetch: packagedFetch } =
     await import("../../packages/browser-extension/src/writing/worker-asset.ts");

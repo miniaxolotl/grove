@@ -48,6 +48,7 @@ export class WebWritingPreferences {
         paused: this.temporary.paused || this.conflicted,
       };
     }
+    this.baseline = raw;
     const legacyRaw = storage.getItem(webWritingKeys.legacy);
     if (raw) {
       const parsed = JSON.parse(raw);
@@ -169,7 +170,8 @@ export class WebWritingPreferences {
       const next = { model, guard, retired, paused };
       try {
         const storage = this.storage();
-        this.baseline = storage.getItem(webWritingKeys.current);
+        if (storage.getItem(webWritingKeys.current) !== this.baseline)
+          throw new Error("Writing choices changed in another tab");
         if (!locked) throw new Error("No cross-tab lock");
         const write = (key: string, value: unknown) => {
           const serialized = JSON.stringify(value);
@@ -188,7 +190,10 @@ export class WebWritingPreferences {
       } catch {
         this.temporary = next;
         try {
-          this.baseline = this.storage().getItem(webWritingKeys.current);
+          // A later write can fail after our current record was committed. Only
+          // adopt that exact record, never a concurrent tab's newer choices.
+          const observed = this.storage().getItem(webWritingKeys.current);
+          if (observed === JSON.stringify(next)) this.baseline = observed;
         } catch {
           /* Retain the last observed baseline. */
         }

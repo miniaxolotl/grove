@@ -86,6 +86,25 @@ try:
                 raise RuntimeError("Timed out: " + expression + "; UI=" + str(script('return {notice:document.getElementById("notice")?.textContent,current:document.querySelector("[aria-current=page]")?.textContent,workspace:document.getElementById("workspace")?.hidden,search:document.querySelector("[data-nav=search]")?.disabled};')))
             time.sleep(.1)
 
+    def click_current(expression):
+        # Firefox can reject an element while serializing its WebDriver handle
+        # if the review finishes updating. Re-locate only that stale target;
+        # retain a real native click and the existing bounded wait.
+        end = time.monotonic() + 10
+        while True:
+            try:
+                element = script(expression)
+                if element:
+                    call("WebDriver:ElementClick", {"id": element["element-6066-11e4-a52e-4f735466cecf"]})
+                    return
+            except RuntimeError as error:
+                detail = error.args[0] if error.args else None
+                if not isinstance(detail, dict) or detail.get("error") != "stale element reference":
+                    raise
+            if time.monotonic() > end:
+                raise RuntimeError("Timed out locating a current native click target")
+            time.sleep(.1)
+
     session = call("WebDriver:NewSession", {"capabilities": {"alwaysMatch": {}}})
     addon = call("Addon:Install", {
         "path": os.path.abspath("packages/browser-extension/dist/grove-firefox.zip"),
@@ -231,8 +250,7 @@ try:
         element = call("WebDriver:FindElement", {"using": "css selector", "value": "#writing-review"})
         call("WebDriver:ElementClick", {"id": element["value"]["element-6066-11e4-a52e-4f735466cecf"]})
         wait_for('Array.from(document.querySelectorAll("[data-grove-writing-ui]")).some(host=>Array.from(host.shadowRoot?.querySelectorAll(".issue-label")??[]).some(label=>label.dataset.original===' + json.dumps(original) + '))')
-        element = script('for(const host of document.querySelectorAll("[data-grove-writing-ui]")){const row=Array.from(host.shadowRoot?.querySelectorAll(".issue-label")??[]).find(label=>label.dataset.original===' + json.dumps(original) + ');if(row)return row;}')
-        call("WebDriver:ElementClick", {"id": element["element-6066-11e4-a52e-4f735466cecf"]})
+        click_current('for(const host of document.querySelectorAll("[data-grove-writing-ui]")){const row=Array.from(host.shadowRoot?.querySelectorAll(".issue-label")??[]).find(label=>label.dataset.original===' + json.dumps(original) + ');if(row)return row;}')
         wait_for('Array.from(document.querySelectorAll("[data-grove-writing-ui]")).some(host=>host.shadowRoot?.textContent.includes(' + json.dumps(expected) + '))')
     print("PASS Firefox", session["capabilities"]["browserVersion"], "temporary install, 13 offline regional spelling choices, separate enhanced consent, bounded manual paragraph, native sidebar, capture/search/reader (synthetic HTTP/auth)")
     call("Marionette:Quit", {"flags": ["eAttemptQuit"]})

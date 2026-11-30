@@ -23,6 +23,17 @@ async function capture(
     .screenshot({ path: join(directory, name) });
 }
 
+async function checkGuestWriting(page: import("@playwright/test").Page) {
+  const check = page.getByRole("button", {
+    name: "Check writing",
+    exact: true,
+  });
+  await check.click();
+  // A cold regional WASM worker can still be loading after the default 5s
+  // assertion window. Await its actual completion within the test's 30s budget.
+  await expect(check).toBeEnabled({ timeout: 30000 });
+}
+
 test("guest regional spelling persists, stays manual and preserves the draft", async ({
   page,
 }) => {
@@ -33,9 +44,7 @@ test("guest regional spelling persists, stays manual and preserves the draft", a
   await page.getByLabel("Writing language", { exact: true }).selectOption("fr");
   await page.getByLabel("Region", { exact: true }).selectOption("fr-CA");
   await expect(text).toHaveValue("L’ordinateur est prêt.");
-  await page
-    .getByRole("button", { name: "Check writing", exact: true })
-    .click();
+  await checkGuestWriting(page);
   await expect(
     page.getByText("No spelling issues found.", { exact: true }),
   ).toBeVisible();
@@ -44,9 +53,7 @@ test("guest regional spelling persists, stays manual and preserves the draft", a
   await text.fill("Die Strasse ist lang.");
   await page.getByLabel("Writing language", { exact: true }).selectOption("de");
   await page.getByLabel("Region", { exact: true }).selectOption("de-CH");
-  await page
-    .getByRole("button", { name: "Check writing", exact: true })
-    .click();
+  await checkGuestWriting(page);
   await expect(
     page.getByText("No spelling issues found.", { exact: true }),
   ).toBeVisible();
@@ -136,9 +143,7 @@ test("blocked persistence retains the selected language in this tab and says so"
   await page
     .getByRole("textbox", { name: "Text to check" })
     .fill("L’ordinateur est prêt.");
-  await page
-    .getByRole("button", { name: "Check writing", exact: true })
-    .click();
+  await checkGuestWriting(page);
   await expect(
     page.getByText("No spelling issues found.", { exact: true }),
   ).toBeVisible();
@@ -195,9 +200,7 @@ test("guest regional result has an accurate spelling-only label", async ({
   await page
     .getByRole("textbox", { name: "Text to check" })
     .fill("L’ordinnateur est prêt. GitHub et Shopify sont ici.");
-  await page
-    .getByRole("button", { name: "Check writing", exact: true })
-    .click();
+  await checkGuestWriting(page);
   await expect(
     page.getByRole("list", { name: "Writing suggestions" }),
   ).toContainText("ordinnateur");
