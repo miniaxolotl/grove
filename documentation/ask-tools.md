@@ -27,6 +27,27 @@ not create an empty conversation. In a saved chat, changing a switch updates tha
 chat and remembers that switch for new chats; other old chats retain their choices.
 Simply reopening an old chat does not change your defaults.
 
+### Conversation continuity and limits
+
+Saved chats reopen from **History**. History searches titles and questions, not
+answer text. A chat accepts up to 100 questions; the latest eight completed turns
+can inform a reply, not the entire visible transcript. Strict selected-source
+questions exclude earlier turns. Use explicit sources when a particular note must
+be considered; [coverage limits](explicit-context.md#large-notebooks-and-coverage)
+still apply.
+
+Unsent questions and source choices survive in-app navigation, but not a full
+browser reload. A stopped or uncertain reply is not proof that no remote work was
+accepted. Check the saved reply before sending the question again.
+A known limitation is that reopening a pending turn
+does not resume its progress polling, and **Reload conversation** can reuse a recent
+cached snapshot rather than immediately checking the server. A full browser reload
+requests the current chat but loses unsent drafts; copy any unsent text first.
+See the [experience review](development/ask-experience-review.md) for evidence and
+proposed repairs; they are not implemented by this documentation.
+
+### Tool saves and sources
+
 Switches show **Saving…**, then **Saved for new chats**. Your message draft is kept.
 Sending waits for an outstanding settings save. A failed or uncertain save is not
 reported as success; **Refresh tools** checks the saved choices before you send.

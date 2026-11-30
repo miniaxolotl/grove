@@ -1,5 +1,8 @@
 # Ask Grove tools — visual verification
 
+The [30 November experience review](research-20261130/README.md) records current
+reading/recovery findings and proposed improvements, not implemented fixes.
+
 ## Draft-only question examples — 27 November 2026
 
 Actual Ask components with synthetic HTTP responses on `feat/ui-ux-implementation`,
