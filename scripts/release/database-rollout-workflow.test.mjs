@@ -13,7 +13,7 @@ test("protected exact-source migrations precede publication with owner credentia
     .split("\n  migrate:\n")[1]
     .split("\n  publish:\n")[0];
   const publish = workflow.split("\n  publish:\n")[1].split("\n  deploy:\n")[0];
-  assert.match(migrate, /needs: candidate/);
+  assert.match(migrate, /needs: \[candidate, preflight\]/);
   assert.match(migrate, /environment: production/);
   assert.match(migrate, /ref: \$\{\{ needs.candidate.outputs.sha \}\}/);
   assert.match(migrate, /persist-credentials: false/);
