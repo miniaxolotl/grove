@@ -44,6 +44,59 @@ Cloud credentials are server-only. Use standard pay-as-you-go MiniMax API keys f
 the public service; a MiniMax coding subscription has separate eligibility and usage
 windows ([provider guidance](https://platform.minimax.io/docs/m-plan/usage-rules)).
 
+## Routing policy foundation
+
+The internal generation-routing foundation is **disabled by default and not wired
+to inference dispatch or Model settings**. Cloud and self-hosted installations still
+use the single generation provider above. No new endpoint is contacted, no speech
+provider is changed, and existing settings/profile/cache behavior is unchanged.
+
+`generationRoutingPolicySchema` in `lib/shared/src/model-routing.ts` defines exactly
+four candidate identities: Llama 3.1 8B, Tencent HY4 Flash, Inkling 2 Mini and MiniMax
+M3.1 Flash. It validates a policy revision, per-model preference weights, effort
+defaults/ceilings, output bounds and optional task overrides. Preference weights are
+tie-breakers, not traffic percentages. The disabled defaults are proposals for
+qualification, not approved quality or spending targets.
+
+`selectGenerationRoute` in `@lib/ai` is a pure, no-network selection helper. It needs
+trusted server-side assessments matching the task, complexity and policy revision,
+with explicit provider approval, qualification, credentials/health, endpoint limits,
+verified effort/format support, expected accepted-result cost and conservative
+attempt cost/time estimates. Estimates must cover the request's input, media,
+resolved effort and output reserve. Unknown limits/costs fail closed. Assessments
+are not accepted client/agent parameters or evidence of live provider health.
+
+Selection ranks task suitability, expected total cost per accepted result, higher
+preference and stable candidate identity. MiniMax additionally requires a bounded
+capability/quality exception or an otherwise-qualified ordinary route blocked by
+provider availability. A shared DeepInfra block excludes its three candidates;
+switching between them is not independent-provider recovery. Qualification and
+overall budget/deadline limits still apply to MiniMax.
+
+Reasoning configuration vocabulary is separate from endpoint qualification. Llama
+has no dedicated effort control; HY4's qualified `none` means Off, while Inkling's
+`none` still reasons and MiniMax has no Off option. Each selected level must appear
+in the endpoint assessment; defaults/overrides cannot exceed the saved ceiling.
+Automatic increases require explicit permission and a covering cost reserve. The
+existing global `omit` option must not be presented as universal reasoning Off.
+
+A selection result is **not dispatch admission**: it does not reserve money/tokens,
+persist attempts/circuits, check tenant/source authorization or implement retries.
+Future integration must add durable shared budgets/health, source/profile/lease
+guards, approved settings persistence/UI and task-specific quality evaluation before
+enabling routed work. Existing deterministic imports and lexical embedding-outage
+degradation remain intact. Speech migration is separate and is not implemented by
+this foundation.
+
+Focused offline verification:
+
+```sh
+pnpm exec tsx --test tests/src/model-routing.test.ts tests/src/providers.test.ts
+```
+
+These synthetic tests establish policy/selection and adapter regression behavior,
+not semantic answer quality, funded availability or live failover acceptance.
+
 ## Self-hosted configuration
 
 The default remains local `Xenova/all-MiniLM-L6-v2` (384 dimensions), with decision
