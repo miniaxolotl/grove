@@ -17,7 +17,6 @@ body:has(.shared-page) {
   gap: 16px;
   min-height: 64px;
 }
-.shared-site-header > span,
 .shared-heading-details {
   font-size: 13px;
   color: var(--color-muted);
@@ -239,8 +238,8 @@ body:has(.shared-page) {
   background: var(--color-sage);
 }
 .shared-copy {
-  width: 32px;
-  height: 40px;
+  width: var(--icon-control-size);
+  height: var(--icon-control-size);
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -256,8 +255,8 @@ body:has(.shared-page) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: var(--icon-control-size);
+  height: var(--icon-control-size);
   vertical-align: middle;
   margin-left: 8px;
   border-radius: 4px;
@@ -376,7 +375,7 @@ body:has(.shared-page) {
   width: 44px;
   height: 44px;
 }
-@media (pointer: coarse) {
+@media (any-pointer: coarse) {
   .shared-copy,
   .shared-section-copy {
     width: 44px;

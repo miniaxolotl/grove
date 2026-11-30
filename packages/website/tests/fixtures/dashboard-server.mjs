@@ -141,6 +141,14 @@ createServer(async (request, response) => {
         .end(pdfWorker.outputFiles[0].contents);
       return;
     }
+    if (path.startsWith("/file-viewer/")) {
+      const file = resolve(root, "public", path.slice(1));
+      if (!file.startsWith(join(root, "public/file-viewer/"))) throw new Error();
+      response.writeHead(200, {
+        "Content-Type": path.endsWith(".mjs") ? "application/javascript" : path.endsWith(".wasm") ? "application/wasm" : "application/octet-stream",
+      }).end(await readFile(file));
+      return;
+    }
     if (path === "/media-recorder.worklet.js") {
       response.writeHead(200,{"Content-Type":"application/javascript"}).end(await readFile(join(root,"public/media-recorder.worklet.js")));return;
     }

@@ -32,6 +32,7 @@ export const fileLocationsSchema = z
     after: z.string().max(2048).optional(),
   })
   .strict();
+export const filePreviewSchema = fileLocationsSchema.omit({ after: true });
 export const filePositionSchema = z
   .object({
     value: z.string().max(200),
@@ -69,6 +70,10 @@ export type FileLocations = {
   items: FileLocation[];
   nextCursor: string | null;
 };
+export type FilePreview =
+  | { kind: UploadedFile["kind"]; status: "pending" | "unavailable" }
+  | { kind: "image" | "recording" | "pdf"; status: "ready"; path: string }
+  | { kind: "document"; status: "ready"; text: string; truncated: boolean };
 export type FileStorage = {
   budgetBytes: number;
   byteLimit: number;

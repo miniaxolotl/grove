@@ -35,6 +35,7 @@ import { NotebookBreadcrumbs } from "./notebook-breadcrumbs";
 import { memoryExcerpt } from "@/lib/memory-display";
 import "./files.css";
 import { ReturnLink, useWorkspaceView } from "./workspace-location";
+import { FilePreviewButton } from "./file-preview";
 
 const viewLabels: Record<FileSearch["view"], string> = {
   all: "All files",
@@ -96,6 +97,7 @@ function FilePlaces({ file }: { file: UploadedFile }) {
   if (!query.data) return <p role="status">Loading locations…</p>;
   return (
     <div className="file-places">
+      <FilePreviewButton file={file} />
       <div className="file-locations-feedback">
         <span role="status">
           {query.isPaused
@@ -369,6 +371,14 @@ function FilesView({ initial }: { initial: FileSearch }) {
                 {
                   queryKey: workspaceKeys
                     .resource("/files/locations")
+                    .slice(0, -1),
+                },
+                { cancelRefetch: false },
+              );
+              void cache.client.invalidateQueries(
+                {
+                  queryKey: workspaceKeys
+                    .resource("/files/preview")
                     .slice(0, -1),
                 },
                 { cancelRefetch: false },

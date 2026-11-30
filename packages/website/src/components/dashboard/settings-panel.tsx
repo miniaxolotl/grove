@@ -34,7 +34,9 @@ function AccountSettings({ section }: { section: "account" | "data" }) {
   const { signOut } = useClerk();
   return (
     <>
-      <div className="settings-content">
+      <div
+        className={`settings-content${section === "account" ? " settings-account" : ""}`}
+      >
         <div>
           <h2 className="settings-section-heading">
             {section === "account" ? "Account" : "Your data"}
@@ -48,12 +50,12 @@ function AccountSettings({ section }: { section: "account" | "data" }) {
         {section === "account" && (
           <>
             <AccountPlanDetails />
-            <section className="app-panel">
-              <h2 className="font-editorial text-2xl">About you</h2>
-              <p className="mt-3 text-sm text-muted">
-                Preferences and details you want Grove to remember.
-              </p>
-              <Link className="text-button mt-4" href="/app/profile">
+            <section className="app-panel account-section">
+              <div className="account-section-heading">
+                <h2>About you</h2>
+                <p>Preferences and details you want Grove to remember.</p>
+              </div>
+              <Link className="app-button secondary" href="/app/profile">
                 Edit personal details
               </Link>
             </section>

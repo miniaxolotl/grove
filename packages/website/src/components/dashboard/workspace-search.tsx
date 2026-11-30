@@ -3,6 +3,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useId,
   useState,
   type ReactNode,
 } from "react";
@@ -77,17 +78,21 @@ export function WorkspaceSearch({ children }: { children: ReactNode }) {
 }
 export function WorkspaceSearchButton() {
   const context = useWorkspaceSearch();
+  const hint = useId();
   return (
     <button
       type="button"
       className="workspace-search-launcher"
-      aria-label="Search notes"
+      aria-describedby={hint}
       title={`Search notes (${shortcutHint(shortcuts.search)})`}
       onClick={context?.open}
     >
       <Search size={16} aria-hidden="true" />
       <span>Search notes</span>
-      <Shortcut>{shortcuts.search}</Shortcut>
+      <Shortcut decorative>{shortcuts.search}</Shortcut>
+      <span id={hint} className="sr-only" aria-hidden="true">
+        {shortcutHint(shortcuts.search)}
+      </span>
     </button>
   );
 }
