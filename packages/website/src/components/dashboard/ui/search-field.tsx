@@ -40,6 +40,7 @@ export function SearchField({
       />
       <button
         type="button"
+        className={clearLabel ? "app-search-clear-label" : "app-icon"}
         aria-label={`Clear ${label.toLowerCase()}`}
         style={{ visibility: value ? "visible" : "hidden" }}
         disabled={!value}

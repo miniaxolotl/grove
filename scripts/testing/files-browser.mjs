@@ -247,7 +247,9 @@ try {
         "",
       );
       if (width <= 390)
-        await expect(page.locator("#files-list-heading")).toBeInViewport();
+        await expect(
+          page.locator(".file-row > details > summary").first(),
+        ).toBeInViewport();
       await page.getByLabel("Sort by", { exact: true }).selectOption("name");
       await expect(page.locator(".file-name strong").first()).toHaveText(
         "Garden field guide.md",

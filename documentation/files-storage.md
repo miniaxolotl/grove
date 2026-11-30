@@ -23,6 +23,36 @@ original filenames were not stored for images/recordings, so those have generate
 names. Unconfirmed imports have no saved notebook yet. Uploads in Ask create no
 notes unless you explicitly save them.
 
+Choose the **Preview** eye icon inside an expanded file to view an image, listen to an original
+recording, read a retained PDF page, or read another document's prepared text.
+Originals are requested only when needed; recordings do not autoplay. Close the preview to return to the same file,
+filters and position. The filename header holds refresh, download (when available)
+and close icons, with status beside the filename. **Refresh preview** retries a failed or not-yet-ready
+preview without starting another processing job. Original downloads stay in the
+file's locations.
+
+Retained PDFs open in Grove's viewer, with previous/next page, fit-width/zoom,
+and a **Page text** disclosure for accessible reading. Only the current page is
+rendered. PDF processing uses the pinned PDF.js renderer and same-origin worker,
+fonts and character maps; no document is sent to an external viewer. PDF scripts,
+interactive forms and annotation links are not activated. Password-protected,
+damaged or slow files show an error with refresh/download recovery. Unretained
+PDFs keep their prepared-text preview until an existing authorized original is
+available; opening a viewer never retains or accepts an upload. A blocked or failed
+PDF worker shows refresh/download recovery instead of falling back to parsing on
+the UI thread.
+
+Images share the fit-width/zoom control. Recordings reuse Grove's audio player
+with play/pause, seeking, mute and speed; playback stops when the viewer closes.
+Offline previews show **Offline**, ignore repeat refresh activation
+and resume on reconnect without losing focus.
+
+Other document previews are escaped text, not embedded DOCX/HTML files. They show at
+most 6,000 characters from up to three accessible prepared parts; partial results
+are labelled **Excerpt** and support keyboard scrolling. They use original extracted source text,
+not later edits to the saved note. Unsupported or no-longer-accessible content has
+an unavailable state rather than a fabricated preview.
+
 Storage is a compact expandable band so the file list stays close to the top on
 mobile. Expand **Upload storage** for retained storage, temporary uploads,
 available originals and upload attempts. A short warning explains that removal
@@ -74,19 +104,33 @@ switches discard the private workspace cache; data is not persisted in the brows
 Owning website session only (agents, API keys and public-share visitors cannot use
 these routes):
 
-| Route                      | Result                                                                                                                      |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/files/storage`    | Conservative account budget, actual staging bytes, accessible-original bytes and visible file count                         |
-| `POST /v1/files/search`    | `{ query?, kind?, sort?, view?, memoryId?, projectId?, conversationId?, after? }`; at most30 metadata rows and `nextCursor` |
-| `POST /v1/files/locations` | `{ source: 'chat' \| 'import' \| 'media', id, after? }`; at most30 current authorized locations and `nextCursor`            |
+| Route                      | Result                                                                                                                                                                             |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /v1/files/storage`    | Conservative account budget, actual staging bytes, accessible-original bytes and visible file count                                                                                |
+| `POST /v1/files/search`    | `{ query?, kind?, sort?, view?, memoryId?, projectId?, conversationId?, after? }`; at most30 metadata rows and `nextCursor`                                                        |
+| `POST /v1/files/locations` | `{ source: 'chat' \| 'import' \| 'media', id, after? }`; at most30 current authorized locations and `nextCursor`                                                                   |
+| `POST /v1/files/preview`   | `{ source: 'chat' \| 'import' \| 'media', id }`; a bounded prepared-text excerpt, authorized retained PDF path or revision-scoped media path, with ready/pending/unavailable state |
 
 Cursors bind the account, filters/source and keyset position with a signature.
 Date ordering preserves database microseconds; equal dates/names/sizes have stable
 source/ID tie-breakers. Sorting or changing a view invalidates an old page cursor.
 The read projection uses existing tenant RLS, source and note visibility; no schema
-or storage-policy migration is added. Object keys, hashes, raw staged bytes,
-document quotations, unrelated chat content and foreign metadata are not returned.
-Existing original readers remain the only content-download path. See
+or storage-policy migration is added. Inventory metadata never includes object keys,
+hashes, raw staged bytes, document quotations, unrelated chat content or foreign metadata.
+Inventory search and locations remain metadata-only. The explicit preview read
+rechecks the same inventory authorization under tenant RLS. It neither reads
+source storage nor parses uploads or creates jobs; missing extraction must finish
+through the existing durable worker flow. Removed/expired sources and deleted
+notes/chats never become a new evidence path. Media paths preserve their exact
+retained revision and reauthorize again through the existing original reader.
+Open previews hide content after a failed refresh and release their private
+query data on close; account/session changes unmount them. PDF bytes, render tasks,
+canvases and workers are disposed on close or replacement, with bounded load/render
+deadlines and raster allocation. Embedded images above the shared 24-megapixel
+image limit may be omitted; the viewer shows this limit and the original download
+remains authoritative for full detail. No public URLs or new
+sharing permissions are introduced.
+Existing original readers remain the only original-byte download path. See
 [documents](imports.md), [media](media.md) and [delivery evidence](delivery.md).
 
 ## Verification
@@ -94,7 +138,11 @@ Existing original readers remain the only content-download path. See
 `files.test.ts` covers the actual non-owner read projection, independent budget/
 visible-byte totals, expiry/removal denial, agent/foreign-account isolation,
 microsecond-safe sort/filter cursors, shared-original deduplication and paged
-locations following current notebook membership. No migration or quota refund is
+locations following current notebook membership. Preview cases check bounded
+prepared source text, shared-original aliases without duplicate excerpts,
+immutable text after note edits, historical media revisions, pending/unbound
+recordings, foreign/agent denial, revocation/expiry and absence of new jobs.
+No migration or quota refund is
 introduced by this view. Browser `files.spec.ts` checks empty/error/retry, denied
 refresh, picker keyboard/focus, context-preserving reset and first-page recovery.
 `files-recovery.spec.ts` checks pending/failure/reconnect layout, retained row

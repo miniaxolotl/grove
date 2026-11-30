@@ -4,6 +4,7 @@ import { test } from "node:test";
 import * as extraction from "../../packages/api/src/document-extraction.ts";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
+import { pdf } from "../fixtures/pdf.ts";
 
 test("DOCX text extraction is isolated, retains paragraph order and ignores external relationships", async () => {
   const require = createRequire(
@@ -69,36 +70,6 @@ test("DOCX refuses arbitrary ZIP, macros, expanded-size bombs and XML entities",
       ),
     );
 });
-
-// Tiny real PDF; no generated or customer fixtures required.
-function pdf(pages = ["Gardening notes", "Water seedlings"]): Buffer {
-  const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    `<< /Type /Pages /Kids [${pages.map((_, i) => `${4 + i * 2} 0 R`).join(" ")}] /Count ${pages.length} >>`,
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-  ];
-  for (let i = 0; i < pages.length; i++) {
-    objects.push(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`,
-    );
-    const text = `BT /F1 12 Tf 50 700 Td (${pages[i]}) Tj ET`;
-    objects.push(`<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
-  }
-  let text = "%PDF-1.4\n";
-  const offsets = [0];
-  objects.forEach((o, i) => {
-    offsets.push(Buffer.byteLength(text));
-    text += `${i + 1} 0 obj\n${o}\nendobj\n`;
-  });
-  const xref = Buffer.byteLength(text);
-  text += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets
-    .slice(1)
-    .map((o) => `${String(o).padStart(10, "0")} 00000 n \n`)
-    .join(
-      "",
-    )}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return Buffer.from(text);
-}
 
 test("document extraction exposes bounded text decoding and lossless segmentation", () => {
   assert.equal(typeof extraction.decodeDocumentText, "function");

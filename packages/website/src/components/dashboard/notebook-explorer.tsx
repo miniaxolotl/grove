@@ -161,7 +161,7 @@ export function NotebookExplorer({ expanded = false }: { expanded?: boolean }) {
         <div className="notebook-explorer-heading">
           <button
             type="button"
-            className="notebook-collapse-toggle"
+            className="app-icon notebook-collapse-toggle"
             aria-expanded={!sectionCollapsed}
             aria-controls={bodyId}
             aria-label={
@@ -175,14 +175,13 @@ export function NotebookExplorer({ expanded = false }: { expanded?: boolean }) {
           <Link
             href="/app/projects"
             className="notebook-manage"
-            aria-label="Manage notebooks"
             title="Manage notebooks"
           >
             <span>Notebooks</span>
             <span
-              className="sidebar-count"
+              className="notebook-count"
               aria-hidden={loading || !!error}
-              aria-label={`${projects.length} notebooks`}
+              aria-label={`${projects.length} ${projects.length === 1 ? "notebook" : "notebooks"}`}
               style={loading || error ? { visibility: "hidden" } : undefined}
             >
               {projects.length}

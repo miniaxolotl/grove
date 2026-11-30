@@ -780,7 +780,7 @@ export function MarkdownEditor({
         >
           <SpellCheck size={17} />
           <span className="editor-proofing-count" aria-hidden="true">
-            {proofing.issues.length || ""}
+            {proofing.issues.length > 99 ? "99+" : proofing.issues.length || ""}
           </span>
         </IconButton>
         <input

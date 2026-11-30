@@ -342,6 +342,237 @@
 .file-expanded {
   padding: 0 1rem 1rem 2.4rem;
 }
+.file-preview-button {
+  margin-top: 8px;
+}
+.app-dialog.inspector-dialog:has(.file-preview) {
+  --file-viewer-top: max(12px, env(safe-area-inset-top));
+  --file-viewer-bottom: max(12px, env(safe-area-inset-bottom));
+  --file-viewer-height: calc(
+    var(--overlay-viewport-height, 100dvh) - var(--file-viewer-top) -
+      var(--file-viewer-bottom)
+  );
+  --inspector-width: min(
+    48rem,
+    calc(var(--overlay-viewport-width, 100vw) - var(--inspector-inset) * 2)
+  );
+  left: calc(
+    var(--overlay-viewport-left, 0px) +
+      (var(--overlay-viewport-width, 100vw) - var(--inspector-width)) / 2
+  );
+  top: calc(
+    var(--overlay-viewport-top, 0px) + var(--file-viewer-top) +
+      var(--file-viewer-height) / 2
+  );
+  transform: translateY(-50%);
+  height: auto;
+  max-height: var(--file-viewer-height);
+}
+.app-dialog:has(.file-preview) > .dialog-heading h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+.app-dialog:has(.file-preview) > .dialog-heading {
+  gap: 4px;
+  padding: 8px 8px 8px 16px;
+}
+.file-preview-heading {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+  gap: 8px;
+}
+.file-preview-title {
+  flex: 1;
+  min-width: 0;
+}
+.app-dialog:has(.file-preview) > .inspector-body {
+  padding: 12px;
+}
+.app-dialog.inspector-dialog:has(.file-preview[data-kind="recording"]) {
+  --inspector-width: min(
+    32rem,
+    calc(var(--overlay-viewport-width, 100vw) - var(--inspector-inset) * 2)
+  );
+}
+.app-dialog:has(.file-preview) > .dialog-heading .app-icon {
+  flex: none;
+  width: var(--icon-control-size);
+  height: var(--icon-control-size);
+}
+.file-preview {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.file-preview-status {
+  min-height: 18px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--color-muted);
+}
+.file-preview-actions {
+  display: grid;
+  grid-template-columns: repeat(2, var(--icon-control-size));
+  flex: none;
+}
+.file-viewer-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+.file-viewer-zoom {
+  margin-inline-start: auto;
+}
+.file-viewer-zoom select {
+  width: 96px;
+  min-height: var(--icon-control-size);
+  max-width: 100%;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 0 8px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--color-forest);
+  background: transparent;
+}
+.file-viewer-zoom select:hover {
+  border-color: var(--color-line);
+  background: var(--color-paper);
+}
+.pdf-viewer-pages {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.pdf-viewer-page-number {
+  min-width: 5ch;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.file-viewer-stage {
+  height: min(60dvh, 42rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--color-sage);
+}
+.file-viewer-stage:focus-visible,
+.file-preview-text:focus-visible,
+.file-viewer-zoom select:focus-visible {
+  outline: 2px solid var(--color-forest);
+  outline-offset: -2px;
+}
+.pdf-viewer-page {
+  width: fit-content;
+  min-width: 100%;
+}
+.pdf-viewer-page canvas {
+  display: block;
+  margin-inline: auto;
+}
+.pdf-viewer-page canvas[hidden] {
+  display: none;
+}
+.file-preview .file-viewer-message {
+  margin: 0;
+  max-width: 45ch;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--color-forest);
+}
+.pdf-viewer-text {
+  max-width: 65ch;
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.pdf-viewer .pdf-viewer-notice {
+  margin: 0 0 12px;
+  max-width: 65ch;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.pdf-viewer-text > summary {
+  align-content: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+.pdf-viewer .pdf-viewer-text > p {
+  margin: 0;
+  font-size: inherit;
+  line-height: inherit;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+.file-preview-refresh[aria-disabled="true"] {
+  opacity: 0.65;
+  cursor: default;
+}
+.file-preview-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.7;
+}
+.file-preview-image {
+  display: block;
+  height: auto;
+  margin: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+.file-preview-audio {
+  width: 100%;
+}
+.app-dialog.inspector-dialog:has(.file-preview[data-kind="pdf"]) {
+  height: min(54rem, var(--file-viewer-height));
+}
+.app-dialog:has(.pdf-viewer, .image-viewer) > .inspector-body {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+.file-preview:has(.pdf-viewer, .image-viewer) {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  gap: 8px;
+}
+.pdf-viewer,
+.image-viewer {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+:is(.pdf-viewer, .image-viewer) > .file-viewer-toolbar {
+  flex: none;
+}
+:is(.pdf-viewer, .image-viewer) > .file-viewer-stage {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+.image-viewer > .file-viewer-stage {
+  flex: 0 1 auto;
+  aspect-ratio: 3 / 2;
+  min-height: 12rem;
+  max-height: 60dvh;
+}
 .file-places > ul > li {
   display: grid;
   grid-template-columns: 16px minmax(0, 1fr) auto;

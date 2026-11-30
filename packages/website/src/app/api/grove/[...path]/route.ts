@@ -104,7 +104,7 @@ async function forward(
     !/^memories\/[0-9a-f-]+\/(?:edit|organize)$/.test(path) &&
     !/^(ask-tools|conversations\/[0-9a-f-]+\/tools)$/.test(path) &&
     path !== "conversations/search" &&
-    !/^files\/(?:search|storage|locations)$/.test(path) &&
+    !/^files\/(?:search|storage|locations|preview)$/.test(path) &&
     !/^(projects\/(?:catalog|[0-9a-f-]+\/organize)|assistance(?:\/[0-9a-f-]+(?:\/(?:apply|undo|review))?)?|notebook-visits|exports|imports|tasks(?:\/[0-9a-f-]+(?:\/(?:cancel|retry|download))?)?)$/.test(
       path,
     )
