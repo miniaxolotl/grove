@@ -195,6 +195,7 @@ export async function preflightAssets({
     const existing = existingAsset(initial, asset.name);
     if (existing) await verifyExisting(existing, asset, downloadExisting);
   }
+  await assertCurrent();
 }
 
 export async function publishAssets({

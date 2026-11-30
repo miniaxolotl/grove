@@ -45,6 +45,9 @@ The migration owner URL remains scoped to the single migration step.
 
 `node scripts/release/container-images.mjs qualify` checks every component's
 registry conflicts first. It verifies existing immutable images by digest; missing
+manifests require an explicit absence response for the inspected reference (including
+Docker Hub's `docker.io/` normalization). Missing credential helpers, proxy failures
+and ambiguous registry errors stop qualification, not trigger local builds. Missing
 images build locally with the same source, labels, targets and public build inputs
 used by publication. Each local image runs the existing isolated runtime probes
 and is removed, including tags exported by a failed build. Build/probe failure
@@ -53,7 +56,8 @@ job. No source, release or latest tag is pushed or mirrored by qualification.
 
 Download preflight verifies built ZIP inventories/checksums and existing release
 bytes/owned-note markers without uploading files or changing notes. Missing assets
-remain pending. Publication repeats those checks, preserves owner notes and keeps
+remain pending. It rechecks the current production ref after remote reads before
+reporting success. Publication repeats those checks, preserves owner notes and keeps
 its existing uncertain-upload reconciliation and immutable-byte contract.
 
 Preflight is not a lock or proof of later write permissions. Production publication
