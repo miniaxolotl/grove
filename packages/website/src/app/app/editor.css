@@ -483,8 +483,7 @@
   flex: 1;
 }
 .outline-controls > .app-icon {
-  width: 40px;
-  flex: 0 0 40px;
+  flex: none;
   align-items: center;
   justify-content: center;
 }
@@ -502,8 +501,7 @@
   flex: 1;
 }
 .writing-outline li > .app-icon {
-  width: 36px;
-  flex: 0 0 36px;
+  flex: none;
 }
 .writing-outline li > button:first-child > span:last-child {
   overflow-wrap: anywhere;
@@ -1038,14 +1036,23 @@ button.grove-writing-status:hover {
 }
 .editor-heading .editor-proofing-toggle {
   flex: none;
-  width: auto;
-  gap: 2px;
-  padding-inline: 8px;
+  position: relative;
 }
 .editor-proofing-count {
-  min-width: 2ch;
-  font-size: 12px;
+  position: absolute;
+  inset: 0 0 auto auto;
+  min-width: 16px;
+  padding-inline: 2px;
+  border-radius: 4px;
+  background: var(--color-sage);
+  color: var(--color-forest);
+  font-size: 11px;
+  line-height: 16px;
   font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.editor-proofing-count:empty {
+  display: none;
 }
 @container writing (max-width: 400px) {
   .live-editor .editor-heading {

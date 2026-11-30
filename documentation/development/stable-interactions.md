@@ -4,6 +4,34 @@ Small state changes should keep the user's current control and reading position
 in place. Content can resize when the content itself changes; selection, opening
 controls and transient feedback should use space already available.
 
+## Shared controls and workspace chrome
+
+- `ui-controls.css` owns the square icon-action scale: 36px for fine input and
+  at least 44px when any coarse pointer is available. Glyphs keep their own size.
+  Consumer layouts reserve the same square slot for drag/disclosure/row actions;
+  labelled actions remain content-sized. Search-clear targets reserve space even
+  when empty and return focus to the field after clearing.
+- On narrow screens, message formatting stays on one horizontally scrollable row.
+  Keyboard focus reveals each action within the strip without making the enlarged targets
+  push Send below the long-draft composer.
+- Spelling and grammar keeps a square action with an inset, non-interactive count
+  badge. The badge does not widen the action or change the editor's toolbar layout;
+  the accessible description retains the full suggestion count.
+- Notebook navigation keeps collapse, directory, Organize and create as distinct
+  actions. The directory link's visible name and count also form its accessible
+  name, with singular/plural count grammar. Counts are plain secondary text.
+  Search shortcuts supplement the task label rather than replacing its name.
+- The account row retains the name/avatar without a redundant Private Grove line.
+  Mobile navigation names Archive and Note graph explicitly, and preserves notebook,
+  Unfiled, Ask and Settings context. Settings remains the last navigation item.
+- Account settings use aligned personal/sign-in/recovery sections. Account help
+  discloses procedural profile instructions; connected identities, verification
+  status and the draft-recovery deletion/privacy consequences remain visible.
+
+The [shared-controls captures](../design/screenshots/workspace-refinement/README.md#shared-controls-and-account-sections)
+show synthetic production-CSS layouts. Geometry and automated accessibility checks
+do not establish physical-input, screen-reader or live identity-provider acceptance.
+
 ## Library
 
 - `LibrarySelection` owns the permanent list header. Partial selection uses the

@@ -1,7 +1,6 @@
 "use client";
 
 import { useClerk, useUser } from "@clerk/nextjs";
-import { KeyRound } from "lucide-react";
 
 export function ConnectedAccounts() {
   const { user, isLoaded } = useUser();
@@ -9,25 +8,38 @@ export function ConnectedAccounts() {
   const accounts = user?.externalAccounts ?? [];
 
   return (
-    <section className="app-panel" aria-labelledby="connected-accounts-heading">
-      <h2
-        id="connected-accounts-heading"
-        className="flex items-center gap-3 font-editorial text-2xl"
+    <section
+      className="account-section"
+      aria-labelledby="connected-accounts-heading"
+    >
+      <div className="account-section-heading">
+        <h2 id="connected-accounts-heading">
+          Sign-in &amp; connected accounts
+        </h2>
+        <p>
+          Add sign-in methods without separating your notes or agent
+          connections.
+        </p>
+      </div>
+      <button
+        type="button"
+        className="app-button secondary"
+        disabled={!isLoaded || !user}
+        onClick={() => openUserProfile()}
       >
-        <KeyRound size={19} aria-hidden="true" className="shrink-0" />
-        Sign-in &amp; connected accounts
-      </h2>
-      <p className="mt-3 text-sm leading-7 text-muted">
-        Add another way to sign in to this Grove account. Your memories and
-        agent connections stay together.
-      </p>
+        {accounts.length ? "Manage connected accounts" : "Connect an account"}
+      </button>
       {!isLoaded ? (
-        <p className="mt-4 text-sm text-muted" role="status">
+        <p className="account-section-content text-sm text-muted" role="status">
           Loading connected accounts…
+        </p>
+      ) : !user ? (
+        <p className="account-section-content text-sm text-muted" role="status">
+          Connected accounts are unavailable.
         </p>
       ) : accounts.length ? (
         <ul
-          className="mt-5 divide-y divide-line"
+          className="account-section-content connected-account-list divide-y divide-line"
           aria-label="Connected accounts"
         >
           {accounts.map((account) => (
@@ -50,23 +62,17 @@ export function ConnectedAccounts() {
           ))}
         </ul>
       ) : (
-        <p className="mt-4 text-sm text-muted">
+        <p className="account-section-content text-sm text-muted">
           You haven’t connected a social account yet.
         </p>
       )}
-      <button
-        type="button"
-        className="app-button secondary mt-5"
-        disabled={!isLoaded || !user}
-        onClick={() => openUserProfile()}
-      >
-        {accounts.length ? "Manage connected accounts" : "Connect an account"}
-      </button>
-      <p className="mt-3 text-xs leading-6 text-muted">
-        In your profile, choose Connected accounts, then Connect account to add
-        an available provider. You can also update your profile, email, and
-        account security there.
-      </p>
+      <details className="account-section-content account-help">
+        <summary>Account help</summary>
+        <p>
+          In your profile, choose Connected accounts, then Connect account. You
+          can also change your email and account security there.
+        </p>
+      </details>
     </section>
   );
 }

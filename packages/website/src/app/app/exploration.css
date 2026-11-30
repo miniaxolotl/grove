@@ -140,6 +140,13 @@
   border-color: var(--graph-line);
   color: var(--graph-text);
 }
+.memory-graph .graph-tool-button:has(> svg:only-child) {
+  width: var(--icon-control-size);
+  height: var(--icon-control-size);
+  min-width: var(--icon-control-size);
+  min-height: var(--icon-control-size);
+  padding: 0;
+}
 .graph-tool-button:hover:not(:disabled) {
   background: var(--color-sage);
   color: var(--graph-text);
@@ -386,8 +393,8 @@
   box-shadow: 0 3px 12px #0002;
 }
 .memory-graph .react-flow__controls-button {
-  width: 32px;
-  height: 32px;
+  width: var(--icon-control-size);
+  height: var(--icon-control-size);
   border-color: var(--graph-line);
   color: var(--graph-text);
   fill: currentColor;

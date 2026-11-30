@@ -1,5 +1,55 @@
 # Workspace refinement
 
+## Shared controls and Account sections
+
+29 November 2026. Actual workspace components and real public-reader routes with
+synthetic account/API data and production CSS, based on development `1dd1be5` plus
+the shared-controls changes in this revision. Earlier evidence below is preserved.
+
+Matched Chromium captures below use baseline build `wjZOkA3eSpGmX05GZ1Psg` and
+updated build `Sss02t6N2rhgHKJDRJhOG`, Chromium `156.0.8078.4`. Desktop Account is
+1440×900; phone Account and coarse-input Notes are 390×700; reader search is
+768×700. These compare the scoped controls/sections, not whole-app redesigns.
+
+| Account: desktop before                                            | Desktop after                                                                                      | Phone before                                                    | Phone after                                                                  |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| ![Earlier desktop Account cards](controls-before-account-1440.png) | ![Aligned desktop Account sections and simplified notebook count](controls-after-account-1440.png) | ![Earlier phone Account cards](controls-before-account-390.png) | ![Phone Account sections with optional help](controls-after-account-390.png) |
+
+| Notes: before                                                    | Notes: after                                                   | Reader: before                                                              | Reader: after                                                                           |
+| ---------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| ![Earlier phone note-row targets](controls-before-notes-390.png) | ![Square phone note-row targets](controls-after-notes-390.png) | ![Earlier reader clear target and subtitle](controls-before-reader-768.png) | ![Square reader clear target without redundant subtitle](controls-after-reader-768.png) |
+
+Additional reviewed states: [keyboard-focused formatting at 320×720](controls-formatting-320.png)
+and [connected accounts with mixed verification at 320×700](controls-connected-320.png).
+The formatting strip reveals the full control and its inset focus ring without
+moving the page/conversation; the draft and Send stay available at the checked size.
+This does not resolve the separately planned Ask reading-budget work in short windows.
+
+Icon-only actions use square slots independently of glyph size: 36px for fine
+input, at least 44px with any coarse pointer. Notebook collapse/create/row actions,
+editor/proofing controls, search clear, responsive Sources/history actions and
+Graph controls share that scale. The notebook count is plain secondary text with
+correct count grammar; account identity remains without the Private Grove subtitle.
+Archive and Note graph identify themselves in mobile navigation. Settings stays last.
+Narrow message-formatting actions use one scrollable row so larger targets do not
+push Send below a long draft; keyboard focus reveals every action.
+
+Account uses aligned personal/sign-in/recovery sections rather than nested cards.
+Procedural profile instructions live under Account help; identities, verification
+states and draft-recovery privacy/deletion consequences remain visible. The public
+header drops Read only without adding editing capabilities or changing share scope.
+
+Browser probes cover desktop/tablet/phone, 1023/1024px navigation edges, fine/coarse
+input, keyboard focus return, retained labels and forced-colors/reduced-motion
+states. Isolated connected-account component fixtures cover empty, loading,
+unavailable and mixed verification states with long identifiers. These do not
+qualify live account linking, physical input, real Safari devices or screen readers.
+Both Chromium and supported-container WebKit `27.2` passed the focused probes on
+the updated build. Forced-colors media emulation is not native device/system
+high-contrast acceptance. Current exact-head check totals belong in the PR.
+Ask reading/citations/history layout, outline rhythm and note ordering remain
+separate work; this evidence does not claim whole-app acceptance.
+
 ## Contextual approval summary — 27 November 2026
 
 ![Permission summary with contextual editors and visible approval actions at 320×640](approval-summary-320.png)

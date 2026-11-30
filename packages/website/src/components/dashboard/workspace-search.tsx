@@ -81,13 +81,13 @@ export function WorkspaceSearchButton() {
     <button
       type="button"
       className="workspace-search-launcher"
-      aria-label="Search anything"
+      aria-description={shortcutHint(shortcuts.search)}
       title={`Search anything (${shortcutHint(shortcuts.search)})`}
       onClick={context?.open}
     >
       <Search size={16} aria-hidden="true" />
       <span>Search anything</span>
-      <Shortcut>{shortcuts.search}</Shortcut>
+      <Shortcut decorative>{shortcuts.search}</Shortcut>
     </button>
   );
 }

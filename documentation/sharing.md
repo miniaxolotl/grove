@@ -65,6 +65,9 @@ owner-only titles or use the authenticated workspace cache.
 
 ## Public reader
 
+The Grove header omits the redundant **Read only** subtitle. Shared content remains
+view-only; no editing or additional account information is exposed by that change.
+
 The reader keeps the saved text central, with **Notebook contents** beside a note
 opened through a notebook share. The selected note is highlighted; folder links
 stay inside the shared root. **Find a note** searches saved titles across permitted

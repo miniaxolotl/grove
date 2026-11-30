@@ -243,10 +243,6 @@
   font-weight: 500;
   color: var(--color-forest);
 }
-.sidebar-account-text > small {
-  font-size: 11px;
-  color: var(--color-muted);
-}
 .notebook-browser {
   display: flex;
   flex-direction: column;
@@ -269,33 +265,20 @@
 .notebook-explorer-heading {
   display: flex;
   align-items: center;
-  gap: 2px;
+  gap: 4px;
   padding-inline: 2px;
   color: var(--color-muted);
   font-weight: 600;
-  letter-spacing: 0.03em;
   position: sticky;
   top: 0;
   z-index: 1;
   min-height: 36px;
   background: var(--rail-surface);
-  font-size: 11px;
-}
-.notebook-explorer-heading .app-icon {
-  width: 28px;
-  min-height: 28px;
+  font-size: 12px;
 }
 .notebook-collapse-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  min-height: 32px;
-  padding: 4px 6px;
   border-radius: 6px;
   color: #59664f;
-  font-size: 11px;
-  font-weight: 600;
 }
 .notebook-collapse-toggle:hover {
   background: #e7eddf80;
@@ -322,8 +305,12 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.notebook-explorer-heading .sidebar-count {
+.notebook-count {
   flex-shrink: 0;
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 .notebook-organize-entry {
   display: inline-flex;
@@ -361,17 +348,12 @@
 .notebook-explorer .notebook-tree-actions {
   padding-right: 8px;
 }
-.notebook-explorer .notebook-tree-actions .app-icon {
-  width: 28px;
-  height: 32px;
-  min-height: 32px;
-}
 .notebook-explorer .notebook-personal {
   min-height: 32px;
   margin-bottom: 2px;
-  /* Unfiled has no disclosure slot: pad to the 24px folder-icon column the
+  /* Unfiled has no disclosure slot: pad to the square folder-icon column the
      notebook rows use, so its inbox icon and text share the tree grid. */
-  --tree-slot: var(--touch-target, 24px);
+  --tree-slot: var(--icon-control-size);
   padding: 4px 4px 4px calc(var(--tree-slot) + 1px);
   gap: 3px;
 }
@@ -460,7 +442,12 @@
     box-shadow: none;
   }
   .workspace-search-launcher > span {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
   .workspace-utilities {
     grid-column: 2;

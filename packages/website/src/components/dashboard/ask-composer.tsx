@@ -151,6 +151,19 @@ export function AskComposer({
           className="ask-formatting"
           role="group"
           aria-label="Message formatting"
+          onFocus={(event) => {
+            const strip = event.currentTarget;
+            if (strip.scrollWidth <= strip.clientWidth) return;
+            const control = event.target.getBoundingClientRect();
+            const bounds = strip.getBoundingClientRect();
+            // Native focus can leave a partially visible action clipped. Reveal
+            // only this strip, without scrolling the conversation or the page.
+            if (control.left < bounds.left + 2) {
+              strip.scrollLeft += control.left - bounds.left - 2;
+            } else if (control.right > bounds.right - 2) {
+              strip.scrollLeft += control.right - bounds.right + 2;
+            }
+          }}
         >
           {(
             [

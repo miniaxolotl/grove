@@ -715,7 +715,7 @@ test("notebook archive never discards a retained local draft", async ({
   await page
     .getByRole("button", { name: "Back to notes", exact: true })
     .click();
-  await clickWorkspaceLink(page, "Manage notebooks");
+  await clickWorkspaceLink(page, "Notebooks 2 notebooks");
   await page
     .getByRole("button", { name: `More actions for ${project.name}` })
     .click();
@@ -801,7 +801,9 @@ test("sidebar remains reachable with long names, short height and enlarged text"
     });
     await settings.focus();
     await expect(settings).toBeInViewport();
-    const manage = sidebar.getByRole("link", { name: "Manage notebooks" });
+    const manage = sidebar.getByRole("link", {
+      name: /^Notebooks \d+ notebooks?$/,
+    });
     await manage.focus();
     await expect(manage).toBeInViewport();
     await manage.press("Enter");
@@ -1308,7 +1310,7 @@ for (const width of [1440, 768, 390, 320]) {
         await notebooks.locator(".notebook-explorer-heading").boundingBox(),
       ).toEqual(heading);
       await expect(
-        notebooks.getByRole("link", { name: "Manage notebooks" }),
+        notebooks.getByRole("link", { name: /^Notebooks \d+ notebooks?$/ }),
       ).toBeInViewport({ ratio: 1 });
       await expect(
         notebooks.getByRole("button", { name: "Create notebook", exact: true }),
@@ -8055,7 +8057,7 @@ test("nested notebooks share paths, create and move controls, and preserve note 
   ).toBe(child.id);
   await page
     .getByRole("region", { name: "Your notebooks" })
-    .getByRole("link", { name: "Manage notebooks", exact: true })
+    .getByRole("link", { name: /^Notebooks \d+ notebooks?$/ })
     .click();
   await page.setViewportSize({ width: 320, height: 900 });
   await expect(
@@ -8123,7 +8125,7 @@ test("shared dropdowns support keyboard selection, typeahead, modal dismissal an
   await openWorkspaceNavigation(page);
   await page
     .getByRole("region", { name: "Your notebooks" })
-    .getByRole("link", { name: "Manage notebooks", exact: true })
+    .getByRole("link", { name: /^Notebooks \d+ notebooks?$/ })
     .click();
   await page.getByRole("button", { name: "New notebook", exact: true }).click();
   await page.setViewportSize({ width: 320, height: 900 });

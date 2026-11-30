@@ -851,9 +851,6 @@ html:has(.grove-app) {
   color: var(--color-muted);
 }
 .ask-composer .app-icon {
-  width: 30px;
-  min-height: 30px;
-  height: 30px;
   border-radius: 5px;
   color: #63725d;
 }
@@ -992,7 +989,11 @@ html:has(.grove-app) {
   }
   .ask-sources-button {
     justify-content: center;
-    min-width: 36px;
+    width: var(--icon-control-size);
+    height: var(--icon-control-size);
+    min-width: var(--icon-control-size);
+    min-height: var(--icon-control-size);
+    padding: 0;
   }
   .ask-sources-button > span {
     display: none;
@@ -1004,6 +1005,18 @@ html:has(.grove-app) {
   padding: 0 0 5px;
   border-bottom: 1px solid #edf0e8;
   flex-wrap: wrap;
+}
+@media (max-width: 400px) {
+  .ask-formatting {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-padding-inline: 2px;
+    padding: 2px 2px 5px;
+  }
+  .ask-formatting .app-icon:focus-visible {
+    outline-offset: -2px;
+  }
 }
 .ask-preview-toggle {
   margin-left: auto;
@@ -1300,7 +1313,7 @@ html:has(.grove-app) {
   height: 38px;
   min-height: 0;
 }
-.ask-search .app-search > button {
+.ask-search .app-search > .app-search-clear-label {
   display: grid;
   place-items: center;
   width: 32px;
@@ -1343,28 +1356,22 @@ html:has(.grove-app) {
   border-radius: 6px;
 }
 .notebook-drag-handle {
-  flex: 0 0 24px;
-  width: 24px;
-  height: 32px;
+  flex: 0 0 var(--icon-control-size);
   padding: 0;
   position: relative;
 }
 .notebook-tree-row .notebook-disclosure,
 .notebook-tree-row .notebook-disclosure-spacer {
-  flex-basis: 24px;
-  width: 24px;
-  height: 32px;
-  min-height: 32px;
+  flex-basis: var(--icon-control-size);
+  width: var(--icon-control-size);
+  height: var(--icon-control-size);
+  min-height: var(--icon-control-size);
 }
 .notebook-tree-link {
   font-size: 12px;
 }
 .notebook-tree-actions {
   padding-right: 0;
-}
-.notebook-tree-actions .app-icon {
-  width: 26px;
-  min-height: 30px;
 }
 .notebook-tree li[data-dragging] > .notebook-tree-row,
 .notebook-pages li[data-dragging] {
@@ -1441,8 +1448,6 @@ html:has(.grove-app) {
   flex-shrink: 0;
 }
 .notebook-pages .drag-handle {
-  width: 24px;
-  height: 32px;
   padding: 0;
   position: relative;
 }
@@ -1718,6 +1723,11 @@ html:has(.grove-app) {
   .selection-toolbar button span {
     display: none;
   }
+  .selection-toolbar button {
+    width: var(--icon-control-size);
+    height: var(--icon-control-size);
+    padding: 0;
+  }
 }
 @media (any-pointer: coarse) {
   .library-view-switch > :is(button, span),
@@ -1788,9 +1798,6 @@ html:has(.grove-app) {
 }
 .grove-link .app-icon {
   display: inline-flex;
-  width: 28px;
-  height: 28px;
-  min-height: 28px;
   vertical-align: middle;
   margin-inline-start: 2px;
 }
@@ -2463,9 +2470,11 @@ html:has(.grove-app) {
     min-height: 44px;
   }
   .ask-page-actions .app-button {
-    padding: 8px;
-    width: 36px;
-    min-height: 36px;
+    padding: 0;
+    width: var(--icon-control-size);
+    height: var(--icon-control-size);
+    min-height: var(--icon-control-size);
+    flex: none;
   }
   .ask-page-actions .app-button span {
     display: none;
