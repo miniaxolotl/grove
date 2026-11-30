@@ -44,6 +44,7 @@ export const generationRoutingManifestKey = (
     ...manifest,
     policy: null,
     limits: null,
+    workerLimits: null,
     revokedPolicyRevisions: [],
   });
 export const generationRoutingCredentialKey = (
@@ -96,7 +97,8 @@ export function createRoutedGenerationProvider(
   };
   return {
     profile: generationRoutingProfile(policy, manifest),
-    async cacheIdentity(accountId, operationId) {
+    async cacheIdentity(accountId, operationId, operationKind = "interactive") {
+      await assertCurrent(policy, manifest);
       const existing = await ledger.inspect(accountId, operationId);
       if (existing && existing.state !== "open")
         throw new InferenceError(
@@ -105,7 +107,17 @@ export function createRoutedGenerationProvider(
             : "routing_stopped",
           false,
         );
-      const snapshot = existing?.snapshot ?? { policy, manifest };
+      const bounds =
+        operationKind === "interactive"
+          ? manifest.limits
+          : manifest.workerLimits?.[operationKind];
+      if (!bounds)
+        throw new InferenceError("routing_worker_limits_required", false);
+      const { snapshot } = await ledger.open(accountId, operationId, {
+        ...bounds,
+        operationKind,
+        snapshot: { policy, manifest },
+      });
       await assertCurrent(snapshot.policy, snapshot.manifest);
       return digest(["routed-result-v1", snapshot, config.credentials]);
     },
@@ -117,12 +129,25 @@ export function createRoutedGenerationProvider(
         throw new InferenceError("routing_context_required", false);
       if (!options?.beforeAttempt)
         throw new InferenceError("routing_authorization_required", false);
-      const { accountId, operationId, task, complexity, stageKey } =
-        context.data;
+      const {
+        accountId,
+        operationId,
+        operationKind,
+        task,
+        complexity,
+        stageKey,
+      } = context.data;
       options?.signal?.throwIfAborted();
       await assertCurrent(policy, manifest);
+      const bounds =
+        operationKind === "interactive"
+          ? manifest.limits
+          : manifest.workerLimits?.[operationKind];
+      if (!bounds)
+        throw new InferenceError("routing_worker_limits_required", false);
       const opened = await ledger.open(accountId, operationId, {
-        ...manifest.limits,
+        ...bounds,
+        operationKind,
         snapshot: { policy, manifest },
       });
       const pinned = opened.snapshot;
@@ -303,6 +328,8 @@ export function createRoutedGenerationProvider(
               );
             await options.onAdditionalAttempt();
           }
+          await assertCurrent(pinned.policy, pinned.manifest);
+          await options.beforeAttempt();
           options?.signal?.throwIfAborted();
           dispatched = true;
           sends++;

@@ -3,7 +3,8 @@ import {
   generationCandidateIdSchema,
   generationTaskSchema,
   routingEffortSchema,
-  routingBoundsSchema,
+  routingWorkerBoundsSchema,
+  routingOperationKindSchema,
   generationRoutingPolicySchema,
   generationRoutingManifestSchema,
 } from "./model-routing.ts";
@@ -11,8 +12,9 @@ import {
 const money = z.number().int().nonnegative().max(1000000000000);
 export const routingHashSchema = z.string().regex(/^[a-f0-9]{64}$/);
 export const routingIdentitySchema = z.string().min(1).max(512);
-export const routingOperationLimitsSchema = routingBoundsSchema
+export const routingOperationLimitsSchema = routingWorkerBoundsSchema
   .extend({
+    operationKind: routingOperationKindSchema.default("interactive"),
     snapshot: z
       .object({
         policy: generationRoutingPolicySchema,
@@ -20,7 +22,38 @@ export const routingOperationLimitsSchema = routingBoundsSchema
       })
       .strict(),
   })
-  .strict();
+  .strict()
+  .superRefine((input, ctx) => {
+    // Interactive validation projects only bounds, not snapshot/kind metadata.
+    if (input.operationKind === "interactive") {
+      if (input.maxAttempts > 4 || input.deadlineMs > 180000)
+        ctx.addIssue({
+          code: "custom",
+          message: "Interactive operation limits exceeded",
+        });
+    } else {
+      const approved =
+        input.snapshot.manifest.workerLimits?.[input.operationKind];
+      if (
+        !approved ||
+        (
+          [
+            "maxAttempts",
+            "maxQualityEscalations",
+            "maxBudgetMicros",
+            "maxAccountDailyMicros",
+            "maxInstallationDailyMicros",
+            "deadlineMs",
+          ] as const
+        ).some((field) => input[field] > approved[field])
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          message: "Approved worker operation limits are required",
+        });
+      }
+    }
+  });
 export const routingAttemptSchema = z
   .object({
     stage: generationTaskSchema,
@@ -102,9 +135,12 @@ export const routingSettlementSchema = z
 export const routingAttemptLeaseSchema = z
   .object({ id: z.uuid(), leaseId: z.uuid() })
   .strict();
-export type RoutingOperationLimits = z.infer<
-  typeof routingOperationLimitsSchema
->;
+export type RoutingOperationLimits = Omit<
+  z.infer<typeof routingOperationLimitsSchema>,
+  "operationKind"
+> & {
+  operationKind?: z.infer<typeof routingOperationKindSchema>;
+};
 export type RoutingAttemptInput = z.input<typeof routingAttemptSchema>;
 export type RoutingSettlement = z.infer<typeof routingSettlementSchema>;
 export type RoutingAttemptLease = z.infer<typeof routingAttemptLeaseSchema>;

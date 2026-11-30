@@ -31,6 +31,12 @@ export type AssistanceJob = {
   leaseId: string;
   attempts: number;
 };
+const routingTasks = {
+  actions: "assistance_actions",
+  filing: "assistance_filing",
+  cleanup: "assistance_cleanup",
+  digest: "assistance_digest",
+} as const;
 export async function runAssistanceJob(
   db: Knex,
   providers: Providers,
@@ -66,6 +72,7 @@ export async function runAssistanceJob(
         !row ||
         row.status !== "pending" ||
         !account?.[assistancePreferences[row.kind]] ||
+        account.adminSuspended ||
         !providers.generation ||
         row.profile !== job.profile ||
         (profiles &&
@@ -152,7 +159,22 @@ export async function runAssistanceJob(
             `assistance:${row.id}`,
           ),
         );
-      return prepared;
+      return prepared
+        ? {
+            ...prepared,
+            routing: {
+              accountId: job.accountId,
+              operationId: `assistance:${row.id}`,
+              operationKind: "assistance" as const,
+              task: routingTasks[row.kind],
+              complexity:
+                row.kind === "cleanup"
+                  ? ("complex" as const)
+                  : ("standard" as const),
+              stageKey: `${row.kind}:${Number(row.state.progress ?? 0)}:${Number(row.state.pairIndex ?? 0)}`,
+            },
+          }
+        : undefined;
     });
     if (!step) return true;
     const generated = await budgetedInference(
@@ -174,6 +196,14 @@ export async function runAssistanceJob(
             ...options,
             context: step.context,
             signal,
+            routing: step.routing,
+            beforeAttempt: async () => {
+              if (!(await owned(async () => true)))
+                throw new InferenceError("assistance_stale", false);
+            },
+            validateGeneration: (value) => {
+              step.finish(value);
+            },
           },
         ),
     );

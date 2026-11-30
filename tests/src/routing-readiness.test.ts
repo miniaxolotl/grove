@@ -44,6 +44,15 @@ test("runtime readiness refuses the earlier routing ledger until checkpoint and 
       },
     });
     for (const db of [api, worker]) await assert.rejects(probeDatabase(db));
+    await owner.migrate.latest({
+      migrationSource: {
+        ...migrationSource,
+        getMigrations: async () =>
+          migrations.filter((m) => m.name <= "20261130_056_routing_stages"),
+      },
+    });
+    for (const db of [api, worker])
+      await assert.rejects(probeDatabase(db), /operation_kind/);
     await owner.migrate.latest({ migrationSource });
     const control = await owner("routing_control").first();
     for (const db of [api, worker])

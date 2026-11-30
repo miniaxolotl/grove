@@ -89,7 +89,13 @@ test("055→056 preserves pinned limits, settled costs and replay guards while a
     const original = await owner("routing_attempts")
       .where({ id: lease.id })
       .first();
-    await owner.migrate.latest();
+    await owner.migrate.latest({
+      migrationSource: {
+        ...migrationSource,
+        getMigrations: async () =>
+          migrations.filter((m) => m.name <= "20261130_056_routing_stages"),
+      },
+    });
     assert.deepEqual(
       await owner("routing_operations").where({ accountId }).first(),
       before,

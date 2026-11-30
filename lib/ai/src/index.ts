@@ -90,7 +90,11 @@ export type DecisionProvider = {
 };
 export type GenerationProvider = {
   profile: string;
-  cacheIdentity?(accountId: string, operationId: string): Promise<string>;
+  cacheIdentity?(
+    accountId: string,
+    operationId: string,
+    operationKind?: GenerationRoutingContext["operationKind"],
+  ): Promise<string>;
   generate<T>(
     schema: z.ZodType<T>,
     instructions: string,

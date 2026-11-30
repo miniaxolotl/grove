@@ -57,6 +57,11 @@ only when explicitly evidenced; these are not whole-notebook conflict/duplicate 
 
 ## Processing and limits
 
+[Automatic routing](models.md#routing-policy-and-admission-foundation) qualifies relationship
+judgments separately from summaries. Each send checks the exact current pair,
+source revisions, profile and worker lease. Unsupported evidence stays a terminal
+routed validation failure, not permission to send the pair through every model.
+
 Generation is asynchronous and respects independent note/notebook connection preferences and the shared daily
 inference budget. Turning summaries off does not disable relationships or enqueue
 replacement briefs. Generation-disabled installations expose a disabled state,

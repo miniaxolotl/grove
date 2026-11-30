@@ -1,5 +1,22 @@
 # Writing and AI settings
 
+## Worker task overrides
+
+Chromium dashboard fixture with synthetic model settings and production CSS, build
+`GBdRUZcSK-NR0i3pNFuCZ`, based on `c8bf4272` plus the multistage-worker task additions.
+The existing model controls now distinguish related-note judgments, action lists,
+notebook suggestions, notebook review and visit digests. The form layout is unchanged.
+
+| Worker overrides · 320 × 900                                                                                                                |
+| ------------------------------------------------------------------------------------------------------------------------------------------- |
+| ![Separate related-note, action-list and notebook-suggestion effort controls in the narrow settings form](routing-320-worker-overrides.png) |
+
+The scoped routing exercise covered expanded controls, keyboard selection,
+draft/conflict recovery, invalid input and Axe A/AA/overflow at 1440, 768, 390 and
+320 px. Captures were reviewed at each width; model/preference Chromium regressions
+also passed. These are real components with synthetic HTTP responses, not live
+model qualification, provider capacity or physical-device acceptance.
+
 ## Routing and reasoning controls
 
 30 November 2026. Actual settings components in the isolated Chromium dashboard

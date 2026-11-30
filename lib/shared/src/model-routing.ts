@@ -15,6 +15,11 @@ export const generationTaskSchema = z.enum([
   "ask_answer",
   "document_organization",
   "write_preview",
+  "relationship_judgment",
+  "assistance_actions",
+  "assistance_filing",
+  "assistance_cleanup",
+  "assistance_digest",
 ]);
 export const routingEffortSchema = z.enum([
   "omit",
@@ -108,7 +113,10 @@ const candidateSettingsSchema = z
     maximumEffort: routingEffortSchema,
     allowEffortIncrease: z.boolean().default(false),
     maxOutputTokens: outputTokens.default(4096),
-    overrides: z.array(taskOverrideSchema).max(6).default([]),
+    overrides: z
+      .array(taskOverrideSchema)
+      .max(generationTaskSchema.options.length)
+      .default([]),
   })
   .strict()
   .superRefine((value, ctx) => {
@@ -226,6 +234,15 @@ export const generationQualificationSchema = z
     outputMicrosPerMillionTokens: micros.max(1000000000),
   })
   .strict();
+export const routingWorkerBoundsSchema = routingBoundsSchema.extend({
+  maxAttempts: z.number().int().min(1).max(4096),
+  deadlineMs: z.number().int().min(100).max(86400000),
+});
+export const routingOperationKindSchema = z.enum([
+  "interactive",
+  "notebook_summary",
+  "assistance",
+]);
 /** Operator evidence, not an agent/client argument. No credentials or private fixtures. */
 export const generationRoutingManifestSchema = z
   .object({
@@ -234,6 +251,13 @@ export const generationRoutingManifestSchema = z
       generationRoutingPolicySchema.parse({}),
     ),
     limits: routingBoundsSchema,
+    workerLimits: z
+      .object({
+        notebook_summary: routingWorkerBoundsSchema.optional(),
+        assistance: routingWorkerBoundsSchema.optional(),
+      })
+      .strict()
+      .optional(),
     outputFormat: z.enum(["tool", "json-schema", "json"]).default("tool"),
     revokedPolicyRevisions: z
       .array(z.number().int().positive())
@@ -241,7 +265,7 @@ export const generationRoutingManifestSchema = z
       .default([]),
     qualifications: z
       .array(generationQualificationSchema)
-      .max(72)
+      .max(132)
       .refine(
         (values) =>
           new Set(
@@ -265,6 +289,7 @@ export const generationRoutingContextSchema = z
   .object({
     accountId: z.uuid(),
     operationId: z.string().min(1).max(512),
+    operationKind: routingOperationKindSchema.default("interactive"),
     stageKey: z
       .string()
       .regex(/^[a-zA-Z0-9:_-]{1,128}$/)

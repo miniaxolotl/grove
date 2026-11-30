@@ -19,7 +19,7 @@ const ownerUrl = process.env.TEST_MIGRATION_DATABASE_URL!;
 assert(ownerUrl && new URL(ownerUrl).pathname.endsWith("_test"));
 const authority = createDatabase(ownerUrl),
   name = `grove_dispatch_${randomUUID().replaceAll("-", "")}_test`;
-let db: Knex, owner: Knex, baseUrl: string;
+let db: Knex, worker: Knex, owner: Knex, baseUrl: string;
 let mode = "normal";
 const sent: string[] = [];
 const efforts: unknown[] = [];
@@ -80,6 +80,7 @@ before(async () => {
   owner = createDatabase(target(ownerUrl));
   await owner.migrate.latest();
   db = createDatabase(target(process.env.TEST_DATABASE_URL!));
+  worker = createDatabase(target(process.env.TEST_WORKER_DATABASE_URL!));
   await owner("routing_control").update({
     enabled: true,
     dailyMicros: 1000000,
@@ -91,7 +92,7 @@ before(async () => {
 after(async () => {
   server.closeAllConnections();
   server.close();
-  await Promise.all([db?.destroy(), owner?.destroy()]);
+  await Promise.all([db?.destroy(), worker?.destroy(), owner?.destroy()]);
   await authority.raw("DROP DATABASE ?? WITH (FORCE)", [name]);
   await authority.destroy();
 });
@@ -169,8 +170,8 @@ async function fixture() {
       ),
     ),
   });
-  const makeProvider = () =>
-    memory.createRoutedGenerationProvider(db, {
+  const makeProvider = (database = db) =>
+    memory.createRoutedGenerationProvider(database, {
       policy: manifest.policy,
       manifest,
       credentials,
@@ -334,12 +335,13 @@ test("an unqualified task, missing operation identity or revoked policy never di
 test("authorization is rechecked before a fallback can send more source data", async () => {
   const f = await fixture();
   mode = "credit";
-  let checks = 0;
+  const before = sent.length;
   await assert.rejects(
     generate(f, {
       ...f.options(),
       beforeAttempt: async () => {
-        if (++checks > 1) throw new InferenceError("permission_revoked", false);
+        if (sent.length > before)
+          throw new InferenceError("permission_revoked", false);
       },
     }),
     { code: "permission_revoked" },
@@ -347,6 +349,29 @@ test("authorization is rechecked before a fallback can send more source data", a
   assert.equal(
     (await owner("routing_attempts").where({ accountId: f.accountId })).length,
     1,
+  );
+  assert.equal(sent.length, before + 1);
+});
+
+test("revocation during additional-attempt admission prevents the final provider send", async () => {
+  const f = await fixture();
+  mode = "credit";
+  sent.length = 0;
+  let authorized = true;
+  const options = {
+    ...f.options(),
+    beforeAttempt: async () => {
+      if (!authorized) throw new InferenceError("source_revoked", false);
+    },
+    onAdditionalAttempt: async () => {
+      authorized = false;
+    },
+  };
+  await assert.rejects(generate(f, options), { code: "source_revoked" });
+  assert.equal(
+    sent.length,
+    1,
+    "rejected fallback must not receive source text",
   );
 });
 
@@ -429,5 +454,70 @@ test("compatible policy changes preserve the worker profile while separating new
   assert.notEqual(
     await next.cacheIdentity!(f.accountId, randomUUID()),
     original,
+  );
+});
+
+test("only an explicitly bounded worker can dispatch a multistage summary beyond interactive limits", async () => {
+  const f = await fixture();
+  mode = "normal";
+  const operationId = randomUUID();
+  const options = {
+    ...f.options("ask_answer", operationId),
+    routing: {
+      ...f.options().routing,
+      operationId,
+      task: "summary" as const,
+      operationKind: "notebook_summary" as const,
+      stageKey: "leaf:0",
+    },
+  };
+  await assert.rejects(generate(f, options), {
+    code: "routing_worker_limits_required",
+  });
+  f.manifest.workerLimits = {
+    notebook_summary: { ...limits, maxAttempts: 5, deadlineMs: 600000 },
+  };
+  f.manifest.qualifications.push(
+    ...f.manifest.qualifications
+      .filter((q) => q.task === "ask_answer")
+      .map((q) => ({ ...q, task: "summary" as const })),
+  );
+  await owner("routing_control").update({
+    manifestKey: memory.generationRoutingManifestKey(f.manifest),
+  });
+  const provider = f.makeProvider(worker);
+  for (let i = 0; i < 5; i++) {
+    await provider.generate(organizationSchema, "Fixture", [], {
+      ...options,
+      routing: { ...options.routing, stageKey: `leaf:${i}` },
+    });
+  }
+  const ledger = new memory.RoutingLedger(worker);
+  assert.equal(
+    (await ledger.inspect(f.accountId, operationId))?.attempts.length,
+    5,
+  );
+  await assert.rejects(
+    provider.generate(organizationSchema, "Fixture", [], {
+      ...options,
+      routing: { ...options.routing, stageKey: "reduce:root" },
+    }),
+    { code: "routing_attempt_limit" },
+  );
+});
+
+test("choosing a result-cache identity pins its operation before a compatible policy edit", async () => {
+  const f = await fixture();
+  const operationId = randomUUID();
+  const identity = await f.provider.cacheIdentity!(f.accountId, operationId);
+  f.manifest.policy.revision = 2;
+  const updated = f.makeProvider();
+  assert.equal(
+    await updated.cacheIdentity!(f.accountId, operationId),
+    identity,
+  );
+  assert.notEqual(
+    await updated.cacheIdentity!(f.accountId, randomUUID()),
+    identity,
   );
 });

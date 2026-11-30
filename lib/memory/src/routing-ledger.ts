@@ -81,41 +81,62 @@ export class RoutingLedger {
     identity: string,
     input: RoutingOperationLimits,
   ) {
+    return tenant(this.db, accountId, (trx) =>
+      this.openInTransaction(trx, accountId, identity, input),
+    );
+  }
+  /** Pin beside the owning durable command/outbox insert. Caller authorization
+   * and account/model locks belong to that transaction; no remote I/O runs here. */
+  async openInTransaction(
+    trx: Knex.Transaction,
+    accountId: string,
+    identity: string,
+    input: RoutingOperationLimits,
+  ) {
+    uuidSchema.parse(accountId);
+    const { rows } = await trx.raw(
+      "SELECT current_setting('grove.account_id',true)=? AS matched",
+      [accountId],
+    );
+    if (!rows[0]?.matched)
+      throw new InferenceError("routing_tenant_required", false);
     routingIdentitySchema.parse(identity);
-    const { deadlineMs, ...limits } = routingOperationLimitsSchema.parse(input);
-    return tenant(this.db, accountId, async (trx) => {
-      const { epoch } = await trx("processing_control").first("epoch");
-      await trx("routing_operations")
-        .insert({
-          accountId,
-          key: key(identity),
-          ...limits,
-          snapshot: JSON.stringify(limits.snapshot),
-          epoch,
-          deadline: trx.raw("now() + (? * interval '1 millisecond')", [
-            deadlineMs,
-          ]),
-        })
-        .onConflict(["accountId", "key"])
-        .ignore();
-      const row = await trx("routing_operations")
-        .where({ accountId, key: key(identity) })
-        .first();
-      if (row.state !== "open")
-        throw new InferenceError(
-          row.state === "uncertain" ? "routing_uncertain" : "routing_stopped",
-          false,
-        );
-      return {
-        snapshot: row.snapshot as RoutingOperationLimits["snapshot"],
-        maxAttempts: row.maxAttempts as number,
-        maxQualityEscalations: row.maxQualityEscalations as number,
-        maxBudgetMicros: Number(row.maxBudgetMicros),
-        maxAccountDailyMicros: Number(row.maxAccountDailyMicros),
-        maxInstallationDailyMicros: Number(row.maxInstallationDailyMicros),
-        deadline: new Date(row.deadline),
-      };
-    });
+    const { deadlineMs, operationKind, ...limits } =
+      routingOperationLimitsSchema.parse(input);
+    const { epoch } = await trx("processing_control").first("epoch");
+    await trx("routing_operations")
+      .insert({
+        accountId,
+        key: key(identity),
+        ...(operationKind !== "interactive" ? { operationKind } : {}),
+        ...limits,
+        snapshot: JSON.stringify(limits.snapshot),
+        epoch,
+        deadline: trx.raw("now() + (? * interval '1 millisecond')", [
+          deadlineMs,
+        ]),
+      })
+      .onConflict(["accountId", "key"])
+      .ignore();
+    const row = await trx("routing_operations")
+      .where({ accountId, key: key(identity) })
+      .first();
+    if (row.state !== "open")
+      throw new InferenceError(
+        row.state === "uncertain" ? "routing_uncertain" : "routing_stopped",
+        false,
+      );
+    if ((row.operationKind ?? "interactive") !== operationKind)
+      throw new InferenceError("routing_task_mismatch", false);
+    return {
+      snapshot: row.snapshot as RoutingOperationLimits["snapshot"],
+      maxAttempts: row.maxAttempts as number,
+      maxQualityEscalations: row.maxQualityEscalations as number,
+      maxBudgetMicros: Number(row.maxBudgetMicros),
+      maxAccountDailyMicros: Number(row.maxAccountDailyMicros),
+      maxInstallationDailyMicros: Number(row.maxInstallationDailyMicros),
+      deadline: new Date(row.deadline),
+    };
   }
   async reserve(
     accountId: string,

@@ -524,7 +524,48 @@ export async function runRelationshipJob(
             content,
             kind: "fact",
           })),
-          { ...options, signal },
+          {
+            ...options,
+            signal,
+            routing: {
+              accountId: job.accountId,
+              operationId: `relationship:${job.id}:${pairRevision(input, job.profile)}`,
+              task: "relationship_judgment",
+              complexity: input.level === "notebook" ? "complex" : "standard",
+            },
+            beforeAttempt: async () => {
+              const current = await inLease(async (trx) => {
+                const pair = await pairInput(trx, job, providers);
+                return (
+                  !!pair &&
+                  pairRevision(pair, job.profile) ===
+                    pairRevision(input, job.profile)
+                );
+              });
+              if (!current)
+                throw new InferenceError("relationship_source_changed", false);
+            },
+            validateGeneration: (value) => {
+              try {
+                groundRelationship(
+                  assessRelationship(
+                    value as RelationshipJudgment,
+                    input.level,
+                    input.left,
+                    input.right,
+                  ),
+                  input.level,
+                  input.left,
+                  input.right,
+                );
+              } catch {
+                throw new InferenceError(
+                  "relationship_invalid_evidence",
+                  false,
+                );
+              }
+            },
+          },
         ),
     );
     let assessment: RelationshipAssessment;

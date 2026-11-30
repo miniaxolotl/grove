@@ -47,9 +47,9 @@ windows ([provider guidance](https://platform.minimax.io/docs/m-plan/usage-rules
 ## Routing policy and admission foundation
 
 Automatic generation routing is **disabled by default**. The runtime and note
-title/tag and legacy brief workers support admitted routing; other generation
-callsites and durable Ask/import execution remain integration
-prerequisites. Cloud and self-hosted installations without an enabled routing
+title/tag, brief, notebook summary, assistance, relationship and writing workers
+support admitted routing. Durable Ask/import execution remains an integration
+prerequisite. Cloud and self-hosted installations without an enabled routing
 policy retain the single generation provider above. An enabled policy cannot enter
 that legacy constructor: it requires the admitted runtime path. The separate
 [speech cutover](speech.md#provider-and-privacy-contract) retires MiniMax synthesis,
@@ -178,6 +178,31 @@ it never reserves an attempt, publishes control or invokes cleanup. The historic
 readiness. Unreviewed speech/routing cutovers still require the separate owner
 migration procedure; the online allowlist is not expanded by these checks.
 
+Forward migration **057 `20261130_057_routing_worker_bounds`** adds explicitly
+bounded multistage worker operations. The manifest may supply `workerLimits` for
+`notebook_summary` and `assistance`; neither has an enabled/default allowance.
+Their configured bounds must be finite (at most 4,096 attempts and 24 hours), with
+one aggregate quality escalation and the same monetary/account/installation caps.
+These are hard schema ceilings, not recommended operating limits or funding
+approval. Ordinary operations retain the four-attempt/180-second ceiling. Only the
+worker role can create extended operations; their task family is checked in SQL.
+Individual provider leases remain at most 180 seconds, not the whole job deadline.
+
+Summary partitions/reductions and assistance steps keep distinct checkpoint keys
+under one persisted operation. Results are validated against their supplied
+evidence before a routed attempt succeeds. Assistance actions, filing, review and
+digests, and relationship judgments have separate qualification task identities;
+a summary qualification cannot authorize them. Source/profile/lease checks run
+again after fallback admission, immediately before transport. Summary refreshes
+pin a policy-aware cache identity before generation, retain it across compatible
+policy edits and invalidate old-policy fragment caches for a new operation.
+Readiness requires the worker-bound and summary-cache schema as well as 056.
+
+`RoutingLedger.openInTransaction` can pin metadata in the same authorized tenant
+transaction as a durable command/task insert. It rejects a mismatched tenant and
+rolls back with the caller's transaction; it does not reserve provider spend or
+execute a command. Durable Ask/import endpoint integration remains pending.
+
 Focused offline verification:
 
 ```sh
@@ -185,10 +210,18 @@ pnpm exec tsx --test tests/src/model-routing.test.ts tests/src/providers.test.ts
 pnpm exec tsx --test tests/src/routing-manifest.test.ts tests/src/routed-adapters.test.ts tests/src/provider-failures.test.ts
 # Disposable non-owner PostgreSQL is required for these:
 pnpm exec tsx --test tests/src/routing-ledger.test.ts tests/src/routed-generation.test.ts tests/src/routing-stage-migration.test.ts tests/src/routing-settings.test.ts
+# Synthetic routing matrix only; no credentials or paid inference:
+pnpm exec tsx scripts/testing/routing-evaluation.ts --out=/YOUR/PRIVATE/PATH/routing-contracts.json
 ```
 
 These synthetic tests establish policy/selection and adapter regression behavior,
-not semantic answer quality, funded availability or live failover acceptance.
+not semantic answer quality, funded availability or live failover acceptance. The
+offline evaluator covers every task/difficulty across ordinary routing, shared
+provider outage, missing credentials, absent qualification, disabled policy and
+budget exhaustion. It writes a private JSON report with observed commit/dirty
+state, exact expected/actual routes and explicit zero-call/unqualified-quality
+markers. Its costs and suitability bands are illustrative fixtures, not measured
+provider tariffs or evidence that any endpoint should be activated.
 
 ## Self-hosted configuration
 

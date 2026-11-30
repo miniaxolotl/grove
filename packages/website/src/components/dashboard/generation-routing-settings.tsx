@@ -25,6 +25,11 @@ const tasks = {
   ask_answer: "Ask replies",
   document_organization: "Document organization",
   write_preview: "Writing previews",
+  relationship_judgment: "Related notes",
+  assistance_actions: "Action lists",
+  assistance_filing: "Notebook suggestions",
+  assistance_cleanup: "Notebook review",
+  assistance_digest: "Visit digests",
 };
 type CandidateSettings = GenerationRoutingPolicy["candidates"][number];
 function effortLabel(id: GenerationCandidateId, effort: RoutingEffort) {

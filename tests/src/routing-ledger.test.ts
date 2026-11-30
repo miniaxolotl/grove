@@ -1,6 +1,6 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createDatabase, tenant, type Knex } from "@lib/database";
 import * as memory from "@lib/memory";
 import {
@@ -105,6 +105,136 @@ test("operation limits and policy are pinned, not reset by a retry or another re
   assert.equal(opened.maxBudgetMicros, 100);
   assert.equal(opened.maxAttempts, 3);
   assert.deepEqual(opened.snapshot, limits.snapshot);
+});
+
+test("extended worker limits require explicit task bounds and cannot enlarge interactive admission", async () => {
+  const f = await fixture();
+  const workerBounds = {
+    ...bounds,
+    maxAttempts: 8,
+    deadlineMs: 600000,
+    maxBudgetMicros: 500,
+  };
+  const workerManifest = generationRoutingManifestSchema.parse({
+    ...manifest,
+    workerLimits: { notebook_summary: workerBounds },
+  });
+  const input = {
+    ...workerBounds,
+    operationKind: "notebook_summary" as const,
+    snapshot: { policy: manifest.policy, manifest: workerManifest },
+  };
+  const identity = randomUUID();
+  await assert.rejects(
+    f.ledger.open(f.accountId, identity, input),
+    /row-level security/,
+  );
+  await assert.rejects(
+    f.replica.open(f.accountId, identity, {
+      ...input,
+      snapshot: limits.snapshot,
+    }),
+  );
+  await assert.rejects(
+    f.replica.open(f.accountId, identity, {
+      ...input,
+      operationKind: "interactive",
+    }),
+  );
+  const opened = await f.replica.open(f.accountId, identity, input);
+  assert.equal(opened.maxAttempts, 8);
+  const retry = await f.replica.open(f.accountId, identity, {
+    ...input,
+    maxBudgetMicros: 400,
+  });
+  assert.equal(retry.maxBudgetMicros, 500);
+  await assert.rejects(f.replica.reserve(f.accountId, identity, attempt), {
+    code: "routing_task_mismatch",
+  });
+  for (let i = 0; i < 8; i++) {
+    const lease = await f.replica.reserve(f.accountId, identity, {
+      ...attempt,
+      stage: "summary",
+      stageKey: `leaf:${i}`,
+    });
+    const row = await owner("routing_attempts").where({ id: lease.id }).first();
+    assert(new Date(row.leaseUntil).getTime() - Date.now() <= 180000);
+    await f.replica.settle(f.accountId, lease, {
+      outcome: "succeeded",
+      costMicros: 20,
+    });
+  }
+  await assert.rejects(
+    f.replica.reserve(f.accountId, identity, {
+      ...attempt,
+      stage: "summary",
+      stageKey: "reduce:root",
+    }),
+    { code: "routing_attempt_limit" },
+  );
+  assert.equal(
+    (await f.replica.inspect(f.accountId, identity))?.spentMicros,
+    160,
+  );
+});
+
+test("worker operation shapes still enforce shared money, one quality escalation and a finite deadline", async () => {
+  const f = await fixture();
+  const workerBounds = { ...bounds, maxAttempts: 8, deadlineMs: 600000 };
+  const workerManifest = generationRoutingManifestSchema.parse({
+    ...manifest,
+    workerLimits: { assistance: workerBounds },
+  });
+  const identity = randomUUID();
+  await f.replica.open(f.accountId, identity, {
+    ...workerBounds,
+    operationKind: "assistance",
+    snapshot: { policy: manifest.policy, manifest: workerManifest },
+  });
+  const lease = await f.replica.reserve(f.accountId, identity, {
+    ...attempt,
+    stage: "assistance_actions",
+    quality: true,
+    reserveMicros: 70,
+  });
+  await f.replica.settle(f.accountId, lease, {
+    outcome: "failed",
+    costMicros: 70,
+  });
+  await assert.rejects(
+    f.replica.reserve(f.accountId, identity, {
+      ...attempt,
+      stage: "assistance_actions",
+      stageKey: "next",
+      quality: true,
+    }),
+    { code: "routing_quality_limit" },
+  );
+  await assert.rejects(
+    f.replica.reserve(f.accountId, identity, {
+      ...attempt,
+      stage: "assistance_actions",
+      stageKey: "next",
+    }),
+    { code: "routing_budget" },
+  );
+  await owner("routing_operations")
+    .where({
+      accountId: f.accountId,
+      key: createHash("sha256").update(identity).digest("hex"),
+    })
+    .update({
+      createdAt: owner.raw("now()-interval '11 minutes'"),
+      deadline: owner.raw("now()-interval '1 minute'"),
+    });
+  await assert.rejects(
+    f.replica.reserve(f.accountId, identity, {
+      ...attempt,
+      stage: "assistance_actions",
+      stageKey: "next",
+    }),
+    { code: "routing_deadline" },
+  );
 });
 
 test("ledger snapshots reject prompts, notes, raw errors and credentials", () => {

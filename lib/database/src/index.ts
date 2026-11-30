@@ -165,11 +165,13 @@ export async function probeDatabase(db: Knex) {
     "SELECT enabled,provider_keys,daily_micros,account_daily_micros,manifest_key,revoked_policy_revisions FROM routing_control LIMIT 0",
   );
   await db.raw(
-    "SELECT account_id,key,snapshot,max_attempts,max_quality_escalations,max_budget_micros,deadline,epoch,state FROM routing_operations LIMIT 0",
+    "SELECT account_id,key,snapshot,operation_kind,max_attempts,max_quality_escalations,max_budget_micros,deadline,epoch,state FROM routing_operations LIMIT 0",
   );
   await db.raw(
     "SELECT account_id,operation_key,stage,stage_key,manifest_key,outcome,lease_id,lease_until FROM routing_attempts LIMIT 0",
   );
+  await db.raw("SELECT routing_identity FROM notebook_summary_work LIMIT 0");
+  await db.raw("SELECT routing_identity FROM notebook_summary_nodes LIMIT 0");
   const routing = await db.raw(`SELECT
     has_function_privilege(current_user,'public.grove_routing_healthy(text,text)','EXECUTE') AND
     has_function_privilege(current_user,'public.grove_routing_expire(text)','EXECUTE') AND
