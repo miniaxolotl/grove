@@ -15,7 +15,17 @@ The download regression runs the Dockerfile's real curl/checksum command against
 owned synthetic HTTP fixtures: rate limit and service recovery, permanent failure,
 and changed bytes. It does not contact an alternate production archive source.
 
-The Compose rehearsal builds and runs the actual `proofing` service in a disposable project without a database or real credentials. It checks a known correction, malformed and oversized forms, simultaneous requests, a disconnected client and a container restart. A separate deterministic engine fixture tests the actual Java launcher's bounded recovery after a failed first check and fail-closed readiness after permanent failure. Those fixture classes are not shipped. A fresh real JVM must also reach genuine readiness at 0.25 CPU and 1 GiB, with zero output and no writable-layer changes. The harness temporarily captures the checker's output to verify that even errors emit nothing, and checks for writable-layer changes and a synthetic marker in temporary storage. Do not use real prose for diagnostics.
+The rehearsal builds the actual service in a disposable project without a database
+or real credentials. It checks known corrections, malformed/oversized forms,
+simultaneous requests, disconnect and restart. Regional checks exercise all thirteen
+locales across spelling-only, grammar-only and combined profiles with a 2.5-second
+client deadline. Deterministic fixtures verify first-check recovery and fail-closed
+readiness when even the final regional probe fails; they are not shipped. The real
+cold-start stress fixture uses 0.25 CPU and the admitted 2 GiB memory cap. Output,
+writable layers and temporary storage must stay free of synthetic markers. Never
+use real prose for diagnostics. If Docker's automatic pools are exhausted, an owned
+IPAM-only Compose override may be supplied through `GROVE_LT_TEST_NETWORK_FILE`;
+the normal isolation/resource assertions still run. Do not prune unrelated networks.
 
 To stage the service alongside a configured [self-hosted installation](../deploy.md#self-hosted-compose):
 
@@ -24,9 +34,38 @@ docker compose --profile proofing up -d --build --wait languagetool
 docker compose exec -T languagetool curl -fsS http://127.0.0.1:8081/ready
 ```
 
-Port 8081 is reachable on the dedicated internal network shared only with the API. There is no host mapping, model mount, persistent volume or checker dependency in API readiness. `GET /ready` returns 200 with no body only after that JVM has obtained the expected `a hour` → `an hour` correction from its own `/v2/check` handler. This synthetic startup probe reruns on restart. An unhealthy JVM does not establish that saving is unhealthy; test note saves independently.
+Port 8081 is reachable on the dedicated internal network shared only with the API.
+There is no host mapping, model mount, persistent volume or checker dependency in
+API readiness. `GET /ready` returns 200 without a body only after its own handler
+corrects `a hour` → `an hour` and a regional spelling control for every supported
+locale. Preparation reruns on restart. One successful region cannot conceal another
+region's failure. An unhealthy checker does not establish that saving is unhealthy.
 
-The Compose budget is **one CPU, 1 GiB RAM, zero additional swap**, a read-only root and a 32 MiB `/tmp` tmpfs. The non-root JVM uses Serial GC, `-Xms64m -Xmx512m`, one active HTTP check, no HTTP executor queue, a byte cap and independent text/time limits. Only English (`en-US`) pipelines are pre-warmed during startup, outside the normal 10-second check budget. The fixed synthetic startup check may retry at most three times; readiness still requires its actual expected correction. Container health allows 180 seconds for startup and the local rehearsal waits at most 240 seconds. Busy connections may close before a response. Do not retry or enqueue a draft. No n-grams, credentials, result cache, request logging, tracing exporter, core dumps or heap dumps are configured. The pipeline pool reuses an engine, not completed check results. Do not add debug output: upstream errors can include input.
+The owner-approved regional budget is **one CPU, 2 GiB RAM, zero additional swap**,
+a read-only root and a 32 MiB `/tmp` tmpfs. The non-root JVM uses Serial GC and
+`-Xms64m -Xmx1024m`; the launcher refuses a smaller bounded cgroup before starting
+Java. The former 512 MiB heap cannot retain the regional spelling data reliably.
+Admission remains one active check, no HTTP executor queue, the same byte/text
+caps and 10-second engine deadline. The API still aborts at 2.5 seconds; no writer's
+paragraph is retried or queued. Only fixed synthetic startup probes may retry,
+at most three times per locale. Native dictionaries first initialize on fixed text
+in a joined startup task; preparation plus the subsequent HTTP correction probes
+share a 220-second startup bound. Failure or timeout exits before readiness, without
+changing the interactive deadlines. Health retains its 180-second start period and
+the rehearsal's 240-second outer wait. No n-grams, credentials, result cache,
+request logging, tracing exporter or dumps are configured. Busy connections can
+close before a response. Never add debug output: upstream errors can include input.
+
+The image projects the pinned upstream grammar XML onto reviewed rule groups,
+then supplies only reviewed native Java and XML rule objects through LT's existing
+custom-rules constructor. The existing one-pipeline pool is unchanged. A bounded
+cache retains those rule objects for thirteen locales, not thirteen full pipelines,
+and never contains a writer's dictionary or draft. French `DOUBLER_UNE_CLASSE`
+is not enabled. XML originals remain in `/opt/lt/grove-upstream-rules/`; original
+and modified `Pipeline.java`, the projection and launcher/cache sources remain in
+`/opt/lt/grove-runtime-source/`. `Pipeline.java` is separately SHA-256 pinned in
+the Dockerfile; keep its LGPL notice and upstream source with the modified form.
+The discarded build-time German FSA prototype is not part of the shipped image.
 
 The Linux/amd64 image extracts JNA and Hunspell native libraries from the same
 pinned upstream JARs at build time into read-only `/opt/lt/native` paths. JNA
@@ -34,8 +73,9 @@ runtime unpacking is disabled: do not make `/tmp` executable to load a dictionar
 The private fixture also checks the native Swiss German speller's real correction
 and `ss` orthography under these restrictions. Its bounded synthetic setup retries
 and warm timings are separate from first-request/API latency acceptance. Native
-library availability does not enable new client languages or establish complete
-regional coverage; qualify other architectures and multilingual capacity separately.
+library availability alone does not establish complete regional coverage. The
+regional fixture verifies the bounded profiles, not linguistic accuracy or hosted
+capacity; qualify other architectures and deployment resources separately.
 
 ## Build and refresh the image
 
@@ -62,7 +102,25 @@ The flagged release updates API/worker and checker together, replacing only a co
 
 Publishing an image alone still does not deploy it. Unflagged/operator rollouts retain their stricter existing pin/topology rules. The historical version-specific bootstrap is not reused. `LANGUAGETOOL_URL` stays empty until the post-deploy synthetic and privacy checks below pass; no GitHub checker URL variable is installed by service rollout. Source publication, a saved provider spec and active deployment are separate states. Browser store submissions are independent of checker delivery.
 
-The [production template](../../.do/app.json) has no checker. The flagged release or an independent operator-supplied `--languagetool-digest` can add one private `miniaxolotl/grove-languagetool` component in an existing app. The independent operator path preserves active API/worker digests; the release path coordinates all three. A new checker uses one `apps-s-1vcpu-1gb-fixed` service with `internal_ports: [8081]` and a `/ready` health check, and adds no API URL, global environment, public HTTP port or ingress rule. An existing selected size is not silently changed. App-wide environment variables would be inherited: move configuration to its owning components before staging. Same-app private routing trusts sibling workloads; it does not authenticate each caller as Compose network isolation does not either. See [provider routing](https://docs.digitalocean.com/products/app-platform/how-to/manage-internal-routing/).
+The [production template](../../.do/app.json) has no checker. The flagged release or
+an independent operator-supplied `--languagetool-digest` can add one private
+`miniaxolotl/grove-languagetool` component. The independent path preserves active
+API/worker digests; the release path coordinates all three. A new regional checker
+uses one `apps-s-1vcpu-2gb` service with `internal_ports: [8081]` and a `/ready`
+health check, adding no API URL, global environment, public port or ingress rule.
+Proposals replacing an existing checker image reject unrecognized or smaller
+sizes; they never silently resize it. An API-only release preserves an older
+checker's accepted pin and size. An approved operator resize must happen before
+proposing a regional image for an undersized service.
+
+[Published pricing](https://docs.digitalocean.com/products/app-platform/details/pricing/)
+reviewed 30 November 2026 lists this shared 2 GiB size at **$25/month**, versus
+$10/month for the former 1 GiB fixed template. This is not a quote for the live
+app or permission to change it; inspect the actual proposal and obtain separate
+deployment/cost approval. The source sizing decision authorizes no live mutation.
+App-wide environment would be inherited: move configuration to owning components
+before staging. Same-app private routing trusts sibling workloads, as Compose
+network isolation does. See [provider routing](https://docs.digitalocean.com/products/app-platform/how-to/manage-internal-routing/).
 
 1. Follow the [protected release procedure](../deploy.md#release-and-rollout). Verify the admitted API/worker source and active immutable digest; obtain a separately approved and published checker digest with matching evidence. Retain the previous spec privately. Use a private operator env file, not credentials in command arguments.
 2. Validate the proposal and inspect cost, region, sizing, ingress and all three image identities. Replace the placeholders with **verified** values:

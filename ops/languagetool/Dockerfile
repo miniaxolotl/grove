@@ -11,7 +11,15 @@ RUN mkdir -p native && cd native \
     && jar xf ../libs/hunspell.jar linux-x86-64/libhunspell.so \
     && chmod 0444 com/sun/jna/linux-x86-64/libjnidispatch.so linux-x86-64/libhunspell.so
 COPY GroveServer.java /src/
-RUN javac -proc:none -cp 'languagetool-server.jar:libs/*' -d . /src/GroveServer.java
+COPY GroveRules.java /src/
+COPY GroveSelectedRules.java /src/
+RUN curl --fail --show-error --silent --location --proto '=https' --proto-redir '=https' \
+      --retry 3 --retry-max-time 180 --connect-timeout 10 --max-time 60 \
+      --output /src/Pipeline.java https://raw.githubusercontent.com/languagetool-org/languagetool/v6.8/languagetool-server/src/main/java/org/languagetool/server/Pipeline.java \
+    && echo 'c9af9a3ef26d2ea5d603ebbd58a2e66b2d26f3b482249afcca49fa8a7062841f  /src/Pipeline.java' | sha256sum -c -
+RUN javac -proc:none -d /src /src/GroveRules.java && java -cp /src GroveRules /src/LanguageTool-6.8 /src/Pipeline.java
+RUN javac -proc:none -cp 'languagetool-server.jar:libs/*' -d . /src/Pipeline.java /src/GroveSelectedRules.java /src/GroveServer.java \
+    && cp /src/GroveRules.java /src/GroveSelectedRules.java /src/GroveServer.java grove-runtime-source/
 
 FROM eclipse-temurin:17-jre-noble@sha256:042c05a77eb915684fc8c92cfbbef4fd6f8c24ca7d934d1a7db3543453aaa077
 WORKDIR /opt/lt

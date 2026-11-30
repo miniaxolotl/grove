@@ -7,6 +7,12 @@ export CLERK_PUBLISHABLE_KEY=fixture CLERK_SECRET_KEY=fixture CLERK_ISSUER=fixtu
 export CLERK_WEBHOOK_SIGNING_SECRET=fixture CURSOR_SECRET=fixture LANGUAGETOOL_URL= COMPOSE_PROFILES=
 project="grove-lt-verify-$$"
 compose=(docker compose --env-file /dev/null -p "$project" -f docker-compose.yml)
+# Owned test-only IPAM override for hosts whose automatic Docker pools are full.
+# The privacy/resource assertions below still apply to the resulting service.
+if [[ -n ${GROVE_LT_TEST_NETWORK_FILE:-} ]]; then
+  [[ -f $GROVE_LT_TEST_NETWORK_FILE ]]
+  compose+=(-f "$GROVE_LT_TEST_NETWORK_FILE")
+fi
 if "${compose[@]}" config --services | grep -qx languagetool; then exit 1; fi
 "${compose[@]}" --profile proofing config --services | grep -qx languagetool || { echo 'Missing optional proofing service' >&2; exit 1; }
 compose+=(--profile proofing)
@@ -31,7 +37,7 @@ test -z "$(docker port "$id")"
 test "$(docker network inspect "${project}_proofing" -f '{{.Internal}}')" = true
 docker exec "$id" sh -eu -c '
   test "$(id -u)" != 0
-  test "$(cat /sys/fs/cgroup/memory.max)" = 1073741824
+   test "$(cat /sys/fs/cgroup/memory.max)" = 2147483648
   test "$(cat /sys/fs/cgroup/memory.swap.max)" = 0
   test "$(cat /sys/fs/cgroup/cpu.max)" = "100000 100000"
   test "$(ulimit -c)" = 0
@@ -47,6 +53,9 @@ known
 docker run --rm -i --read-only --log-driver none --network "${project}_proofing" \
   python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e \
   python -I - <ops/languagetool/verify-serial.py
+docker run --rm -i --read-only --log-driver none --network "${project}_proofing" \
+  python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e \
+  python -I - <ops/languagetool/verify-regional.py
 docker exec -i "$id" bash -eu <<'SH'
 url=http://localhost:8081/v2/check
 code() { curl -sS --max-time 8 -o /dev/null -w '%{http_code}' --data "$1" "$url"; }
@@ -72,6 +81,9 @@ known
 docker run --rm -i --read-only --log-driver none --network "${project}_proofing" \
   python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e \
   python -I - <ops/languagetool/verify-native.py
+docker run --rm -i --read-only --log-driver none --network "${project}_proofing" \
+  python:3.13-alpine@sha256:9ef1a599f863231c3d91e941389bfdc4a2d6070557243d54df1a4e57015b960e \
+  python -I - <ops/languagetool/verify-regional.py
 test -z "$(docker logs "$id" 2>&1)"
 checked_image=$(docker inspect -f '{{.Image}}' "$id")
 bash ops/languagetool/test-cold-start.sh "$checked_image"

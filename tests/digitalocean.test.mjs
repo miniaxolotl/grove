@@ -551,7 +551,7 @@ test("only an explicit LT digest adds the private component, never an API URL", 
   assert.equal(lt.health_check.http_path, "/ready");
   assert.equal(lt.health_check.initial_delay_seconds, 180);
   assert.equal(lt.instance_count, 1);
-  assert.equal(lt.instance_size_slug, "apps-s-1vcpu-1gb-fixed");
+  assert.equal(lt.instance_size_slug, "apps-s-1vcpu-2gb");
   assert(!lt.envs && !lt.http_port && !lt.routes);
   assert(!JSON.stringify(next).includes("LANGUAGETOOL_URL"));
   assert.deepEqual(next.ingress, initial.ingress);

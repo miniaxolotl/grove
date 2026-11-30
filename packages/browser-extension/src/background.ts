@@ -707,9 +707,7 @@ async function enhancedWriting(
     )
       return message.kind === "writingEnhancedEligible" ? false : null;
     if (message.kind === "writingEnhancedEligible")
-      return (
-        (await writing.read(identity.accountId)).settings.locale === "en-US"
-      );
+      return (await writing.read(identity.accountId)).settings.locale !== null;
     const input = proofingCheckSchema.parse(message.payload.input);
     z.uuid().parse(message.payload.id);
     const before = await writing.read(identity.accountId);
@@ -725,13 +723,16 @@ async function enhancedWriting(
         proofingSettingsPending.get(key)?.writing ||
         !(await preferences()).enabled ||
         !settings.enabled ||
-        settings.locale !== "en-US" ||
+        settings.locale === null ||
         (mode === "automatic" && !settings.automatic)
       )
         throw new Error("Writing checks are paused.");
       return settings;
     };
     const settings = await allowed();
+    // The authenticated background, never a page payload, chooses the locale.
+    if (settings.locale === "en-US") delete input.locale;
+    else input.locale = settings.locale ?? undefined;
     // Page code cannot override the user's disabled rules.
     for (const rule of Object.keys(input.rules) as (keyof typeof input.rules)[])
       input.rules[rule] =

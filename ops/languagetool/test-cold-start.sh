@@ -4,7 +4,7 @@
 set -euo pipefail
 image=${1:?Pass the checker image to test}
 id=$(docker run -d --network none --read-only --log-driver local \
-  --memory 1g --memory-swap 1g --cpus .25 \
+  --memory 2g --memory-swap 2g --cpus .25 \
   --tmpfs /tmp:rw,nosuid,nodev,noexec,size=32m "$image")
 trap 'docker rm -f "$id" >/dev/null' EXIT
 ready=false
@@ -20,4 +20,4 @@ done
 [[ $ready == true ]] || { echo 'Cold checker did not reach genuine readiness under constrained CPU' >&2; exit 1; }
 test -z "$(docker logs "$id" 2>&1)"
 test -z "$(docker diff "$id")"
-echo 'Real cold checker: known-correction readiness at 0.25 CPU, 1 GiB, zero output and no writable changes passed.'
+echo 'Real cold checker: regional known-correction readiness at 0.25 CPU, 2 GiB, zero output and no writable changes passed.'

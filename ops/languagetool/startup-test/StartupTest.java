@@ -22,6 +22,7 @@ public final class StartupTest {
   public static void main(String[] args) throws Exception {
     coldCheckCanRecover();
     failedChecksNeverBecomeReady();
+    regionalFailureNeverBecomesReady();
     System.out.println("Startup recovery and fail-closed readiness passed.");
   }
 
@@ -64,7 +65,7 @@ public final class StartupTest {
         Thread.sleep(25);
       }
       if (!healthy) throw new AssertionError("Cold startup exited after a transient first-check failure instead of retrying");
-      if (!Files.readString(count).equals("2")) throw new AssertionError("Readiness must follow exactly one failed and one successful synthetic check");
+      if (!Files.readString(count).equals("15")) throw new AssertionError("Readiness must follow recovery and all thirteen regional spelling probes");
     } finally { stop(child); Files.deleteIfExists(count); }
   }
 
@@ -81,6 +82,20 @@ public final class StartupTest {
       if (child.exitValue() == 0) throw new AssertionError("Permanent startup failure did not fail closed");
       int requests = Integer.parseInt(Files.readString(count));
       if (requests < 1 || requests > 3) throw new AssertionError("Unexpected startup attempt bound");
+    } finally { stop(child); Files.deleteIfExists(count); }
+  }
+
+  private static void regionalFailureNeverBecomesReady() throws Exception {
+    Path count = Files.createTempFile("lt-regional-start-", ".count");
+    Process child = start("regional-failed", count);
+    try {
+      long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+      while (child.isAlive() && System.nanoTime() < deadline) {
+        if (ready()) throw new AssertionError("A failed regional probe became ready");
+        Thread.sleep(25);
+      }
+      if (child.isAlive() || child.exitValue() == 0) throw new AssertionError("Regional failure did not stop startup");
+      if (!Files.readString(count).equals("16")) throw new AssertionError("The final regional probe must be bounded to three attempts");
     } finally { stop(child); Files.deleteIfExists(count); }
   }
 }
@@ -116,12 +131,21 @@ class HTTPServer {
   public void run() { server.start(); }
 
   private void check(HttpExchange exchange) throws IOException {
-    exchange.getRequestBody().readAllBytes();
+    String input = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+    java.util.Map<String, String> form = new java.util.HashMap<>();
+    for (String pair : input.split("&")) {
+      String[] parts = pair.split("=", 2);
+      if (parts.length == 2) form.put(parts[0], java.net.URLDecoder.decode(parts[1], StandardCharsets.UTF_8));
+    }
     checks++;
     Files.writeString(Path.of(System.getProperty("fixture.count")), String.valueOf(checks));
-    boolean success = System.getProperty("fixture.mode").equals("cold") && checks > 1;
+    String mode = System.getProperty("fixture.mode");
+    String locale = form.get("language");
+    boolean success = mode.equals("cold") ? checks > 1 : mode.equals("regional-failed") && !"de-CH".equals(locale);
+    String rule = form.get("enabledRules").split(",")[0];
+    String replacement = rule.equals("EN_A_VS_AN") ? "an" : locale.startsWith("fr-") ? "ordinateur" : locale.startsWith("de-") ? "Computer" : locale.equals("en-US") ? "color" : "colour";
     byte[] body = (success
-        ? "{\"software\":{\"version\":\"6.8\"},\"matches\":[{\"rule\":{\"id\":\"EN_A_VS_AN\"},\"replacements\":[{\"value\":\"an\"}]}]}"
+        ? "{\"software\":{\"version\":\"6.8\"},\"matches\":[{\"rule\":{\"id\":\"" + rule + "\"},\"replacements\":[{\"value\":\"" + replacement + "\"}]}]}"
         : "{\"error\":\"synthetic cold-check timeout\"}").getBytes(StandardCharsets.UTF_8);
     exchange.getResponseHeaders().set("Content-Type", "application/json");
     exchange.sendResponseHeaders(success ? 200 : 503, body.length);

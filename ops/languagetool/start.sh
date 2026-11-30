@@ -4,7 +4,13 @@
 exec >/dev/null 2>&1
 set -eu
 ulimit -c 0
-exec java -Xms64m -Xmx512m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 \
+# Fail before Java or readiness on an undersized cgroup. Unlimited/missing
+# cgroups are permitted for an operator-run host, not claimed as a resource cap.
+if [ -r /sys/fs/cgroup/memory.max ]; then
+  limit=$(cat /sys/fs/cgroup/memory.max)
+  [ "$limit" = max ] || [ "$limit" -ge 2147483648 ] || exit 1
+fi
+exec java -Xms64m -Xmx1024m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 \
   -XX:+DisableAttachMechanism -XX:-UsePerfData -XX:-HeapDumpOnOutOfMemoryError \
   -XX:+ExitOnOutOfMemoryError -XX:-CreateCoredumpOnCrash -XX:ErrorFile=/dev/null \
   -Djava.awt.headless=true -Duser.home=/nonexistent -Djava.io.tmpdir=/tmp \
