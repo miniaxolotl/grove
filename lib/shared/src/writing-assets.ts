@@ -48,6 +48,18 @@ async function verify(
     throw unavailable();
 }
 
+/** Validate the exact bytes that the WASM glue will instantiate, not a second
+ * request or a URL's name. A cached older binary must fail closed. */
+export async function verifyHarperResponse(response: Response) {
+  if (!response.ok || !response.body) throw unavailable();
+  const expected = manifest.binaries[0];
+  const bytes = await boundedBytes(response.body, expected.bytes);
+  await verify(bytes, expected);
+  return new Response(bytes, {
+    headers: { "Content-Type": "application/wasm" },
+  });
+}
+
 /** No caller-supplied asset paths. Only versioned first-party bundled files. */
 export async function loadSpellingDictionary(
   key: SpellingDictionaryKey,

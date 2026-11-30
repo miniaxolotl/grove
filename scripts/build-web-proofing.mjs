@@ -22,6 +22,7 @@ await Promise.all([
     define: { process: "undefined" },
     // Use the Markdown entity decoder for workers (the browser decoder needs document).
     conditions: ["worker"],
+    inject: [join(root, "lib/shared/src/writing-web-asset.ts")],
     outfile: join(output, "worker.js"),
   }),
   copyFile(

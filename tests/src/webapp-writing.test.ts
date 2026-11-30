@@ -41,11 +41,18 @@ test("webapp writing settings expose shared defaults without a browser window", 
   assert.equal(typeof settings.subscribeWritingSettings, "function");
 });
 
-test("web v1 saves remain readable by old tabs and reject un-migrated locale writes", async () => {
+test("web guards remain readable by old tabs and invalid saved locales pause", async () => {
   const settings =
     await import("../../packages/website/src/lib/writing/settings.ts");
   const oldWindow = Reflect.get(globalThis, "window");
   const oldStorage = Reflect.get(globalThis, "localStorage");
+  const oldNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: {
+      locks: { request: async (_name: string, run: () => unknown) => run() },
+    },
+  });
   const values = new Map<string, string>();
   Reflect.set(globalThis, "window", { dispatchEvent() {} });
   Reflect.set(globalThis, "localStorage", {
@@ -53,28 +60,35 @@ test("web v1 saves remain readable by old tabs and reject un-migrated locale wri
     setItem: (key: string, value: string) => values.set(key, value),
   });
   try {
-    settings.saveWritingSettings({ enabled: false });
+    await settings.saveWritingSettings({ enabled: false });
     const saved = JSON.parse(values.get("grove.writing.settings.v1")!);
     assert.equal(legacyWritingSettingsSchema.parse(saved).enabled, false);
-    assert.throws(
+    await assert.rejects(
       () => settings.saveWritingSettings({ locale: "fr-CA" }),
-      /language|region|upgrade/i,
+      /older|tabs/i,
     );
     values.set(
-      "grove.writing.settings.v1",
+      "grove.writing.settings.v2",
       JSON.stringify({
-        ...saved,
-        locale: "fr-UNKNOWN",
-        enabled: true,
-        words: ["Axolotl"],
+        ...JSON.parse(values.get("grove.writing.settings.v2")!),
+        model: {
+          ...JSON.parse(values.get("grove.writing.settings.v2")!).model,
+          locale: "fr-UNKNOWN",
+          words: { en: ["Axolotl"], fr: [], de: [] },
+        },
       }),
     );
     const paused = settings.loadWritingSettings();
     assert.equal(paused.enabled, false);
     assert.equal(paused.locale, null);
-    assert.deepEqual(paused.words, ["Axolotl"]);
+    assert.deepEqual(settings.loadWritingPreferences().record.words.en, [
+      "Axolotl",
+    ]);
   } finally {
     Reflect.set(globalThis, "window", oldWindow);
     Reflect.set(globalThis, "localStorage", oldStorage);
+    if (oldNavigator)
+      Object.defineProperty(globalThis, "navigator", oldNavigator);
+    else Reflect.deleteProperty(globalThis, "navigator");
   }
 });

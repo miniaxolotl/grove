@@ -2,6 +2,7 @@ import {
   writingAssetRevision,
   writingDictionaryAssets,
   writingHarperBytes,
+  verifyHarperResponse,
 } from "@lib/shared/writing-assets";
 
 // esbuild binds worker-local fetch to this loader. In Firefox's
@@ -20,7 +21,7 @@ export function fetch(
   ].map((path) => new URL(path, globalThis.location.href).href);
   if (!allowed.includes(asset))
     return Promise.reject(new Error("Expected a packaged writing asset."));
-  return new Promise((resolve, reject) => {
+  return new Promise<Response>((resolve, reject) => {
     const request = new XMLHttpRequest();
     if (options?.signal?.aborted) {
       reject(new Error("Local asset loading stopped."));
@@ -59,5 +60,7 @@ export function fetch(
       reject(new Error("Cannot read the packaged writing asset."));
     };
     request.send();
-  });
+  }).then((response) =>
+    asset.endsWith("/harper.wasm") ? verifyHarperResponse(response) : response,
+  );
 }

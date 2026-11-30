@@ -28,6 +28,87 @@ async function workspace(page: Page, initial: ProofingConsent, content = text) {
   return writes;
 }
 
+test("French enhanced-only grammar sends the selected locale without an empty local success", async ({
+  page,
+}) => {
+  await workspace(
+    page,
+    { enabled: true, automatic: false },
+    "Il sont heureux.",
+  );
+  await page.route("**/api/grove/admin", (route) =>
+    route.fulfill({ json: { success: true, data: { role: "member" } } }),
+  );
+  const bodies: ProofingCheck[] = [];
+  await page.route("**/api/grove/proofing/check", async (route) => {
+    const body: ProofingCheck = route.request().postDataJSON();
+    bodies.push(body);
+    await route.fulfill({
+      json: {
+        revision: body.revision,
+        complete: true,
+        issues: [
+          {
+            id: "agreement:0:7",
+            rule: "agreement",
+            message: "agreement",
+            original: "Il sont",
+            from: 0,
+            to: 7,
+            replacements: ["Ils sont"],
+          },
+        ],
+      },
+    });
+  });
+  page.on("dialog", (dialog) => dialog.accept());
+  await page.goto(`${base}/app/settings`);
+  await page.getByLabel("Writing language", { exact: true }).selectOption("fr");
+  await page.getByLabel("Region", { exact: true }).selectOption("fr-CA");
+  const spelling = page.getByRole("checkbox", {
+    name: "Spelling",
+    exact: true,
+  });
+  await spelling.click();
+  await expect(spelling).not.toBeChecked();
+  await page.goto(editorUrl);
+  await expect(check(page)).toBeVisible();
+  await page
+    .locator(".editor-heading")
+    .getByRole("button", { name: "Spelling and grammar", exact: true })
+    .click();
+  await expect(
+    page.getByText(
+      "On-device spelling is off. Grammar needs Enhanced grammar.",
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(
+    page.getByText(/No on-device spelling issues found/),
+  ).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  expect(bodies).toHaveLength(0);
+  await check(page).click();
+  const mark = editor(page)
+    .locator(".grove-writing-grammar")
+    .filter({ hasText: /^Il sont$/ });
+  await expect(mark).toHaveCount(1);
+  expect(bodies).toHaveLength(1);
+  expect(bodies[0].locale).toBe("fr-CA");
+  expect(bodies[0].rules.spelling).toBe(false);
+  await mark.click();
+  await expect(
+    page.getByText("Check agreement between these words.", { exact: true }),
+  ).toBeVisible();
+  await page
+    .getByRole("dialog", { name: /Writing suggestion/ })
+    .getByRole("button", { name: "Ils sont", exact: true })
+    .click();
+  await expect(editor(page)).toContainText("Ils sont heureux.");
+  await editor(page).press("Control+z");
+  await expect(editor(page)).toContainText("Il sont heureux.");
+});
+
 test("an unavailable installation never sends a paragraph under an earlier grant", async ({
   page,
 }) => {

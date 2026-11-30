@@ -13,7 +13,7 @@ test("a warm guest worker stays manual and checks offline without sending prose"
       transfers.push(request.url());
   });
   await page.goto("/writing");
-  const input = page.getByRole("textbox", { name: "English text" });
+  const input = page.getByRole("textbox", { name: "Text to check" });
   const submit = page.getByRole("button", { name: "Check writing" });
   await input.fill("The notebook is ready.");
   expect(page.workers()).toHaveLength(0);
@@ -46,7 +46,7 @@ test("checks just the misspelled component of a technical note", async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/writing");
   await page
-    .getByRole("textbox", { name: "English text" })
+    .getByRole("textbox", { name: "Text to check" })
     .fill("Watchlist: the serializer writes to a read-onyl datastore.");
   await page.getByRole("button", { name: "Check writing" }).click();
   await expect(
@@ -64,7 +64,7 @@ test("Watchlist is accepted while a nearby typo is still identified", async ({
 }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/writing");
-  const input = page.getByRole("textbox", { name: "English text" });
+  const input = page.getByRole("textbox", { name: "Text to check" });
   await input.fill(
     "Watchlist\nAdd this film to the watchlist. Share both watchlists with teh team.",
   );
@@ -87,11 +87,11 @@ for (const width of [320, 390, 1440]) {
       height: width === 320 ? 750 : width === 390 ? 844 : 900,
     });
     await page.goto("/writing");
-    const input = page.getByRole("textbox", { name: "English text" });
+    const input = page.getByRole("textbox", { name: "Text to check" });
     await input.fill("Please bring the the notebok.");
     await input.press("Tab");
     const submit = page.getByRole("button", { name: "Check writing" });
-    const status = page.locator(".guest-writing-form").getByRole("status");
+    const status = page.locator(".guest-writing-form > p[role='status']").last();
     await expect(submit).toBeFocused();
     await page.keyboard.press("Enter");
     // Worker startup has the same bounded budget as the webapp writing checks.

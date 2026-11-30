@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef } from "react";
 import type { EditorView } from "@codemirror/view";
 import {
-  englishMessages,
+  writingMessage,
   type WritingIssue,
 } from "@lib/shared/writing-settings";
 import { similarWritingIssues } from "@/lib/writing/editor-checks";
@@ -144,15 +144,19 @@ export function WritingSuggestions({
       ) : (
         <>
           <p className="text-muted grove-writing-review-help">
-            On-device English checks. Similar actions affect existing matching
-            issues only.
+            {proofing.localGrammar
+              ? "On-device spelling and basic grammar."
+              : "On-device spelling; enhanced grammar is separate."}{" "}
+            Similar actions affect existing matching issues only.
           </p>
           {proofing.enhancedStatus && (
             <p role="status">{proofing.enhancedStatus}</p>
           )}
           {issues.length === 0 && status === "ready" && (
             <p>
-              No issues found by spelling and basic grammar checks. This is not
+              {proofing.localGrammar
+                ? "No issues found by spelling and basic grammar checks. This is not"
+                : "No on-device spelling issues found. This is not"}{" "}
               a complete grammar guarantee.
             </p>
           )}
@@ -195,7 +199,9 @@ export function WritingSuggestions({
                       {source.slice(issue.to, contextTo)}
                       {contextTo < (line?.to ?? source.length) ? "…" : ""}
                     </p>
-                    <p>{englishMessages[issue.message]}</p>
+                    <p>
+                      {writingMessage(issue.message, proofing.settings.locale)}
+                    </p>
                     <IssueReplacements
                       issue={issue}
                       issues={issues}

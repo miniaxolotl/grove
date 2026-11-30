@@ -242,6 +242,17 @@ export const englishMessages = {
   plurals: "Plural acronyms don’t need an apostrophe.",
   confusion: "This wording is a common mix-up.",
 } as const;
+export function writingMessage(
+  message: keyof typeof englishMessages,
+  locale: unknown,
+) {
+  if (
+    resolveWritingLocale(locale)?.language !== "en" &&
+    message === "agreement"
+  )
+    return "Check agreement between these words.";
+  return englishMessages[message];
+}
 export type WritingIssue = {
   id: string;
   rule: WritingRule | "spelling";

@@ -34,8 +34,8 @@
       <section id="welcome" hidden aria-labelledby="welcome-title">
         <h1 id="welcome-title">Spelling and grammar</h1>
         <p class="muted">
-          Grove checks English as you write in supported text fields. Local
-          checks work without an account.
+          Grove checks writing in supported text fields. Local checks work
+          without an account.
         </p>
         <button id="open-writing-settings" type="button">
           Writing settings
@@ -167,7 +167,7 @@
             Writing settings
           </button>
         </div>
-        <p id="writing-scope" class="muted small">This field (English)</p>
+        <p id="writing-scope" class="muted small">This field</p>
         <div id="writing-site-review"></div>
         <p id="writing-site-status" class="feedback small" role="status"></p>
       </section>
@@ -181,9 +181,27 @@
         <section class="settings-section" aria-label="Writing settings">
           <details id="writing-settings" open>
             <summary>
-              Writing checks <span class="muted small">English</span>
+              Writing checks
+              <span id="writing-locale-label" class="muted small"
+                >English · United States</span
+              >
             </summary>
             <div id="writing-controls" class="field-stack">
+              <div class="writing-locale-fields">
+                <label
+                  >Writing language<select id="writing-language">
+                    <option value="en">English</option>
+                    <option value="fr">French</option>
+                    <option value="de">German</option>
+                  </select></label
+                >
+                <label>Region<select id="writing-region"></select></label>
+              </div>
+              <p
+                id="writing-capabilities"
+                class="muted small"
+                role="status"
+              ></p>
               <label class="writing-option"
                 ><span>Check writing everywhere</span
                 ><input id="writing-enabled" type="checkbox" role="switch"
@@ -211,7 +229,7 @@
               <details>
                 <summary>Personal dictionary</summary>
                 <form id="writing-word-form">
-                  <label for="writing-word">Add an English word</label>
+                  <label for="writing-word">Add a word in this language</label>
                   <div class="joined">
                     <input
                       id="writing-word"

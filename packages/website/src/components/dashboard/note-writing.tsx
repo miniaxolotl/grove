@@ -11,13 +11,14 @@ import {
 import type { EditorView, ViewUpdate } from "@codemirror/view";
 import {
   dictionaryWordKey,
-  englishMessages,
+  writingMessage,
   personalWordLimit,
   type WritingIssue,
   type WritingPatch,
   type WritingSettings,
 } from "@lib/shared/writing-settings";
 import { isolateHistory } from "@codemirror/commands";
+import { resolveWritingLocale } from "@lib/shared/writing-locales";
 import { openWritingChecker } from "@/lib/writing/harper";
 import { useEnhancedConsent } from "@/lib/writing/enhanced";
 import {
@@ -30,6 +31,8 @@ import {
   NATIVE_WRITING_ATTRIBUTE,
   saveWritingSettings,
   subscribeWritingSettings,
+  changeWritingSettings,
+  defaultWritingSettings,
 } from "@/lib/writing/settings";
 import { setWritingIssues } from "@/lib/writing/proofing";
 
@@ -47,13 +50,16 @@ export function useWritingProofing(
     noteId,
   }: { disabled?: boolean; preview?: boolean; noteId?: string },
 ) {
-  const [settings, setSettings] =
-    useState<WritingSettings>(loadWritingSettings);
+  const [settings, setSettings] = useState<WritingSettings>(
+    defaultWritingSettings,
+  );
   const [result, setResult] = useState<CheckState>(blank);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [hydrated, setHydrated] = useState(false);
   const active =
+    hydrated &&
     !preview &&
     !disabled &&
     settings.enabled &&
@@ -67,6 +73,7 @@ export function useWritingProofing(
   const worker = useRef<ReturnType<typeof openWritingChecker> | null>(null);
   const controller = useRef<EditorChecks | null>(null);
   const ignored = useRef<WritingIssue[]>([]);
+  const ignoredLocale = useRef(settings.locale);
   useLayoutEffect(() => {
     ignored.current = [];
     return () => {
@@ -76,6 +83,12 @@ export function useWritingProofing(
   }, [view, noteId]);
   useLayoutEffect(() => {
     if (!active || !view) return;
+    if (ignoredLocale.current !== settings.locale) {
+      ignored.current = [];
+      ignoredLocale.current = settings.locale;
+      setSelectedId(null);
+      setResult(blank);
+    }
     const checks = new EditorChecks(
       view,
       settings,
@@ -90,10 +103,14 @@ export function useWritingProofing(
       controller.current = null;
     };
   }, [active, view, settings, grant, request, current, noteId]);
-  useEffect(
-    () => subscribeWritingSettings(() => setSettings(loadWritingSettings())),
-    [],
-  );
+  useEffect(() => {
+    const refresh = () => {
+      setSettings(loadWritingSettings());
+      setHydrated(true);
+    };
+    refresh();
+    return subscribeWritingSettings(refresh);
+  }, []);
   useEffect(() => {
     if (!view) return;
     // Preserve first-party ownership even when the writer opts out.
@@ -148,11 +165,11 @@ export function useWritingProofing(
     similar = false,
     focus = true,
   ) => {
-    const changes = controller.current?.replacementChanges(
-      issue,
-      replacement,
-      similar,
-    );
+    const currentSettings =
+      JSON.stringify(loadWritingSettings()) === JSON.stringify(settings);
+    const changes =
+      currentSettings &&
+      controller.current?.replacementChanges(issue, replacement, similar);
     if (!view || !changes) {
       setNotice("Writing changed. Check again before applying.");
       return false;
@@ -170,9 +187,12 @@ export function useWritingProofing(
     setSelectedId(null);
     return true;
   };
-  const updateSettings = (patch: WritingPatch) =>
-    setSettings(saveWritingSettings(patch));
-  const addWord = (word: string) => {
+  const updateSettings = (patch: WritingPatch) => {
+    void saveWritingSettings(patch).then(setSettings, () =>
+      setNotice("Not saved. Try again."),
+    );
+  };
+  const addWord = async (word: string) => {
     const { words } = loadWritingSettings();
     if (words.some((w) => dictionaryWordKey(w) === dictionaryWordKey(word)))
       return;
@@ -180,8 +200,14 @@ export function useWritingProofing(
       setNotice("Dictionary full. Remove a word in Writing settings first.");
       return;
     }
-    updateSettings({ words: [...words, word] });
-    setSelectedId(null);
+    try {
+      setSettings(await changeWritingSettings({ addWord: word }));
+      setSelectedId(null);
+    } catch {
+      setNotice(
+        "Couldn’t add that word. Check dictionary space in Writing settings.",
+      );
+    }
   };
   const onUpdate = useCallback((update: ViewUpdate) => {
     controller.current?.change(update);
@@ -189,6 +215,7 @@ export function useWritingProofing(
   }, []);
   return {
     settings,
+    localGrammar: !!resolveWritingLocale(settings.locale)?.localGrammar,
     updateSettings,
     selected,
     selectIssue: setSelectedId,
@@ -323,7 +350,7 @@ export function WritingIssueCard({
           ×
         </button>
       </header>
-      <p>{englishMessages[issue.message] ?? issue.message}</p>
+      <p>{writingMessage(issue.message, loadWritingSettings().locale)}</p>
       {alternatives.length > 0 ? (
         <div className="grove-writing-replacements">
           {alternatives.map((replacement) => (
@@ -399,7 +426,7 @@ export function WritingStatusButton({
       type="button"
       className="grove-writing-status"
       onClick={onOpen}
-      title="Spelling and basic grammar · Alt+Enter"
+      title="Writing suggestions · Alt+Enter"
     >
       {count} suggestion{count === 1 ? "" : "s"}
     </button>

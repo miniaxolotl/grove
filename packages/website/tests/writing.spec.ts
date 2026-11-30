@@ -24,8 +24,9 @@ test("pausing writing assistance keeps saved child preferences and resumes them 
     name: "Basic grammar",
     exact: true,
   });
-  await spelling.uncheck();
-  await master.uncheck();
+  await spelling.click();
+  await expect(spelling).not.toBeChecked();
+  await master.click();
   await expect(
     page.getByText("Checks paused. Your saved choices are kept.", {
       exact: true,
@@ -35,7 +36,8 @@ test("pausing writing assistance keeps saved child preferences and resumes them 
   await expect(grammar).toBeChecked();
   await expect(spelling).toBeDisabled();
   await expect(grammar).toBeDisabled();
-  await master.check();
+  await master.click();
+  await expect(master).toBeChecked();
   await expect(spelling).toBeEnabled();
   await expect(spelling).not.toBeChecked();
   await expect(grammar).toBeChecked();
@@ -541,7 +543,10 @@ for (const width of [1440, 390]) {
         page.getByRole("heading", { name: "Writing", exact: true }),
       ).toBeVisible();
       await page.screenshot({ path: info.outputPath("writing-settings.png") });
-      await page.getByLabel("Spelling", { exact: true }).uncheck();
+      await page.getByLabel("Spelling", { exact: true }).click();
+      await expect(
+        page.getByLabel("Spelling", { exact: true }),
+      ).not.toBeChecked();
       await page.goto(`${base}/app/memories/${draft.id}?mode=edit`);
       await expect(editor).toBeVisible();
       await expect(

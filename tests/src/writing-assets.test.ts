@@ -3,6 +3,33 @@ import { test } from "node:test";
 import { readFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import manifest from "../../lib/shared/data/writing/manifest.json" with { type: "json" };
+import * as assets from "../../lib/shared/src/writing-assets.ts";
+
+test("Harper rejects stale or truncated runtime bytes before instantiation", async () => {
+  const binary = await readFile(
+    new URL(
+      "../../lib/shared/node_modules/harper.js/dist/harper_wasm_slim_bg.wasm",
+      import.meta.url,
+    ),
+  );
+  assert.equal(typeof assets.verifyHarperResponse, "function");
+  const response = await assets.verifyHarperResponse(new Response(binary));
+  assert.equal(response.headers.get("Content-Type"), "application/wasm");
+  assert.deepEqual(
+    new Uint8Array(await response.arrayBuffer()),
+    new Uint8Array(binary),
+  );
+  await assert.rejects(
+    assets.verifyHarperResponse(new Response(binary.subarray(1))),
+    /unavailable/i,
+  );
+  const stale = Buffer.from(binary);
+  stale[stale.length - 1] ^= 1;
+  await assert.rejects(
+    assets.verifyHarperResponse(new Response(stale)),
+    /unavailable/i,
+  );
+});
 
 const root = new URL("../../lib/shared/data/writing/", import.meta.url);
 

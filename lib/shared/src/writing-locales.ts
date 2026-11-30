@@ -24,6 +24,7 @@ export const writingLocales = Object.freeze(
     Object.freeze({
       locale,
       language,
+      languageName: { en: "English", fr: "French", de: "German" }[language],
       region,
       harperDialect,
       dictionary:

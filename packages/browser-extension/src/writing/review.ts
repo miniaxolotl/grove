@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { englishMessages, type WritingIssue } from "./core.ts";
+import {
+  writingMessage,
+  type WritingIssue,
+  type WritingLocale,
+} from "./core.ts";
 
 export type ReviewState = {
   editorId: string;
@@ -9,6 +13,8 @@ export type ReviewState = {
   canApply: boolean;
   spelling: boolean;
   grammar: boolean;
+  spellingOnly?: boolean;
+  locale?: WritingLocale | null;
   issues: (WritingIssue & { before?: string; after?: string })[];
   feedback?: string;
   site?: string;
@@ -32,7 +38,8 @@ export function reviewSummary(state: ReviewState) {
   if (state.phase === "failed") return "Check failed";
   if (state.phase !== "ready") return "Check writing";
   if (!state.complete && !state.issues.length) return "Partly checked";
-  if (!state.issues.length) return "No issues found";
+  if (!state.issues.length)
+    return state.spellingOnly ? "No spelling issues found" : "No issues found";
   return `${state.issues.length}${state.complete ? "" : "+"} issue${state.issues.length === 1 ? "" : "s"}`;
 }
 export const reviewStyle = `
@@ -380,7 +387,10 @@ export class WritingReview {
       }
       const explanation = document.createElement("p");
       explanation.className = "issue-explanation";
-      explanation.textContent = englishMessages[issue.message];
+      explanation.textContent = writingMessage(
+        issue.message,
+        state?.locale ?? "en-US",
+      );
       const actions = document.createElement("div");
       actions.className = "issue-actions";
       actions.append(
@@ -438,7 +448,9 @@ export class WritingReview {
           : state.phase === "ready"
             ? state.complete
               ? this.filter === "all"
-                ? "No issues found."
+                ? state.spellingOnly
+                  ? "No on-device spelling issues found. Grammar is checked separately."
+                  : "No issues found."
                 : `No ${this.filter} issues.`
               : "No issues in the checked portion. More text is unchecked."
             : state.phase === "paused"

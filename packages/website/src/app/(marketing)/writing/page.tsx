@@ -4,7 +4,7 @@ import { pageMetadata } from "@/lib/metadata";
 
 export const metadata = pageMetadata(
   "Spelling and grammar checker",
-  "Check English spelling and grammar in your browser without an account.",
+  "Check regional English, French and German spelling in your browser without an account.",
   "/writing",
 );
 
@@ -13,7 +13,7 @@ export default function WritingPage() {
     <main id="main" className="page-container setup-page setup-intro">
       <h1 className="setup-heading">Check your writing</h1>
       <p>
-        Check English spelling and basic grammar. Your text stays in this tab
+        Check regional English, French and German spelling. Basic grammar is available for US, Canadian, British and Australian English. Your text stays in this tab
         and isn’t saved.
       </p>
       <GuestWritingCheck />
