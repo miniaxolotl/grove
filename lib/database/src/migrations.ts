@@ -1,4 +1,5 @@
 import type { Knex } from "knex";
+import { speechCutover } from "./speech-cutover-migration.ts";
 import { browserProofing } from "./browser-proofing-migration.ts";
 import { lifecycleReconciliation } from "./lifecycle-migration.ts";
 import { noteCapacity } from "./note-capacity-migration.ts";
@@ -307,6 +308,7 @@ export const migrations = [
   noteOrder,
   shareNavigation,
   browserProofing,
+  speechCutover,
 ];
 
 export const migrationSource: Knex.MigrationSource<

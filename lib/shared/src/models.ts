@@ -234,7 +234,11 @@ export type ModelSettings = {
   credentials: Record<ModelRole, boolean>;
   profiles: Record<ModelRole, string | null>;
 };
-export type Usage = { inputTokens: number; outputTokens: number };
+export type Usage = {
+  inputTokens: number;
+  outputTokens: number;
+  reasoningTokens?: number;
+};
 export const modelUpdateSchema = z
   .object({
     expectedVersion: z.number().int().min(0),

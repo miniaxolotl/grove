@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { httpFailure, InferenceError } from "./failures.ts";
+export { InferenceError, type ProviderFailure } from "./failures.ts";
 export {
   selectGenerationRoute,
   type GenerationRouteAssessment,
@@ -8,6 +10,7 @@ export {
 export { mp3DurationMs } from "./audio-duration.ts";
 export {
   createOpenAiSpeech,
+  createMiMoSpeech,
   createMiniMaxSpeech,
   miniMaxSpeechVoices,
   type SpeechProviders,
@@ -138,16 +141,6 @@ async function observeModel<T>(
   }
 }
 
-export class InferenceError extends Error {
-  constructor(
-    readonly code: string,
-    readonly retryable = true,
-    readonly stage?: "response_json" | "response_schema",
-    readonly field?: string,
-  ) {
-    super(code);
-  }
-}
 export function profileId(role: string, config: object) {
   const sorted = JSON.stringify(config, Object.keys(config).sort());
   return `${role}-${createHash("sha256").update(sorted).digest("hex").slice(0, 24)}`;
@@ -160,13 +153,16 @@ export function normalize(vector: number[], dimensions: number) {
     throw new InferenceError("invalid_embedding", false);
   return vector.map((n) => n / norm);
 }
-const tokenCount = z.number().int().nonnegative().catch(0);
+const tokenCount = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const usageSchema = z
   .object({
     prompt_tokens: tokenCount.optional(),
     completion_tokens: tokenCount.optional(),
     input_tokens: tokenCount.optional(),
     output_tokens: tokenCount.optional(),
+    completion_tokens_details: z
+      .object({ reasoning_tokens: tokenCount.optional() })
+      .optional(),
   })
   .passthrough();
 function reportUsage(body: unknown, options?: InferenceOptions) {
@@ -176,6 +172,11 @@ function reportUsage(body: unknown, options?: InferenceOptions) {
     options?.onUsage?.({
       inputTokens: usage.prompt_tokens ?? usage.input_tokens ?? 0,
       outputTokens: usage.completion_tokens ?? usage.output_tokens ?? 0,
+      ...(usage.completion_tokens_details?.reasoning_tokens === undefined
+        ? {}
+        : {
+            reasoningTokens: usage.completion_tokens_details.reasoning_tokens,
+          }),
     });
   }
 }
@@ -185,6 +186,18 @@ async function request(
   body: object,
   options?: InferenceOptions,
 ) {
+  if (options?.signal?.aborted)
+    throw new InferenceError(
+      "provider_cancelled",
+      false,
+      undefined,
+      undefined,
+      {
+        scope: "none",
+        acceptance: "rejected",
+        retryAfterMs: null,
+      },
+    );
   const signal = AbortSignal.any([
     AbortSignal.timeout(config.timeoutMs),
     ...(options?.signal ? [options.signal] : []),
@@ -205,17 +218,7 @@ async function request(
         body: JSON.stringify(body),
       },
     );
-    if (!response.ok) {
-      await response.body?.cancel();
-      throw new InferenceError(
-        response.status === 429
-          ? "provider_rate_limited"
-          : response.status === 401 || response.status === 403
-            ? "provider_authentication"
-            : "provider_unavailable",
-        response.status === 429 || response.status >= 500,
-      );
-    }
+    if (!response.ok) throw await httpFailure(response);
     // Bound streaming bodies too; Content-Length alone is not a trustworthy limit.
     const reader = response.body?.getReader();
     if (!reader) throw new InferenceError("provider_empty_response");
@@ -239,7 +242,19 @@ async function request(
   } catch (error) {
     if (error instanceof InferenceError) throw error;
     throw new InferenceError(
-      signal.aborted ? "provider_timeout" : "provider_invalid_response",
+      options?.signal?.aborted
+        ? "provider_cancelled"
+        : signal.aborted
+          ? "provider_timeout"
+          : "provider_invalid_response",
+      !options?.signal?.aborted,
+      undefined,
+      undefined,
+      {
+        scope: options?.signal?.aborted ? "none" : "endpoint",
+        acceptance: "uncertain",
+        retryAfterMs: null,
+      },
     );
   }
 }
@@ -453,6 +468,42 @@ export function createGenerationProvider(
           },
           options,
         );
+        if (config.provider === "minimax") {
+          const status = z
+            .object({ base_resp: z.object({ status_code: z.number().int() }) })
+            .safeParse(response);
+          if (status.success && status.data.base_resp.status_code !== 0) {
+            const code = status.data.base_resp.status_code;
+            const credit = code === 1008;
+            const authentication = code === 1004 || code === 2049;
+            const rate = [1002, 1039, 1041, 1045].includes(code);
+            const transient = rate || [1000, 1001, 1013, 1024].includes(code);
+            throw new InferenceError(
+              credit
+                ? "provider_credit_exhausted"
+                : authentication
+                  ? "provider_authentication"
+                  : rate
+                    ? "provider_rate_limited"
+                    : transient
+                      ? "provider_unavailable"
+                      : "provider_invalid_request",
+              transient,
+              undefined,
+              undefined,
+              {
+                scope:
+                  credit || authentication
+                    ? "provider"
+                    : transient
+                      ? "endpoint"
+                      : "none",
+                acceptance: transient && !rate ? "uncertain" : "rejected",
+                retryAfterMs: null,
+              },
+            );
+          }
+        }
         const parsed = z
           .object({
             base_resp: z.object({ status_code: z.number() }).optional(),
@@ -461,6 +512,7 @@ export function createGenerationProvider(
                 z.object({
                   finish_reason: z.string(),
                   message: z.object({
+                    refusal: z.string().nullable().optional(),
                     content: z.string().nullable().optional(),
                     tool_calls: z
                       .array(
@@ -484,6 +536,8 @@ export function createGenerationProvider(
         )
           throw new InferenceError("generation_invalid_response");
         const choice = parsed.data.choices[0];
+        if (choice.finish_reason === "content_filter" || choice.message.refusal)
+          throw new InferenceError("generation_refused", false);
         if (!["stop", "tool_calls"].includes(choice.finish_reason))
           throw new InferenceError("generation_incomplete");
         const calls = choice.message.tool_calls;

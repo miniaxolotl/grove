@@ -188,6 +188,10 @@ const serverSchema = z.object({
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
+  MIMO_TTS_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
   SPEECH_PROVIDER_CONCURRENCY: z.coerce
     .number()
     .int()

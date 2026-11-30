@@ -15,7 +15,7 @@ import {
 import { rememberSchema, type Principal } from "@lib/shared/contracts";
 import { preferencesFor } from "@lib/shared/preferences";
 import { speechText } from "@lib/shared/speech";
-import { speechVoiceIds, type SpeechVoiceId } from "@lib/shared/speech-voices";
+import type { SpeechVoiceId } from "@lib/shared/speech-voices";
 import { Authentication } from "../../packages/api/src/auth.ts";
 import { createApp } from "../../packages/api/src/app.ts";
 import { localArtifacts } from "../../packages/api/src/artifacts.ts";
@@ -52,10 +52,11 @@ const providers: SpeechProviders = {
     },
   },
   synthesis: Object.fromEntries(
-    speechVoiceIds.map((voiceId) => [
+    (["reed", "mimo"] as const).map((voiceId) => [
       voiceId,
       {
         profile: `speech-test-${voiceId}`,
+        ...(voiceId === "mimo" ? { maximumTextLength: 1000 } : {}),
         async synthesize() {
           calls++;
           routed.push(voiceId);
@@ -614,7 +615,10 @@ test("voice defaults are account-owned, partial and independent of consent gener
       v.id,
       v.available,
     ]),
-    speechVoiceIds.map((id) => [id, true]),
+    ["reed", "mimo", "willow", "cedar", "brook"].map((id) => [
+      id,
+      id === "reed" || id === "mimo",
+    ]),
   );
   assert(!JSON.stringify(me.speechVoices).includes("speech-test"));
   await service.settings(principal, { readAloudVoiceId: "reed" });
@@ -635,7 +639,7 @@ test("voice requests route exactly, replay omitted defaults and reuse A→B→A 
   const original = await tenant(db, other.accountId, (trx) =>
     trx("background_tasks").where({ id: first.id }).first(),
   );
-  for (const voiceId of ["willow", "cedar", "brook"] as const) {
+  for (const voiceId of ["mimo"] as const) {
     await service.settings(other, { readAloudVoiceId: voiceId });
     assert.equal(
       (await jobs.enqueue(other, n.id, input)).voiceId,
@@ -698,14 +702,14 @@ test("per-voice cutovers fence mismatched and legacy workers while leaving Reed 
   const b = await jobs.enqueue(other, n.id, {
     id: randomUUID(),
     version: n.version,
-    voiceId: "willow",
+    voiceId: "mimo",
   });
   await run(a.id);
   const changedProviders = {
     ...providers,
     synthesis: {
       ...providers.synthesis,
-      willow: { ...providers.synthesis!.willow!, profile: "changed-willow" },
+      mimo: { ...providers.synthesis!.mimo!, profile: "changed-mimo" },
     },
   };
   await configureSpeech(db, changedProviders);
@@ -718,7 +722,7 @@ test("per-voice cutovers fence mismatched and legacy workers while leaving Reed 
     jobs.enqueue(other, n.id, {
       id: randomUUID(),
       version: n.version,
-      voiceId: "willow",
+      voiceId: "mimo",
     }),
     /configured/,
   );
@@ -727,7 +731,7 @@ test("per-voice cutovers fence mismatched and legacy workers while leaving Reed 
   const current = await currentJobs.enqueue(other, n.id, {
     id: randomUUID(),
     version: n.version,
-    voiceId: "willow",
+    voiceId: "mimo",
   });
   await run(current.id); // This worker still has the old profile.
   assert.equal(calls, before);
@@ -747,7 +751,7 @@ test("per-voice cutovers fence mismatched and legacy workers while leaving Reed 
   const legacy = await jobs.enqueue(other, n.id, {
     id: randomUUID(),
     version: n.version,
-    voiceId: "cedar",
+    voiceId: "mimo",
   });
   await tenant(db, other.accountId, (trx) =>
     trx("background_tasks")
@@ -778,7 +782,7 @@ test("a future default change preserves in-flight voice identity but its profile
     const queued = await jobs.enqueue(other, n.id, {
       id: randomUUID(),
       version: n.version,
-      voiceId: "willow",
+      voiceId: "mimo",
     });
     let release!: () => void, entered!: () => void;
     const started = new Promise<void>((resolve) => {
@@ -802,11 +806,84 @@ test("a future default change preserves in-flight voice identity but its profile
     await pending;
     hold = undefined;
     const ready = await jobs.get(other, queued.id);
-    assert.equal(ready.voiceId, "willow");
+    assert.equal(ready.voiceId, "mimo");
     assert.equal(ready.playable, !cutover);
     await configureSpeech(db, providers);
   }
   await service.settings(other, { readAloudVoiceId: "reed" });
+});
+test("retired voice adapters cannot be registered or used, while authorized historical audio remains playable", async () => {
+  const retired = {
+    ...providers,
+    synthesis: { ...providers.synthesis, willow: providers.synthesis!.mimo },
+  };
+  await configureSpeech(db, retired);
+  const oldJobs = new SpeechJobs(service, retired, store);
+  assert.equal(
+    (await oldJobs.describe()).speechVoices.find((v) => v.id === "willow")
+      ?.available,
+    false,
+  );
+  const n = await service.remember(
+    other,
+    rememberSchema.parse({
+      operationId: randomUUID(),
+      content: "Retained narration remains private.",
+    }),
+  );
+  await assert.rejects(
+    oldJobs.enqueue(other, n.id, {
+      id: randomUUID(),
+      version: n.version,
+      voiceId: "willow",
+    }),
+  );
+  const queued = await jobs.enqueue(other, n.id, {
+    id: randomUUID(),
+    version: n.version,
+    voiceId: "reed",
+  });
+  await run(queued.id);
+  assert.equal((await jobs.get(other, queued.id)).playable, true);
+  await tenant(db, other.accountId, (trx) =>
+    trx("background_tasks")
+      .where({ id: queued.id })
+      .update({
+        payload: trx.raw("payload || ?::jsonb", [
+          JSON.stringify({
+            voiceId: "willow",
+            profile: "retired-minimax-profile",
+          }),
+        ]),
+      }),
+  );
+  assert.equal((await jobs.get(other, queued.id)).playable, true);
+  assert((await jobs.audio(other, queued.id)).key);
+  await assert.rejects(jobs.audio(principal, queued.id));
+  await service.settings(other, { readAloudEnabled: false });
+  await assert.rejects(jobs.audio(other, queued.id));
+  await service.settings(other, { readAloudEnabled: true });
+  await configureSpeech(db, providers);
+});
+test("the selected voice's text bound rejects before queueing without silently splitting or falling back", async () => {
+  const n = await service.remember(
+    other,
+    rememberSchema.parse({
+      operationId: randomUUID(),
+      content: "a".repeat(1001),
+    }),
+  );
+  const id = randomUUID();
+  await assert.rejects(
+    jobs.enqueue(other, n.id, { id, version: n.version, voiceId: "mimo" }),
+    { code: "speech_text_limit" },
+  );
+  assert.equal(
+    await tenant(db, other.accountId, (trx) =>
+      trx("background_tasks").where({ id }).first(),
+    ),
+    undefined,
+  );
 });
 test("maintenance expires machine candidates without touching accepted transcripts or original audio", async () => {
   const candidate = await tenant(db, principal.accountId, (trx) =>
