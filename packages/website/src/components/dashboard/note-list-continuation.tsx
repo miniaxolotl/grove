@@ -114,9 +114,7 @@ export function NoteListContinuation({
             : !isFetching && (failed || repeated)
               ? stale
                 ? "Search results changed."
-                : repeated
-                  ? "The next page repeated."
-                  : "Couldn’t load more notes."
+                : "Couldn’t load more notes."
               : null}
       </span>
       {hasNextPage && !isFetchingNextPage && !(isFetching && exceptional) && (

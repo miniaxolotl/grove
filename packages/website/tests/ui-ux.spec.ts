@@ -150,7 +150,7 @@ test("billing keeps mounted usage on a failed refresh and clears it on access lo
     .getByRole("button", { name: "Refresh usage", exact: true })
     .click();
   const receipt = page.getByText(
-    "Couldn’t refresh usage. Showing the last loaded values. Try Refresh usage again.",
+    "Couldn’t refresh usage. Showing earlier values.",
     { exact: true },
   );
   await expect(receipt).toBeInViewport();
@@ -191,6 +191,112 @@ test("inaccessible chat links never appear as a fresh conversation", async ({
   await expect(
     page.getByRole("heading", { name: "This conversation couldn’t open" }),
   ).toBeVisible();
+  expect(
+    state.calls.filter((call) => call.path.endsWith("/turns")),
+  ).toHaveLength(0);
+});
+
+test("malformed chat links stay blocked after Back and preserve the scratch draft", async ({
+  page,
+}) => {
+  const state = await fixture(page);
+  const invalid = "not-a-chat-id";
+  const blocked = page.getByRole("heading", {
+    name: "This conversation couldn’t open",
+    exact: true,
+  });
+  const composer = page.getByRole("textbox", {
+    name: "Ask about your notes",
+    exact: true,
+  });
+  await page.goto(`${base}/app/ask?chat=${invalid}`);
+  await expect(blocked).toBeVisible();
+  await page
+    .getByRole("button", { name: "New conversation", exact: true })
+    .click();
+  await composer.fill("Keep this scratch question");
+  await page.goBack();
+  await expect(blocked).toBeVisible();
+  await expect(composer).toHaveValue("");
+  await expect(composer).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Send question", exact: true }),
+  ).toBeDisabled();
+  await page
+    .getByRole("button", { name: "Retry conversation", exact: true })
+    .click();
+  await expect(
+    page.getByText(
+      "This conversation link is invalid. Open History or start a new conversation.",
+    ),
+  ).toBeVisible();
+  await expect(blocked).toBeVisible();
+  await page.goForward();
+  await expect(composer).toHaveValue("Keep this scratch question");
+  await expect(composer).toBeEnabled();
+  expect(
+    state.calls.filter((call) => call.path.endsWith("/turns")),
+  ).toHaveLength(0);
+});
+
+test("malformed chat links never retry the previous History selection or inherit its draft", async ({
+  page,
+}) => {
+  const state = await fixture(page);
+  const id = "00000000-0000-4000-a000-000000000091";
+  const invalid = "not-a-chat-id";
+  state.chats.set(id, {
+    id,
+    title: "Existing conversation",
+    scope: { includePersonal: false },
+    version: 1,
+    updatedAt: note.updatedAt,
+    toolsVersion: 0,
+    tools: { exa: false, tavily: false, organize: false },
+    turns: [],
+  });
+  const blocked = page.getByRole("heading", {
+    name: "This conversation couldn’t open",
+    exact: true,
+  });
+  const composer = page.getByRole("textbox", {
+    name: "Ask about your notes",
+    exact: true,
+  });
+  const files = page.getByRole("link", {
+    name: "Files & storage",
+    exact: true,
+  });
+  await page.goto(`${base}/app/ask?chat=${invalid}`);
+  await expect(blocked).toBeVisible();
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  await page.locator(`.ask-history-open[data-conversation-id="${id}"]`).click();
+  await expect(page).toHaveTitle("Existing conversation · Grove");
+  await composer.fill("Keep this existing chat question");
+  await page.goBack();
+  await expect(blocked).toBeVisible();
+  await expect(composer).toHaveValue("");
+  await expect(composer).toBeDisabled();
+  await expect(files).toHaveAttribute(
+    "href",
+    `/app/settings/files?conversationId=${invalid}`,
+  );
+  await page
+    .getByRole("button", { name: "Retry conversation", exact: true })
+    .click();
+  await expect(
+    page.getByText(
+      "This conversation link is invalid. Open History or start a new conversation.",
+    ),
+  ).toBeVisible();
+  await expect(blocked).toBeVisible();
+  await expect(files).toHaveAttribute(
+    "href",
+    `/app/settings/files?conversationId=${invalid}`,
+  );
+  await page.goForward();
+  await expect(page).toHaveTitle("Existing conversation · Grove");
+  await expect(composer).toHaveValue("Keep this existing chat question");
   expect(
     state.calls.filter((call) => call.path.endsWith("/turns")),
   ).toHaveLength(0);

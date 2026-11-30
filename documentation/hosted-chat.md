@@ -54,6 +54,9 @@ tool catalog while approval is pending, but note tool calls remain denied.
    pending-approval error links the exact connection and includes its authenticated
    client ID. A user-chosen name is not proof that a connection belongs to a provider.
    If several entries are ambiguous, do not guess or approve them all.
+   New OAuth records start as **Connected app**. Opening approval preserves every
+   existing name, including a custom name that happens to be “Awaiting approval”.
+   Approval status is independent of the name; no existing names are migrated.
 3. Select **Approve**, name the connection, and review its permissions. New
    connections start with every permission and scope checkbox selected:
    **Read notes**, **Save and update notes**, **Delete notes**, **Personal** and

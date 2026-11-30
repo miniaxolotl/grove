@@ -162,7 +162,9 @@ test("account export retries the same request and progresses to an authenticated
   await page.goto(`${base}/app/settings/data`);
   const prepare = page.getByRole("button", { name: "Prepare export" });
   await prepare.click();
-  await expect(page.getByRole("alert")).toHaveText("Please retry.");
+  await expect(page.getByRole("alert")).toHaveText(
+    "Exports are currently unavailable.",
+  );
   await prepare.click();
   await expect(page.getByText("Queued", { exact: true })).toBeVisible();
   expect(requests).toHaveLength(2);

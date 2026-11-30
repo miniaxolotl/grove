@@ -5,6 +5,9 @@ and Cloud versus self-hosted responsibilities. `/contact` covers feedback, gener
 inquiries, privacy/account questions and private security reports. Both are public
 and readable without JavaScript. Neither accepts messages through a new backend
 or asks for private notebook content.
+The contact panel shows the email address without repeating its purpose under
+every section. Account/privacy requests retain ownership verification; security
+reports retain the warning against sending secrets or notebook contents publicly.
 
 Public contact is **support@grovenote.app**, defined once in
 `packages/website/src/lib/contact.ts`. Legal/help/contact pages reuse it. Provider

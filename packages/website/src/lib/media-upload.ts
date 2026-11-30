@@ -1,5 +1,6 @@
 import { mediaReferenceId, mediaMimeTypes } from "@lib/shared/media";
 import { mediaSource } from "./media-path";
+import { DashboardApiError } from "./dashboard-api";
 
 /** Keep retry identity with the File while an uncertain response is retried. */
 const identities = new WeakMap<File, string>();
@@ -9,11 +10,18 @@ export async function uploadMedia(
   signal: AbortSignal,
 ) {
   if (!file.size || file.size > 3 * 1024 * 1024)
-    throw new Error("Choose a file no larger than 3 MiB.");
+    // Status 0 means local validation: no HTTP request has been sent.
+    throw new DashboardApiError(
+      "media_file_size",
+      "Choose a file no larger than 3 MiB.",
+      0,
+    );
   const mime = file.type === "audio/x-wav" ? "audio/wav" : file.type;
   if (!(mediaMimeTypes as readonly string[]).includes(mime))
-    throw new Error(
+    throw new DashboardApiError(
+      "media_file_type",
       "Choose a static PNG/JPEG/WebP image or PCM16 WAV recording.",
+      0,
     );
   const id = identities.get(file) ?? crypto.randomUUID();
   identities.set(file, id);
@@ -37,7 +45,15 @@ export async function uploadMedia(
   });
   const result = await response.json();
   if (!response.ok || !result.success)
-    throw new Error(result.error?.message ?? "Image upload failed. Try again.");
+    throw new DashboardApiError(
+      typeof result.error?.code === "string"
+        ? result.error.code
+        : "upload_failed",
+      typeof result.error?.message === "string"
+        ? result.error.message
+        : "Image upload failed",
+      response.status,
+    );
   if (mediaReferenceId(result.data?.reference ?? "") !== id)
     throw new Error("Invalid upload response");
   return `${mime === "audio/wav" ? "" : "!"}[${file.name.replace(/[[\]\\\r\n]/g, " ").slice(0, 100) || "Attachment"}](${result.data.reference})`;

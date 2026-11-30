@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import type { Nodes } from "mdast";
+import type { SpeechKind } from "./speech-kind.ts";
 import { speechVoiceIds, type SpeechVoiceId } from "@lib/shared/speech-voices";
 
 export const speechRequestSchema = z
@@ -17,7 +18,7 @@ export const speechRequestSchema = z
 export type SpeechRequest = z.infer<typeof speechRequestSchema>;
 export interface SpeechTask {
   id: string;
-  kind: "transcription" | "readAloud";
+  kind: `${SpeechKind}`;
   status: "pending" | "running" | "succeeded" | "failed" | "cancelled";
   transcript?: string;
   playable: boolean;

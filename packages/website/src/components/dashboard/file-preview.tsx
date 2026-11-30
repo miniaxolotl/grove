@@ -81,7 +81,7 @@ function Preview({ file, close }: { file: UploadedFile; close: () => void }) {
           {query.isPaused ? (
             <p>Waiting for a connection…</p>
           ) : query.error ? (
-            <p>Couldn’t load this preview. Try refreshing it.</p>
+            <p>Couldn’t load this preview.</p>
           ) : query.isFetching ? (
             <p>Loading preview…</p>
           ) : !preview ? (
@@ -148,7 +148,7 @@ function MediaPreview({
       >
         {failed ? (
           <p className="file-viewer-message" role="status">
-            Couldn’t load this preview. Try refreshing it.
+            Couldn’t load this preview.
           </p>
         ) : (
           <>

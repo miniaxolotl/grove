@@ -414,7 +414,13 @@ for (const width of [1440, 390, 320])
       version: 1,
     });
     expect(errors).toEqual([]);
+    // Completion can render before the final library/catalog refresh settles.
+    // Escape is intentionally blocked while that mutation still owns the dialog.
+    await expect(
+      dialog.getByRole("button", { name: "Close dialog", exact: true }),
+    ).toBeEnabled();
     await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
     if (width !== 1440) await openWorkspaceNavigation(page);
     await expect(
       page

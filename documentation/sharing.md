@@ -79,6 +79,16 @@ results and **More notes** are text-led; arrows indicate back/next navigation,
 and chevrons indicate disclosures. This styling does not change saved Markdown
 or the signed-in workspace palette.
 
+At desktop widths of 1180px and above, notebook navigation, the article and its
+outline occupy separate lanes. Below that width the outline folds above the
+article; its expanded list scrolls within a bounded height. Notebook navigation
+folds below 1100px. Heading indentation, chapter spacing and text weight show
+the hierarchy; a neutral full-row selection marks the current section, without
+coloured rails or truncating authored titles. Copy controls keep their own reserved
+space and remain visible on touch or keyboard focus. Notebook indexes group folders
+and notes separately with aligned title/date rows, and **Find a note** beside the
+notebook title. Folder and note rows use the same quiet hover/focus treatment.
+
 **On this page** finds headings and optionally list points. Section links preserve
 existing heading fragments; copy a heading link from its link icon or the outline.
 A missing section keeps the note readable and offers the outline. The footer opens

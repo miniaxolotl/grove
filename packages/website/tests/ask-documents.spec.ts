@@ -41,7 +41,13 @@ test("an interrupted upload keeps its identity and blocks Send until retried or 
     ) {
       ids.push(path.split("/").at(-1)!);
       if (ids.length === 1) {
-        await route.abort("failed");
+        await route.fulfill({
+          status: 503,
+          json: {
+            success: false,
+            error: { code: "upload_failed", message: "PRIVATE_UPLOAD_CANARY" },
+          },
+        });
         return;
       }
       list.documents = [
@@ -74,6 +80,15 @@ test("an interrupted upload keeps its identity and blocks Send until retried or 
   await expect(
     page.getByRole("button", { name: "Retry", exact: true }),
   ).toBeVisible();
+  await expect(page.getByText("PRIVATE_UPLOAD_CANARY")).toHaveCount(0);
+  await expect(
+    page.getByRole("alert").filter({
+      has: page.getByRole("button", {
+        name: "Discard unfinished upload",
+        exact: true,
+      }),
+    }),
+  ).toContainText("Upload not confirmed. Retry or remove the file.");
   await expect(
     page.getByRole("button", { name: "Send question", exact: true }),
   ).toBeDisabled();
@@ -90,7 +105,7 @@ test("an interrupted upload keeps its identity and blocks Send until retried or 
 for (const width of [1440, 390, 320])
   test(`Ask documents stay chat-local, cite passages and open reviewed text at ${width}px`, async ({
     page,
-  }) => {
+  }, info) => {
     await page.setViewportSize({ width, height: width === 1440 ? 1000 : 844 });
     const errors: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -271,6 +286,15 @@ for (const width of [1440, 390, 320])
     expect(turns).toBe(0);
     expect(saves).toBe(0);
     expect(accepted).toBe(0);
+    const disclosure = page.locator("p.ask-document-hint");
+    await expect(disclosure).toBeVisible();
+    await expect(disclosure).toContainText("Passages go to your AI provider.");
+    await expect(disclosure).toContainText(
+      "keeps private originals, even after removal or chat deletion",
+    );
+    await page.screenshot({
+      path: info.outputPath(`document-privacy-${width}.png`),
+    });
     const composer = page.getByRole("textbox", {
       name: "Ask about your notes",
     });

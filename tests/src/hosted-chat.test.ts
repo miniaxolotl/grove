@@ -102,6 +102,38 @@ function data(result: Awaited<ReturnType<Client["callTool"]>>) {
   );
 }
 
+test("new OAuth connections get a neutral name and authentication preserves every existing name", async () => {
+  const bearer = token("owner", `name_compatibility_${randomUUID()}`);
+  const me = await request(bearer, "/v1/me");
+  const id = me.body.data.connectionId;
+  const snapshot = async () =>
+    (await request(owner, "/v1/connections")).body.data.find(
+      (item: { id: string }) => item.id === id,
+    );
+  assert.equal((await snapshot()).name, "Connected app");
+  assert.deepEqual(me.body.data.capabilities, []);
+  for (const name of ["Awaiting approval", "Mon assistant", "Connected app"]) {
+    const current = await snapshot();
+    const saved = await request(
+      owner,
+      `/v1/connections/${id}`,
+      {
+        name,
+        capabilities: ["memory:read"],
+        personal: true,
+        allProjects: false,
+        projectIds: [],
+        expectedState: current.state,
+      },
+      "PATCH",
+    );
+    assert.equal(saved.status, 200);
+    await request(bearer, "/v1/me");
+    assert.equal((await snapshot()).name, name);
+    assert.deepEqual((await snapshot()).capabilities, ["memory:read"]);
+  }
+});
+
 test("hosted OAuth can scan before approval, with exact-client guidance instead of a login loop", async () => {
   const clientId = `chatgpt_${randomUUID()}`;
   const bearer = token("owner", clientId);

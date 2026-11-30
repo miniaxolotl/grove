@@ -11,6 +11,8 @@ import { imageLimits } from "@lib/shared/media";
 import { IconButton } from "./ui/button";
 import { ViewerZoomControl, type ViewerZoom } from "./file-viewer-controls";
 
+const pdfOpenError = "Couldn’t open this PDF.";
+
 /** One page at a time. Original bytes stay in this dialog's lifetime, never cache. */
 export function PdfViewer({ src }: { src: string }) {
   const [document, setDocument] = useState<PDFDocumentProxy | null>(null);
@@ -41,15 +43,13 @@ export function PdfViewer({ src }: { src: string }) {
       window.clearTimeout(deadline);
       dispose();
       setDocument(null);
-      setError(
-        "Couldn’t open this PDF. Try refreshing it or download the original.",
-      );
+      setError(pdfOpenError);
     };
     const deadline = window.setTimeout(() => {
       dispose();
       if (active) {
         setDocument(null);
-        setError("This PDF took too long to open. Try refreshing it.");
+        setError("This PDF took too long to open.");
       }
     }, 30000);
     void (async () => {
@@ -98,7 +98,7 @@ export function PdfViewer({ src }: { src: string }) {
           setError(
             failure instanceof Error && failure.name === "PasswordException"
               ? "This PDF needs a password. Download the original to open it."
-              : "Couldn’t open this PDF. Try refreshing it or download the original.",
+              : pdfOpenError,
           );
         }
       } finally {
@@ -164,8 +164,7 @@ export function PdfViewer({ src }: { src: string }) {
         ) : document ? (
           <>
             <p className="pdf-viewer-notice">
-              Very large images may be omitted. Download the original for full
-              detail.
+              Very large images may be omitted from this preview.
             </p>
             <PdfPage
               key={`${page}:${zoom}:${width}`}
@@ -208,9 +207,7 @@ function PdfPage({
     const deadline = window.setTimeout(() => {
       active = false;
       render?.cancel();
-      setStatus(
-        "This page took too long to display. Try another page or download the original.",
-      );
+      setStatus("This page took too long to display.");
     }, 15000);
     void (async () => {
       try {
@@ -249,10 +246,7 @@ function PdfPage({
         setTruncated(pageText.length > 20000);
         setStatus("");
       } catch {
-        if (active)
-          setStatus(
-            "Couldn’t display this page. Try another page or download the original.",
-          );
+        if (active) setStatus("Couldn’t display this page.");
       } finally {
         window.clearTimeout(deadline);
       }

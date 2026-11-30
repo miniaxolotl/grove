@@ -13,7 +13,7 @@ export function RecoveryState({
   announce = true,
 }: {
   title: string;
-  description: string;
+  description?: string;
   actions: ReactNode;
   icon?: ReactNode;
   label?: string;
@@ -29,7 +29,7 @@ export function RecoveryState({
       <div className="recovery-copy" role={announce ? "alert" : undefined}>
         {label && <p className="recovery-label">{label}</p>}
         <Heading className="recovery-title">{title}</Heading>
-        <p className="recovery-description">{description}</p>
+        {description && <p className="recovery-description">{description}</p>}
       </div>
       <div className="recovery-actions">{actions}</div>
     </div>

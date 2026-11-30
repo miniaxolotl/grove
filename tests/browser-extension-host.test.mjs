@@ -2333,7 +2333,7 @@ for (const target of targets)
       await worker.evaluate(() => globalThis.releaseSearch());
       await page
         .locator("#results-status")
-        .filter({ hasText: "1 note. Checked at" })
+        .filter({ hasText: "1 note · Checked" })
         .waitFor();
       assert.equal(
         await page.evaluate(
@@ -2350,7 +2350,7 @@ for (const target of targets)
       await page.locator("#query").press("Enter");
       await page
         .locator("#results-status")
-        .filter({ hasText: "stale" })
+        .filter({ hasText: "Refresh failed. Showing earlier results." })
         .waitFor();
       assert.equal(await page.locator("#results .note-row").count(), 1);
       assert.equal(await page.locator("#query").inputValue(), "source");
@@ -2360,7 +2360,7 @@ for (const target of targets)
       await page.locator("#query").press("Enter");
       await page
         .locator("#results-status")
-        .filter({ hasText: "1 note. Checked at" })
+        .filter({ hasText: "1 note · Checked" })
         .waitFor();
       assert.equal(
         await page
@@ -2913,7 +2913,7 @@ for (const target of targets)
       await page.locator("#query").pressSequentially("source", { delay: 15 });
       await page
         .locator("#results-status")
-        .filter({ hasText: "1 note. Checked at" })
+        .filter({ hasText: "1 note · Checked" })
         .waitFor();
       assert.equal(
         await worker.evaluate(() => globalThis.fixtureSearchQueries.length),
@@ -2949,13 +2949,14 @@ for (const target of targets)
       await worker.evaluate(() => globalThis.releaseLatest());
       await page
         .locator("#results-status")
-        .filter({ hasText: "1 note. Checked at" })
+        .filter({ hasText: "1 note · Checked" })
         .waitFor();
       await page.locator("#query").fill("");
-      await page
-        .locator("#results-status")
-        .filter({ hasText: "Search by a word or phrase" })
-        .waitFor();
+      await page.waitForFunction(
+        () =>
+          document.querySelector("#results-status").textContent === "" &&
+          document.querySelectorAll("#results .note-row").length === 0,
+      );
       assert.equal(await page.locator("#results .note-row").count(), 0);
       await page.locator('[data-nav="settings"]').click();
       assert.equal(await page.locator("#account-id").isVisible(), false);

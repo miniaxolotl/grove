@@ -20,11 +20,7 @@ export default function ContactPage() {
     >
       <section>
         <h2>Questions and feedback</h2>
-        <p>
-          Tell us what you want to do, what could be clearer, or what you would
-          like us to improve. One email address handles both general inquiries
-          and support.
-        </p>
+        <p>Tell us what you’d like to do or what could be clearer.</p>
         <p>
           If something is not working, our{" "}
           <Link href="/support">support page</Link> has troubleshooting guidance
@@ -34,7 +30,6 @@ export default function ContactPage() {
       <section>
         <h2>Privacy and account requests</h2>
         <p>
-          Use the same address for questions about your information or account.
           Describe the request without sending notebook contents. We may need to
           verify ownership before discussing private account details.
         </p>
@@ -48,8 +43,7 @@ export default function ContactPage() {
         <p>
           Email a concise description of the concern without access tokens,
           connection credentials, private notes, or recordings. Do not put
-          sensitive information in a public issue. We can discuss appropriate
-          next steps by email.
+          sensitive information in a public issue.
         </p>
       </section>
     </HelpPage>

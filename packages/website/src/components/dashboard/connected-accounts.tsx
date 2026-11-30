@@ -66,13 +66,6 @@ export function ConnectedAccounts() {
       >
         {accounts.length ? "Manage connected accounts" : "Connect an account"}
       </button>
-      <details className="account-section-content account-help">
-        <summary>Account help</summary>
-        <p>
-          In your profile, choose Connected accounts, then Connect account. You
-          can also change your email and account security there.
-        </p>
-      </details>
     </section>
   );
 }
