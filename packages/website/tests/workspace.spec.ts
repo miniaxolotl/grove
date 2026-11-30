@@ -131,6 +131,14 @@ for (const width of [1440, 390, 320]) {
         (element) => element.scrollWidth <= element.clientWidth + 1,
       ),
     ).toBe(true);
+    // Search results can arrive before the palette's entry fade settles. Audit
+    // its readable state, not a transient composited foreground colour.
+    await dialog.evaluate(async (element) => {
+      await Promise.all(
+        element.getAnimations().map((animation) => animation.finished),
+      );
+    });
+    await expect(dialog).toHaveCSS("opacity", "1");
     const accessibility = await new AxeBuilder({ page })
       .include(".quick-search")
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
