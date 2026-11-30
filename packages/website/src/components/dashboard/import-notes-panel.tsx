@@ -12,7 +12,7 @@ import type {
 } from "@lib/shared/document-imports";
 import type { Task } from "@lib/shared/jobs";
 import { NOTE_CONTENT_MAX } from "@lib/shared/limits";
-import { errorMessage } from "@/lib/dashboard-api";
+import { DashboardApiError, errorMessage } from "@/lib/dashboard-api";
 import { notebookPath } from "@/lib/notebooks";
 import { workspaceKeys } from "@/lib/workspace-cache";
 import { useWorkspaceCache } from "./workspace-cache";
@@ -461,12 +461,18 @@ export function ImportNotesPanel({
         );
         const result = await response.json();
         if (!response.ok || !result.success)
-          throw new Error(
-            result.error?.message ?? "Upload failed. Retry this upload.",
+          throw new DashboardApiError(
+            typeof result.error?.code === "string"
+              ? result.error.code
+              : "upload_failed",
+            typeof result.error?.message === "string"
+              ? result.error.message
+              : "Upload failed",
+            response.status,
           );
       }
       upload.current = null;
-      setMessage("Requesting file preparation…");
+      setMessage("Starting preparation…");
       await cache.api(`/import-batches/${pending.id}/prepare`, {
         id: prepareId.current,
       });

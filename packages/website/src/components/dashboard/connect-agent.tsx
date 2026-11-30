@@ -239,7 +239,12 @@ function ApprovalForm({
         ),
       );
     } catch (e) {
-      setError(errorMessage(e));
+      setError(
+        errorMessage(
+          e,
+          "Approval not confirmed. Review access before trying again.",
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -375,7 +380,11 @@ function ApprovalForm({
             </p>
           )}
           {projectsError && (
-            <LoadError message={projectsError} retry={reload} />
+            <LoadError
+              title="Other notebooks couldn’t load"
+              message={projectsError}
+              retry={reload}
+            />
           )}
           {!grant.allProjects &&
             projects

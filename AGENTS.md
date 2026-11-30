@@ -37,6 +37,11 @@ happened and the next action, not how the system works. Put optional technical
 detail behind a disclosure or in operator documentation. Do not hide uncertainty,
 privacy consequences or essential warnings to make a message shorter. Review the
 rendered copy on narrow screens; simplify it before shrinking or truncating it.
+Remove narration that repeats a control, heading or result; do not preserve it in
+new tooltips or disclosures. Use the guide's terminology and state/action wording,
+and keep target/count context in shortened accessible names. Never route or branch
+on display text: reuse domain identities or add missing semantic string enums to
+`@lib/shared`. Verify affected behavior with alternate labels and safe error cases.
 
 ## Release contract
 

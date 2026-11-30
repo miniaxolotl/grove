@@ -83,8 +83,14 @@ export function ModelSettings() {
     try {
       await action();
     } catch (e) {
-      setError(errorMessage(e));
-      toast(errorMessage(e), true);
+      const message = errorMessage(
+        e,
+        kind === "test"
+          ? "Connection test failed. Try again."
+          : "Settings save not confirmed. Your edits are kept.",
+      );
+      setError(message);
+      toast(message, true);
     } finally {
       setPending(null);
     }

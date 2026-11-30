@@ -30,10 +30,10 @@ export function SettingsSaveRow({
         {busy
           ? busyMessage
           : error
-            ? "Couldn’t complete. Try again."
+            ? error
             : dirty
               ? "Unsaved changes"
-              : "All changes saved"}
+              : "No unsaved changes"}
       </p>
     </div>
   );

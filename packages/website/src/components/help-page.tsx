@@ -29,9 +29,6 @@ export function HelpPage({
           <a className={styles.email} href={contact.href}>
             {contact.email}
           </a>
-          <p>
-            One address for help, feedback, and privacy or account questions.
-          </p>
           <nav aria-label="Help and contact">
             <Link
               href="/support"

@@ -57,7 +57,7 @@ export function LinkEditor({
             ?.click();
         }}
       >
-        <label htmlFor={`${id}-destination`}>Destination</label>
+        <label htmlFor={`${id}-destination`}>Link</label>
         <input
           id={`${id}-destination`}
           type="text"
@@ -68,7 +68,7 @@ export function LinkEditor({
           onChange={(event) => setHref(event.target.value)}
           placeholder="Paste a note, notebook or web link"
         />
-        <label htmlFor={`${id}-label`}>Label</label>
+        <label htmlFor={`${id}-label`}>Link text</label>
         <input
           id={`${id}-label`}
           type="text"
@@ -85,12 +85,6 @@ export function LinkEditor({
             />
             Follow the linked title
           </label>
-        ) : null}
-        {internal && followTitle ? (
-          <p className="app-hint">
-            The label stays as a readable fallback in Markdown and shared
-            readers.
-          </p>
         ) : null}
         {error ? (
           <p role="alert" className="app-error">
@@ -120,12 +114,10 @@ export function LinkEditor({
                   /[\s\\]/.test(destination) ||
                   !/^(?:https?:\/\/|mailto:|\/app\/|#)/i.test(destination)
                 )
-                  throw new Error(
-                    "Choose a supported destination: an http(s), email, Grove or section link.",
-                  );
+                  throw new Error("Enter a web, email, Grove or section link.");
                 if (!label.trim() || label.length > 500 || /[\r\n]/.test(label))
                   throw new Error(
-                    "Choose a single-line label of up to 500 characters.",
+                    "Use link text on one line, up to 500 characters.",
                   );
                 const linked = parseGroveLink(destination, origin);
                 const markdown = linked

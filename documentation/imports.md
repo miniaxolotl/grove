@@ -86,7 +86,9 @@ or explicitly remove an unreadable file; Send never silently omits selected file
 Uploads create no library notes/notebooks and are not available to agent recall.
 
 **Send** retains exact private originals with the chat and sends bounded passages
-to the configured generation provider. Answers use separate document citations:
+to the configured generation provider. The visible upload hint identifies that
+AI recipient and retained originals before Send; neither fact is hidden in help.
+Answers use separate document citations:
 filename plus PDF page or text/DOCX part. Open a citation to inspect its extracted
 passage or download the private original. Follow-ups reuse this chat's accepted
 sources; another chat does not inherit them. Document turns suppress external

@@ -39,7 +39,9 @@ export function useConnections(
   return {
     page,
     incomplete: !!result.error || (!!page && page.status !== "ready"),
-    error: result.error ? errorMessage(result.error) : "",
+    error: result.error
+      ? errorMessage(result.error, "Related notes are currently unavailable.")
+      : "",
     loading: result.isPending || result.isFetching,
     more: () => {
       if (!result.isFetching && result.hasNextPage) void result.fetchNextPage();
@@ -68,25 +70,27 @@ export function ConnectionStatus({
   if (!page && loading)
     return (
       <p className="connection-status" role="status">
-        Loading connections…
+        Loading related content…
       </p>
     );
   if (page?.status === "pending")
     return (
       <p className="connection-status" role="status">
-        Checking connections…
+        Checking related content…
       </p>
     );
   if (page?.status === "failed")
     return (
       <p className="connection-status" role="status">
-        Some connections could not be checked.
+        Some related content couldn’t be checked.
       </p>
     );
   if (page?.status === "disabled")
-    return <p className="connection-status">Connections are unavailable.</p>;
+    return <p className="connection-status">Related content is unavailable.</p>;
   if (!page?.items.length)
-    return <p className="connection-status">No connections yet.</p>;
+    return (
+      <p className="connection-status">No related notes or notebooks yet.</p>
+    );
   return null;
 }
 function connectionLabel(item: NoteConnection) {
@@ -115,7 +119,7 @@ export function ConnectionList({
             <button
               type="button"
               className="connection-row"
-              aria-label={`Connection: ${endpointId ? other.title : `${item.from.title} and ${item.to.title}`}`}
+              aria-label={`Related ${item.level === "note" ? "notes" : "notebooks"}: ${endpointId ? other.title : `${item.from.title} and ${item.to.title}`}`}
               aria-describedby={`${listId}-${item.id}-kind ${listId}-${item.id}-reason`}
               data-focus-key={`connection-${item.id}`}
               onClick={() => onInspect(item)}
@@ -166,7 +170,7 @@ export function ConnectionPanel({
       aria-label={level === "note" ? "Note connections" : "Connected notebooks"}
       data-private
     >
-      {level === "notebook" && <h2>Connected notebooks</h2>}
+      {level === "notebook" && <h2>Related notebooks</h2>}
       <ConnectionStatus state={state} />
       <ConnectionList
         items={state.page?.items ?? []}
@@ -282,9 +286,10 @@ export function ConnectionInspector({
         )
       ) {
         state.reload();
-        throw new Error(
+        setError(
           "These notes changed. Reopen the connection for current evidence.",
         );
+        return;
       }
       setComparison(notes);
     } catch (e) {
@@ -294,7 +299,13 @@ export function ConnectionInspector({
     }
   }
   return (
-    <Dialog title="Connection" close={close} busy={busy}>
+    <Dialog
+      title={
+        connection.level === "note" ? "Related notes" : "Related notebooks"
+      }
+      close={close}
+      busy={busy}
+    >
       <div className="connection-inspector" data-private>
         {error && (
           <p role="alert" className="app-error">

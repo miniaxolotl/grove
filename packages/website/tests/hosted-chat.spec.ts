@@ -17,6 +17,42 @@ const pending = {
   lastUsedAt: "2026-10-24T10:01:00Z",
 };
 
+for (const name of ["Awaiting approval", "Mon assistant", "Connected app"]) {
+  test(`opening connection approval preserves the saved name ${name}`, async ({
+    page,
+  }) => {
+    const writes: Record<string, unknown>[] = [];
+    let connection = { ...pending, name };
+    await page.route("**/api/grove/**", (route) => {
+      const request = route.request();
+      if (request.method() === "PATCH") {
+        const body = request.postDataJSON();
+        writes.push(body);
+        connection = { ...connection, ...body };
+      }
+      const data = request.url().endsWith("/connections")
+        ? [connection]
+        : request.method() === "PATCH"
+          ? { connection }
+          : [];
+      return route.fulfill({ json: { success: true, data } });
+    });
+    await page.goto(`${base}/app/settings/connections`);
+    await page.getByRole("button", { name: "Approve", exact: true }).click();
+    const dialog = page.getByRole("dialog", {
+      name: "Connection access",
+      exact: true,
+    });
+    await expect(dialog.getByLabel("Name", { exact: true })).toHaveValue(name);
+    await dialog
+      .getByRole("button", { name: "Approve access", exact: true })
+      .click();
+    await expect(dialog).toHaveCount(0);
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ name, expectedState: pending.state });
+  });
+}
+
 test("revoking an API key requires explicit confirmation", async ({
   page,
 }, info) => {
@@ -135,7 +171,7 @@ test("review last use and explicitly approve every scope", async ({
   await expect(
     dialog.getByRole("button", { name: "Approve access" }),
   ).toBeDisabled();
-  const all = dialog.getByRole("button", { name: "Approve all scopes" });
+  const all = dialog.getByRole("button", { name: "Approve all access" });
   await expect(all).toHaveAccessibleDescription(
     /all current and future notebooks, plus AI writing tools and sharing links/,
   );
@@ -197,7 +233,7 @@ test.describe("phone setup", () => {
           dialog.getByRole("button", { name: "Create key" }),
         ).toBeEnabled();
         await expect(
-          dialog.getByRole("button", { name: "Approve all scopes" }),
+          dialog.getByRole("button", { name: "Approve all access" }),
         ).toHaveCount(0);
       }
       expect(await dialog.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(
@@ -248,7 +284,7 @@ test("revoked keys cannot be reapproved and revoked OAuth requires deliberate re
   await page.getByRole("button", { name: "Review reapproval" }).press("Enter");
   const dialog = page.getByRole("dialog");
   await expect(
-    dialog.getByRole("button", { name: "Approve all scopes" }),
+    dialog.getByRole("button", { name: "Approve all access" }),
   ).toHaveCount(0);
   await expect(
     dialog.getByRole("button", { name: "Reapprove selected access" }),
@@ -405,7 +441,9 @@ test("browser approval identifies the exact OAuth client, preserves narrowed cho
     .uncheck();
   await dialog.getByLabel("Save and update notes", { exact: true }).uncheck();
   await dialog.getByLabel("Name", { exact: true }).press("Enter");
-  await expect(dialog.getByRole("alert")).toContainText("Approval unavailable");
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Approval not confirmed",
+  );
   await expect(
     dialog.getByLabel("Save and update notes", { exact: true }),
   ).not.toBeChecked();
@@ -453,7 +491,7 @@ test("new API keys select every permission and scope while existing connections 
     "Read notes",
     "Save and update notes",
     "Delete notes",
-    "Personal memories",
+    "Personal notes",
     "All current and future notebooks",
   ])
     await expect(key.getByLabel(name, { exact: true })).toBeChecked();
@@ -464,7 +502,7 @@ test("new API keys select every permission and scope while existing connections 
   for (const name of [
     "Save and update notes",
     "Delete notes",
-    "Personal memories",
+    "Personal notes",
     "All current and future notebooks",
   ])
     await expect(edit.getByLabel(name, { exact: true })).not.toBeChecked();
@@ -587,7 +625,7 @@ test("stale approval preserves the review, blocks duplicate submissions and requ
   await dialog.getByLabel("Name", { exact: true }).fill("My retained review");
   await dialog.getByLabel("Save and update notes", { exact: true }).uncheck();
   await dialog
-    .getByRole("button", { name: "Approve all scopes" })
+    .getByRole("button", { name: "Approve all access" })
     .evaluate((button) => {
       (button as HTMLButtonElement).click();
       (button as HTMLButtonElement).click();
@@ -597,16 +635,16 @@ test("stale approval preserves the review, blocks duplicate submissions and requ
   ).toBeDisabled();
   await expect.poll(() => writes).toBe(1);
   await expect(
-    dialog.getByRole("button", { name: "Approve all scopes" }),
+    dialog.getByRole("button", { name: "Approve all access" }),
   ).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeVisible();
   finish();
   await expect(dialog.getByRole("alert")).toContainText(
-    "Connection access changed",
+    "Access changed. Reopen Connections and review permissions.",
   );
   await expect(
-    dialog.getByRole("button", { name: "Approve all scopes" }),
+    dialog.getByRole("button", { name: "Approve all access" }),
   ).toBeDisabled();
   await expect(
     dialog.getByRole("button", { name: "Approve access" }),

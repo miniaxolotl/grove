@@ -62,11 +62,6 @@ export function ConnectedAccounts() {
       >
         {accounts.length ? "Manage connected accounts" : "Connect an account"}
       </button>
-      <p className="mt-3 text-xs leading-6 text-muted">
-        In your profile, choose Connected accounts, then Connect account to add
-        an available provider. You can also update your profile, email, and
-        account security there.
-      </p>
     </section>
   );
 }

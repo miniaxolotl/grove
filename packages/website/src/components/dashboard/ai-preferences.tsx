@@ -1,10 +1,16 @@
-import type { AiAvailability, PreferenceKey } from "@lib/shared/preferences";
+import {
+  AiPreferenceGroup as Group,
+  preferenceGroupBehavior,
+  type AiAvailability,
+  type PreferenceKey,
+} from "@lib/shared/preferences";
 import type { AccountSettings } from "@lib/shared/account-settings";
 import type { SpeechVoice } from "@lib/shared/speech-voices";
 import { VoicePreference } from "./voice-chooser";
 import Link from "next/link";
 
 const groups: {
+  id: Group;
   title: string;
   features: {
     key: PreferenceKey;
@@ -14,6 +20,7 @@ const groups: {
   }[];
 }[] = [
   {
+    id: Group.Organization,
     title: "Organization",
     features: [
       {
@@ -25,8 +32,7 @@ const groups: {
       {
         key: "classificationEnabled",
         label: "Note classification",
-        description:
-          "Suggest a note type. Apply it only when you let Grove choose the note type.",
+        description: "Suggest types for notes set to automatic.",
         provider: "classification",
       },
       {
@@ -38,7 +44,8 @@ const groups: {
     ],
   },
   {
-    title: "Connections",
+    id: Group.Relationships,
+    title: "Related notes and notebooks",
     features: [
       {
         key: "noteConnectionsEnabled",
@@ -62,6 +69,7 @@ const groups: {
     ],
   },
   {
+    id: Group.Summaries,
     title: "Summaries",
     features: [
       {
@@ -79,20 +87,19 @@ const groups: {
       {
         key: "progressSummariesEnabled",
         label: "Progress summaries",
-        description:
-          "Summarize task handoffs so connected agents can pick up where you left off.",
+        description: "Summarize handoffs for the next session.",
         provider: "generation",
       },
       {
         key: "digestsEnabled",
         label: "Change digests",
-        description:
-          "Summarize what changed since your last notebook visit, on request.",
+        description: "Summarize changes since your last visit when you ask.",
         provider: "generation",
       },
     ],
   },
   {
+    id: Group.Ask,
     title: "Ask Grove",
     features: [
       {
@@ -111,6 +118,7 @@ const groups: {
     ],
   },
   {
+    id: Group.Agents,
     title: "Connected agents",
     features: [
       {
@@ -128,20 +136,21 @@ const groups: {
     ],
   },
   {
+    id: Group.Speech,
     title: "Speech",
     features: [
       {
         key: "transcriptionEnabled",
         label: "Recording transcription",
         description:
-          "Process a recording only when you choose Transcribe. Review the suggested text before saving.",
+          "Transcribe recordings on request. Review text before saving.",
         provider: "transcription",
       },
       {
         key: "readAloudEnabled",
         label: "Read aloud",
         description:
-          "Create spoken audio when you ask. Reuse it while the text matches; previous versions stay cached for seven days.",
+          "Create audio on request. Earlier versions stay cached for seven days.",
         provider: "synthesis",
       },
     ],
@@ -160,11 +169,11 @@ export function AiPreferences({
   voices?: SpeechVoice[];
 }) {
   function renderGroup(
-    { title, features }: (typeof groups)[number],
+    { id, title, features }: (typeof groups)[number],
     open = false,
   ) {
     return (
-      <fieldset className="ai-preference-group" key={title}>
+      <fieldset className="ai-preference-group" key={id}>
         <legend className={open ? undefined : "sr-only"}>{title}</legend>
         {features.map(({ key, label, description, provider }) => (
           <label className="ai-preference" key={key}>
@@ -202,16 +211,17 @@ export function AiPreferences({
             />
           </label>
         ))}
-        {title === "Speech" && value.readAloudEnabled && (
-          <VoicePreference
-            value={value.readAloudVoiceId}
-            voices={voices}
-            onChange={(readAloudVoiceId) =>
-              onChange({ ...value, readAloudVoiceId })
-            }
-          />
-        )}
-        {title === "Connected agents" && (
+        {preferenceGroupBehavior[id].voicePreference &&
+          value.readAloudEnabled && (
+            <VoicePreference
+              value={value.readAloudVoiceId}
+              voices={voices}
+              onChange={(readAloudVoiceId) =>
+                onChange({ ...value, readAloudVoiceId })
+              }
+            />
+          )}
+        {preferenceGroupBehavior[id].permissionHelp && (
           <p className="text-sm text-muted">
             Apps still need your permission to access notes.{" "}
             <Link className="text-button" href="/app/settings/connections">
@@ -225,17 +235,13 @@ export function AiPreferences({
   return (
     <div className="settings-option-groups">
       {groups
-        .filter(({ title }) => title === "Ask Grove")
+        .filter(({ id }) => preferenceGroupBehavior[id].initiallyOpen)
         .map((group) => renderGroup(group, true))}
       {groups
-        .filter(({ title }) => title !== "Ask Grove")
+        .filter(({ id }) => !preferenceGroupBehavior[id].initiallyOpen)
         .map((group) => (
-          <details key={group.title} className="settings-options">
-            <summary>
-              {group.title === "Connections"
-                ? "Related notes and notebooks"
-                : group.title}
-            </summary>
+          <details key={group.id} className="settings-options">
+            <summary>{group.title}</summary>
             {renderGroup(group)}
           </details>
         ))}

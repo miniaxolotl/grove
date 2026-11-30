@@ -606,6 +606,16 @@ export function PublicReader({
       }
     />
   );
+  const findButton = (
+    <button
+      className="shared-find"
+      onClick={() => setPalette("search")}
+      aria-label="Find a note"
+    >
+      <Search size={17} aria-hidden="true" />
+      <span>Find a note</span>
+    </button>
+  );
   return (
     <div
       className="shared-workspace"
@@ -712,14 +722,7 @@ export function PublicReader({
               </nav>
             </details>
           )}
-          <button
-            className="shared-find"
-            onClick={() => setPalette("search")}
-            aria-label="Find a note"
-          >
-            <Search size={17} aria-hidden="true" />
-            <span>Find a note</span>
-          </button>
+          {data.note && findButton}
         </>
       )}
       <article
@@ -777,13 +780,15 @@ export function PublicReader({
               <h1 id={titleAnchor} tabIndex={-1}>
                 {title || "Untitled note"}
               </h1>
-              <div className="shared-heading-details">
-                {data.note && (
+              {data.note ? (
+                <div className="shared-heading-details">
                   <time dateTime={data.note.updatedAt}>
                     Updated {dateFormat.format(new Date(data.note.updatedAt))}
                   </time>
-                )}
-              </div>
+                </div>
+              ) : data.kind === "notebook" ? (
+                findButton
+              ) : null}
             </header>
             {data.note && (
               <div className="shared-section-missing" role="status">
@@ -873,6 +878,11 @@ export function PublicReader({
                 )
               }
             />
+            {outlineQuery && !visibleHeadings.length && (
+              <p className="shared-empty" role="status">
+                No matching headings.
+              </p>
+            )}
             <div className="shared-copy-status" role="status">
               {copyStatus}
             </div>

@@ -75,13 +75,17 @@ export function BriefPanel({
         </h2>
         <div className="flex items-center gap-3">
           <span className="text-xs text-muted" role="status">
-            {brief?.status === "ready"
-              ? "Up to date"
-              : brief?.status === "pending"
-                ? "Updating"
-                : brief?.status === "failed"
-                  ? "Needs attention"
-                  : ""}
+            {query.error
+              ? "Refresh failed"
+              : saveError
+                ? "Update not confirmed"
+                : brief?.status === "ready"
+                  ? "Up to date"
+                  : brief?.status === "pending"
+                    ? "Updating"
+                    : brief?.status === "failed"
+                      ? "Needs attention"
+                      : ""}
           </span>
           {brief && brief.status !== "disabled" && (
             <IconButton
@@ -99,6 +103,7 @@ export function BriefPanel({
       </div>
       {error && (
         <LoadError
+          title="Couldn’t refresh summary"
           message={error}
           retry={() => {
             setError("");

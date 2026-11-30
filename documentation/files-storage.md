@@ -24,8 +24,11 @@ names. Unconfirmed imports have no saved notebook yet. Uploads in Ask create no
 notes unless you explicitly save them.
 
 Storage is a compact expandable band so the file list stays close to the top on
-mobile. Expand **Upload storage** for budget/staging/available-byte details and
-retention explanations. Invalidated page cursors offer **Start from first page**;
+mobile. Expand **Upload storage** for retained storage, temporary uploads,
+available originals and upload attempts. A short warning explains that removal
+doesn't free retained storage; document expiry and cleanup timing stay visible.
+Generated filenames remain on rows without a repeated filename-origin explanation.
+Invalidated page cursors offer **Start from first page**;
 failed reads remain distinct from empty results.
 
 Search keeps an accessible label without repeating the page heading. A reserved
@@ -39,11 +42,11 @@ activation; overlapping global and location refreshes reuse the pending read.
 
 ## Storage numbers
 
-- **Retained upload budget** is the existing account safety counter: up to1GiB and
+- **Retained storage** is the existing account safety counter: up to1GiB and
   1,000 write attempts across documents, images and original WAV recordings.
   It includes uncertain/retried writes and privately retained sources, even when
   the app can no longer open them. It is not a measured physical-object invoice.
-- **Temporary staging** counts actual staged document bytes in both import and
+- **Temporary uploads** counts actual staged document bytes in both import and
   chat flows, under the shared75MiB ceiling. Unaccepted uploads expire after24h;
   their bytes count until cleanup actually releases them.
 - **Accessible uploads** counts currently visible source records, including drafts

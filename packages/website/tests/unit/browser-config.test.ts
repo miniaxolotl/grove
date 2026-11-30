@@ -67,3 +67,13 @@ test("canonical WebKit retains the complete public-reader qualification without 
   for (const file of ["shared-reader.spec.ts", "sharing.spec.ts"])
     assert.ok(dashboard.testIgnore.includes(`**/${file}`));
 });
+
+test("canonical WebKit includes malformed chat navigation recovery", () => {
+  const dashboard = qualification.projects?.find(
+    (project) => project.name === "dashboard",
+  );
+  assert.ok(dashboard?.grep instanceof RegExp);
+  assert.ok(
+    dashboard.grep.test("malformed chat links stay blocked after Back"),
+  );
+});
