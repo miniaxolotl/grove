@@ -1,5 +1,6 @@
 "use client";
 import { NOTE_CONTENT_MAX } from "@lib/shared/limits";
+import { EditorFormat, editorFormatting } from "@lib/shared/editor-actions";
 
 import {
   useEffect,
@@ -216,9 +217,7 @@ export function NoteContextMenu({
           );
         else setMessage("Copied.");
       } catch {
-        setMessage(
-          "Clipboard access is unavailable. Select the text and use your browser’s Copy command (Shift + right-click). ",
-        );
+        setMessage("Select the text and copy it manually.");
       }
     };
     const actions: ContextAction[] = [];
@@ -392,16 +391,17 @@ export function NoteContextMenu({
         },
         icon: <MousePointer2 size={16} />,
       });
-      for (const [label, marker, Icon] of [
-        ["Bold", "**", Bold],
-        ["Italic", "_", Italic],
-        ["Code", "`", Code],
+      for (const [id, label, Icon] of [
+        [EditorFormat.Bold, "Bold", Bold],
+        [EditorFormat.Italic, "Italic", Italic],
+        [EditorFormat.Code, "Code", Code],
       ] as const)
         actions.push({
           label,
-          run: () => mutate((view) => wrapSelection(view, marker)),
+          run: () =>
+            mutate((view) => wrapSelection(view, editorFormatting[id].marker)),
           icon: <Icon size={16} />,
-          separator: label === "Bold",
+          separator: editorFormatting[id].startsGroup,
           disabled: !writable,
         });
     } else {

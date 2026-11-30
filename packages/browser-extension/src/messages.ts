@@ -1,3 +1,14 @@
+import { PanelNoticeKind } from "@lib/shared/browser-panel";
+
+export function noticeKind(error: unknown): PanelNoticeKind {
+  const code = (error as { code?: string } | null)?.code;
+  return code === "unauthorized" ||
+    code === "connection_revoked" ||
+    code === "connection_required"
+    ? PanelNoticeKind.SignIn
+    : PanelNoticeKind.Message;
+}
+
 /** Never surface server/provider/validation details in extension UI. */
 export function userMessage(
   error: unknown,

@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { Volume2, X } from "lucide-react";
 import type { AccountSettings } from "@lib/shared/account-settings";
+import { SpeechKind } from "@lib/shared/speech-kind";
 import {
   defaultSpeechVoice,
   type SpeechVoice,
@@ -41,14 +42,18 @@ function useSpeechAccess(source: Source, enabled: boolean) {
 }
 function JobControls({
   controller,
+  kind,
   label,
   onStart,
 }: {
   controller: ReturnType<typeof useSpeechJob>;
+  kind: SpeechKind;
   label: string;
   onStart?: () => void;
 }) {
   const { job, error, busy } = controller;
+  const task =
+    kind === SpeechKind.Transcription ? "Transcription" : "Read aloud";
   if (job?.status === "succeeded" && !error) return null;
   return (
     <span className="speech-actions">
@@ -57,7 +62,7 @@ function JobControls({
           <span role="status">
             {job?.status === "pending"
               ? "Queued…"
-              : label === "Transcribe"
+              : kind === SpeechKind.Transcription
                 ? "Transcribing…"
                 : "Preparing audio…"}
           </span>
@@ -86,10 +91,10 @@ function JobControls({
       {job?.status === "failed" && (
         <span role="status">
           {job.error === "speech_budget" || job.error === "inference_budget"
-            ? "Speech allowance reached. Check Settings for usage and reset dates."
+            ? `${task} allowance reached. Check Settings for usage and reset dates.`
             : job.error === "speech_changed"
               ? "The source or settings changed. Start again."
-              : "Speech couldn’t finish. Try again."}
+              : `${task} couldn’t finish. Try again.`}
         </span>
       )}
       {job?.status === "cancelled" && <span role="status">Cancelled.</span>}
@@ -150,7 +155,11 @@ export function TranscribeRecording({
     return <Permission access={access} feature="Recording transcription" />;
   return (
     <span className="speech-transcription">
-      <JobControls controller={controller} label="Transcribe" />
+      <JobControls
+        controller={controller}
+        kind={SpeechKind.Transcription}
+        label="Transcribe"
+      />
       {controller.job?.transcript !== undefined && (
         <span className="speech-candidate">
           <span className="speech-label">Suggested transcript</span>
@@ -298,10 +307,10 @@ function ReadAloudVoice({
       {remembering !== "saved" && (
         <span className="speech-remembering" role="status">
           {remembering === "saving" ? (
-            "Remembering voice…"
+            "Saving voice preference…"
           ) : (
             <>
-              Voice wasn’t remembered.{" "}
+              Voice chosen for now; preference save not confirmed.{" "}
               <button type="button" className="text-button" onClick={onRetry}>
                 Retry saving voice
               </button>
@@ -347,6 +356,7 @@ function SpeechPreparation({
         <div className="speech-preparation-actions">
           <JobControls
             controller={controller}
+            kind={SpeechKind.ReadAloud}
             label="Prepare audio"
             onStart={onPrepare}
           />
