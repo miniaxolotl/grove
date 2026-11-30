@@ -324,6 +324,11 @@ test("held background revalidation keeps content and dirty conflict bases intact
   const editor = page.getByRole("textbox", {
     name: "What should stay with you?",
   });
+  await expect(editor).toBeVisible();
+  // Keep the draft dirty while transport is held. This test exercises refresh
+  // conflicts, not a race against the independent 450ms autosave timer.
+  await page.clock.install();
+  await page.clock.pauseAt(new Date());
   await editor.fill("Local draft remains mine");
   const release = Promise.withResolvers<void>(),
     started = Promise.withResolvers<void>();
@@ -340,7 +345,14 @@ test("held background revalidation keeps content and dirty conflict bases intact
   await invalidateNotes(page);
   await started.promise;
   await expect(editor).toHaveText("Local draft remains mine");
+  const refreshed = page.waitForResponse((response) =>
+    response.url().endsWith(`/memories/${note.id}`),
+  );
   release.resolve();
+  await (await refreshed).finished();
+  // Let the editor reconcile snapshots on animation frames, still well before
+  // the paused autosave deadline.
+  await page.clock.runFor(100);
   await expect(page.locator(".revision-diff")).toBeVisible();
   await expect(editor).toHaveText("Local draft remains mine");
   expect(state.writes).toHaveLength(0);

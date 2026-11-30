@@ -62,6 +62,9 @@ open. See the [Ask Grove example](design/screenshots/dropdown-contrast/ask-noteb
   to open **Organize**, including for exact sibling placement without dragging.
   Release on the highlighted destination to move. Releasing outside it or over
   **Drop here to cancel** cancels without a move. Covered rows cannot receive drops.
+  During a drag, mobile navigation keeps its height while hovered notebooks expand
+  or their pages load, so the dialog does not recenter beneath the held contact.
+  Its usual sizing returns when the drag ends or is cancelled.
 
 Creation sorting uses each notebook's actual immutable creation date. Older servers
 may omit it; undated notebooks sort last in either direction. There is no notebook
