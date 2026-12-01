@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { URL } from "node:url";
 import test from "node:test";
 
@@ -11,7 +11,10 @@ const atLeast = (version, minimum) =>
   version.localeCompare(minimum, "en", { numeric: true }) >= 0;
 const safe = {
   minimatch: (v) => Number(v.split(".")[0]) < 7 || atLeast(v, "11.0.1"),
-  glob: (v) => Number(v.split(".")[0]) < 9 || atLeast(v, "14.0.2"),
+  glob: (v) => Number(v.split(".")[0]) < 9 || atLeast(v, "14.0.6"),
+  "cross-spawn": (v) =>
+    Number(v.split(".")[0]) === 6 ? atLeast(v, "6.0.7") : atLeast(v, "7.1.0"),
+  zod: (v) => atLeast(v, "4.6.6"),
   "brace-expansion": (v) =>
     atLeast(
       v,
@@ -35,3 +38,33 @@ for (const [name, accepts] of Object.entries(safe)) {
     );
   });
 }
+
+test("direct Zod manifests declare the patched floor without relying on workspace overrides", () => {
+  const manifests = ["lib", "packages", "scripts"].flatMap((directory) =>
+    readdirSync(new URL(`../../${directory}/`, import.meta.url), {
+      withFileTypes: true,
+    })
+      .filter((entry) => entry.isDirectory())
+      .flatMap((entry) => {
+        const path = `${directory}/${entry.name}/package.json`;
+        try {
+          const pkg = JSON.parse(
+            readFileSync(new URL(`../../${path}`, import.meta.url), "utf8"),
+          );
+          const range = pkg.dependencies?.zod;
+          return range ? [{ path, range }] : [];
+        } catch (error) {
+          if (error.code === "ENOENT") return [];
+          throw error;
+        }
+      }),
+  );
+  assert.equal(manifests.length, 9);
+  for (const { path, range } of manifests) {
+    assert.match(range, /^[~^]?\d+\.\d+\.\d+$/, path);
+    assert.ok(
+      atLeast(range.replace(/^[~^]/, ""), "4.6.6"),
+      `${path}: ${range}`,
+    );
+  }
+});
