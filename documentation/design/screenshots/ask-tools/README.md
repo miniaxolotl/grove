@@ -1,5 +1,28 @@
 # Ask Grove tools — visual verification
 
+## Durable reply observation
+
+Actual workspace components with synthetic questions and HTTP replies, based on
+`2cf094fa` plus durable turn execution. Production CSS build
+`85LjvrbxMqYiX35FGW1mO`; Chromium at 1440/768/390/320 × 900. No provider call or
+live identity is pictured. The working, uncertain and completed fixtures are UI
+snapshots, not evidence that a cancelled backend command can later complete.
+
+| Desktop working                                                                  | Narrow working                                                           | Narrow uncertain                                                               | Narrow completed                                                                  |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
+| ![Working reply and the preserved next-question draft](durable-pending-1440.png) | ![Working reply with scoped status observation](durable-pending-320.png) | ![Unconfirmed reply without automatic resubmission](durable-uncertain-320.png) | ![Completed reply with the next-question draft intact](durable-completed-320.png) |
+
+`durable-ask.spec.ts` exercises one accepted POST, queued/working/offline recovery,
+committed cancellation and completion at all four widths. Status changes preserve
+the mounted composer, draft, position and focused status control. Completion moves
+focus from the removed status control to the conversation without scrolling.
+Cancel-path main-region Axe A/AA checks and overflow checks pass. Twelve final
+working/uncertain/completed captures were reviewed. The scoped run also covers
+existing document citations, tool saves, history, Apply/Undo and older-reading
+position. Backend disposable-role fixtures separately cover atomic admission,
+session/source/lease fences, expiry and erasure; this is not live provider quality,
+deployment, physical-device or WebKit acceptance.
+
 ## Draft-only question examples — 27 November 2026
 
 Actual Ask components with synthetic HTTP responses on `feat/ui-ux-implementation`,

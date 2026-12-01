@@ -728,6 +728,16 @@
 .ask-answer-note {
   margin-top: 16px;
 }
+.ask-work-status {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 8px;
+  min-height: 72px;
+}
+.ask-work-status > button {
+  flex-shrink: 0;
+}
 .ask-error {
   color: #833323;
   font-size: 13px;

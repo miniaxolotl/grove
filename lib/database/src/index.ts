@@ -175,6 +175,17 @@ export async function probeDatabase(db: Knex) {
   await db.raw(
     "SELECT id,batch_id,session_id,profile,epoch,provider_started_at,expires_at FROM import_suggestion_commands LIMIT 0",
   );
+  await db.raw(
+    "SELECT id,conversation_id,session_id,profile,epoch,provider_started_at,expires_at FROM conversation_commands LIMIT 0",
+  );
+  await db.raw(
+    "SELECT id,conversation_id FROM conversation_command_cancellations LIMIT 0",
+  );
+  const sessions = await db.raw(
+    "SELECT has_function_privilege(current_user,'public.grove_session_revoked(text)','EXECUTE') AS allowed",
+  );
+  if (!sessions.rows[0].allowed)
+    throw new Error("worker_session_revocation_grant");
   const routing = await db.raw(`SELECT
     has_function_privilege(current_user,'public.grove_routing_healthy(text,text)','EXECUTE') AND
     has_function_privilege(current_user,'public.grove_routing_expire(text)','EXECUTE') AND

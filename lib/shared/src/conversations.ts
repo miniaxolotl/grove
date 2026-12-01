@@ -318,6 +318,7 @@ export type ConversationReply = Omit<
   };
 };
 export type ConversationTurn = {
+  work?: import("./document-imports.ts").ImportSuggestionWork;
   refreshSources?: boolean;
   id: string;
   question: string;

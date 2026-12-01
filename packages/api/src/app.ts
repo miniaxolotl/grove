@@ -1,5 +1,9 @@
 import { randomUUID, createHash } from "node:crypto";
-import { DocumentImports, ImportSuggestions } from "@lib/memory";
+import {
+  DocumentImports,
+  ImportSuggestions,
+  ConversationJobs,
+} from "@lib/memory";
 import { WritingTools } from "@lib/memory";
 import { ProofingConsents } from "@lib/memory";
 import {
@@ -811,6 +815,7 @@ export function createApp(deps: AppDependencies) {
   );
   const documentImports = new DocumentImports(service);
   const importSuggestions = new ImportSuggestions(service);
+  const conversationJobs = new ConversationJobs(service);
   const conversationDocuments = new ConversationDocuments(service);
   app.post("/v1/import-batches/:id/conversation", async (c) =>
     c.json({
@@ -2191,16 +2196,29 @@ export function createApp(deps: AppDependencies) {
     }),
   );
   app.post("/v1/conversations/:id/turns", async (c) =>
-    c.json({
+    c.json(
+      {
+        success: true,
+        data: await conversationJobs.request(
+          c.get("principal"),
+          uuidSchema.parse(c.req.param("id")),
+          await body(c, conversationTurnSchema),
+        ),
+      },
+      202,
+    ),
+  );
+  app.post("/v1/conversations/:id/turns/:turnId/cancel", async (c) => {
+    await body(c, z.object({}).strict());
+    return c.json({
       success: true,
-      data: await service.conversations.turn(
+      data: await conversationJobs.cancel(
         c.get("principal"),
         uuidSchema.parse(c.req.param("id")),
-        await body(c, conversationTurnSchema),
-        c.get("signal"),
+        uuidSchema.parse(c.req.param("turnId")),
       ),
-    }),
-  );
+    });
+  });
   app.post("/v1/conversations/:id/turns/:turnId/:action", async (c) => {
     const action = z.enum(["apply", "undo"]).parse(c.req.param("action"));
     await body(c, z.object({}).strict());

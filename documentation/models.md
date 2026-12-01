@@ -48,8 +48,8 @@ windows ([provider guidance](https://platform.minimax.io/docs/m-plan/usage-rules
 
 Automatic generation routing is **disabled by default**. The runtime and note
 title/tag, brief, notebook summary, assistance, relationship and writing workers
-support admitted routing. Import organization is accepted as durable worker work;
-stateful/stateless Ask execution remains an integration prerequisite.
+support admitted routing. Import organization and stateful Ask turns are accepted
+as durable worker work; stateless Ask answer execution remains an integration prerequisite.
 Cloud and self-hosted installations without an enabled routing
 policy retain the single generation provider above. An enabled policy cannot enter
 that legacy constructor: it requires the admitted runtime path. The separate
@@ -204,8 +204,8 @@ transaction as a durable command/task insert. It rejects a mismatched tenant and
 rolls back with the caller's transaction; it does not reserve provider spend or
 execute a command. `GenerationProvider.routingAdmission` returns a validated,
 cloned credential-free snapshot for that transaction; acquiring it alone is not
-acceptance. [Import suggestions](imports.md#api) use this path. Durable Ask
-endpoint integration remains pending.
+acceptance. [Import suggestions](imports.md#api) and [Ask turns](ask-tools.md#data-and-api)
+use this path. Stateless Ask answer endpoint integration remains pending.
 
 Focused offline verification:
 

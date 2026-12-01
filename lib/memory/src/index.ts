@@ -245,6 +245,7 @@ export {
   ImportSuggestions,
   importSuggestionHandlers,
 } from "./import-suggestion-jobs.ts";
+export { ConversationJobs, conversationHandlers } from "./conversation-jobs.ts";
 
 import {
   browserCaptureRequestSchema,

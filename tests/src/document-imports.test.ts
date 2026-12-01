@@ -547,6 +547,64 @@ test("an import edit during suggestion inference preserves the manual destinatio
   );
 });
 
+test("real worker session checks admit a current import session and fence its revocation", async () => {
+  const { ImportSuggestions, importSuggestionHandlers } =
+    await import("../../lib/memory/src/import-suggestion-jobs.ts");
+  for (const revoked of [false, true]) {
+    const f = await fixture(),
+      batchId = randomUUID();
+    await f.subject.create(f.principal, { id: batchId });
+    await f.subject.upload(
+      f.principal,
+      batchId,
+      randomUUID(),
+      "oak.txt",
+      Buffer.from("Oak roots need damp mulch."),
+    );
+    await f.drain(
+      (await f.subject.prepare(f.principal, batchId, randomUUID())).taskId,
+    );
+    let calls = 0;
+    f.service.providers.generation = {
+      profile: "session-suggestion-test",
+      async generate(schema) {
+        calls++;
+        return schema.parse({ groups: [] });
+      },
+    };
+    const principal = {
+      ...f.principal,
+      sessionId: randomUUID(),
+      sessionExpiresAt: Date.now() + 60000,
+    };
+    const input = {
+      id: randomUUID(),
+      expectedVersion: (await f.subject.get(f.principal, batchId)).version,
+    };
+    const jobs = new ImportSuggestions(f.service);
+    await jobs.request(principal, batchId, input);
+    if (revoked)
+      await admin("session_revocations").insert({ id: principal.sessionId });
+    await runTask(
+      worker,
+      importSuggestionHandlers(
+        new MemoryService(
+          worker,
+          f.service.cursorSecret,
+          undefined,
+          f.service.providers,
+        ),
+      ),
+      { id: input.id },
+    );
+    assert.equal(calls, revoked ? 0 : 1);
+    assert.equal(
+      (await jobs.get(f.principal, input.id)).status,
+      revoked ? "cancelled" : "completed",
+    );
+  }
+});
+
 test("review pagination preserves source segment order and excludes whitespace-only notes", async () => {
   const f = await fixture(),
     id = randomUUID();

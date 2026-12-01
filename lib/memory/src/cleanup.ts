@@ -5,6 +5,7 @@ import { expireConversationDocuments } from "./conversation-documents.ts";
 import { expireWriting } from "./writing-jobs.ts";
 import { pruneRoutingLedger } from "./routing-ledger.ts";
 import { expireImportSuggestions } from "./import-suggestion-jobs.ts";
+import { expireConversationCommands } from "./conversation-jobs.ts";
 
 const batchSize = 100;
 async function pruneCache(trx: Knex.Transaction, expiredOnly: boolean) {
@@ -117,6 +118,11 @@ export function cleanupHandlers(
           table === "memory_briefs"
             ? await deleteBatch("import_suggestion_commands")
             : 0;
+        const conversations =
+          table === "memory_briefs"
+            ? (await deleteBatch("conversation_commands")) +
+              (await deleteBatch("conversation_command_cancellations"))
+            : 0;
         return {
           cursor: {
             stage:
@@ -125,7 +131,8 @@ export function cleanupHandlers(
               research.length === batchSize ||
               cache === batchSize ||
               routing === batchSize ||
-              suggestions === batchSize
+              suggestions === batchSize ||
+              conversations >= batchSize
                 ? stage
                 : stage + 1,
           },
@@ -137,7 +144,8 @@ export function cleanupHandlers(
             research.length +
             cache +
             routing +
-            suggestions,
+            suggestions +
+            conversations,
         };
       });
       return;
@@ -177,6 +185,7 @@ export function cleanupHandlers(
       const uploads = await expireConversationDocuments(trx);
       const writingExpired = await expireWriting(trx);
       const suggestionsExpired = await expireImportSuggestions(trx);
+      const conversationsExpired = await expireConversationCommands(trx);
       const expired = await trx("memories")
         .where("purgeAt", "<=", trx.fn.now())
         .select("id")
@@ -211,6 +220,7 @@ export function cleanupHandlers(
           routing +
           writingExpired +
           suggestionsExpired +
+          conversationsExpired +
           drafts.processed +
           uploads.processed,
         complete:
@@ -220,6 +230,7 @@ export function cleanupHandlers(
           buckets.length < batchSize &&
           writingExpired < batchSize &&
           suggestionsExpired < batchSize &&
+          conversationsExpired < batchSize &&
           cache < batchSize &&
           routing < batchSize,
       };

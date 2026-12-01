@@ -145,3 +145,21 @@ test("import suggestion migration preserves retained lifecycle work and its narr
     );
   });
 });
+
+test("worker session revocation checks cannot be shadowed by temporary relations", async () => {
+  await fixture(async (owner, _api, worker) => {
+    await owner.migrate.latest();
+    const id = randomUUID();
+    await owner("session_revocations").insert({ id });
+    await worker.transaction(async (trx) => {
+      await trx.raw(
+        "CREATE TEMP TABLE session_revocations (id text) ON COMMIT DROP",
+      );
+      assert.equal(
+        (await trx.raw("SELECT grove_session_revoked(?) AS revoked", [id]))
+          .rows[0].revoked,
+        true,
+      );
+    });
+  });
+});

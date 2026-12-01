@@ -101,6 +101,18 @@ function reconcileReply(
     ],
   };
 }
+const durablePending = (turn: ConversationTurn) =>
+  turn.status === "pending" &&
+  !!turn.work &&
+  ["queued", "processing", "backoff", "recovering"].includes(turn.work.status);
+const replyStatus: Partial<
+  Record<NonNullable<ConversationTurn["work"]>["status"], string>
+> = {
+  queued: "Reply queued",
+  processing: "Preparing your reply…",
+  backoff: "Waiting to try again…",
+  recovering: "Recovering your reply…",
+};
 
 export function AskGrove({
   projectId,
@@ -165,7 +177,10 @@ export function AskGrove({
   useResourceTitle(
     !embedded ? (conversation?.title ?? "Ask Grove") : undefined,
   );
-  const [pending, setPending] = useState(false);
+  const [sending, setPending] = useState(false);
+  const pending = sending || !!conversation?.turns.some(durablePending);
+  const stoppedTurns = useRef(new Set<string>());
+  const statusFocus = useRef<string | null>(null);
   const [actionError, setError] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
   const conversationDrafts = useRef(session?.conversationDrafts ?? {});
@@ -191,7 +206,7 @@ export function AskGrove({
       (!unconfirmed || pending) &&
       !actionBusy &&
       !toolsBusy,
-    refetchInterval: pending ? 2000 : false,
+    refetchInterval: (q) => (!q.state.error && pending ? 2000 : false),
   });
   const [seenChat, setSeenChat] = useState<Conversation>();
   if (chatQuery.data !== seenChat) {
@@ -200,6 +215,7 @@ export function AskGrove({
       chatQuery.data &&
       (!unconfirmed || pending) &&
       (!pending ||
+        !unconfirmed ||
         (chatQuery.data.version >= (conversation?.version ?? 0) &&
           chatQuery.data.turns.some((turn) => turn.id === unconfirmed?.id))) &&
       chatQuery.data.id === conversationId
@@ -211,7 +227,8 @@ export function AskGrove({
     [403, 404].includes(chatQuery.error.status);
   if (unavailable && conversation && !pending) setConversation(undefined);
   const error =
-    actionError || (chatQuery.error ? errorMessage(chatQuery.error) : "");
+    actionError ||
+    (!pending && chatQuery.error ? errorMessage(chatQuery.error) : "");
   const [query, setQuery] = useState(session?.query ?? "");
   const [stopped, setStopped] = useState(session?.searchStopped ?? false);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -244,6 +261,17 @@ export function AskGrove({
   const request = useRef<AbortController | null>(null);
   const running = useRef(false);
   const conversationElement = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (
+      statusFocus.current &&
+      conversation?.turns.some(
+        (turn) => turn.id === statusFocus.current && turn.status === "ready",
+      )
+    ) {
+      statusFocus.current = null;
+      conversationElement.current?.focus({ preventScroll: true });
+    }
+  }, [conversation]);
   const following = useRef(true);
   const [showLatest, setShowLatest] = useState(false);
   const creation = useRef<string | undefined>(session?.conversationId);
@@ -373,26 +401,34 @@ export function AskGrove({
       };
     else delete conversationDrafts.current[id];
   }
-  function stop() {
+  async function stop() {
+    const turn =
+      conversation?.turns.findLast((t) => t.status === "pending") ??
+      unconfirmed;
+    const id = conversation?.id ?? conversationId;
+    if (turn && id) stoppedTurns.current.add(turn.id);
     request.current?.abort();
     request.current = null;
     running.current = false;
     setPending(false);
-    setConversation(
-      (chat) =>
-        chat && {
-          ...chat,
-          turns: chat.turns.map((turn) =>
-            turn.status === "pending"
-              ? {
-                  ...turn,
-                  status: "failed",
-                  error: "Reply stopped. Try again when you’re ready.",
-                }
-              : turn,
-          ),
-        },
-    );
+    if (!turn || !id) return;
+    setActionBusy(turn.id);
+    try {
+      const result = await api<Conversation>(
+        `/conversations/${id}/turns/${turn.id}/cancel`,
+        {},
+      );
+      setConversation(result);
+      setUnconfirmed(undefined);
+      cache.client.setQueryData(
+        cache.resource<Conversation>(`/conversations/${id}`).queryKey,
+        result,
+      );
+    } catch (error) {
+      setError(errorMessage(error));
+    } finally {
+      setActionBusy(undefined);
+    }
   }
   async function openChat(
     id: string,
@@ -601,8 +637,13 @@ export function AskGrove({
         controller.signal,
       );
       if (!controller.signal.aborted) {
+        if (stoppedTurns.current.has(input.id)) return;
         setConversation(result);
         setUnconfirmed(undefined);
+        cache.client.setQueryData(
+          cache.resource<Conversation>(`/conversations/${id}`).queryKey,
+          result,
+        );
       }
     } catch (e) {
       if (!controller.signal.aborted) {
@@ -683,7 +724,7 @@ export function AskGrove({
   async function configureTools(tools: AskTools) {
     if (toolsRunning.current || loading || actionBusy) return;
     toolsRunning.current = true;
-    if (pending) stop();
+    if (pending) await stop();
     setToolsBusy(true);
     setToolsError("");
     setToolsNotice("");
@@ -1030,36 +1071,73 @@ export function AskGrove({
                           saved notes.
                         </p>
                       )}
-                      {turn.status === "pending" && pending && (
+                      {turn.work && turn.status !== "ready" && (
+                        <div
+                          className="ask-pending ask-work-status"
+                          role="status"
+                        >
+                          <span
+                            className={
+                              turn.status === "failed" ? "ask-error" : undefined
+                            }
+                          >
+                            {chatQuery.error
+                              ? "Reply status unavailable."
+                              : turn.status === "failed"
+                                ? turn.error
+                                : replyStatus[turn.work.status]}
+                          </span>
+                          <button
+                            type="button"
+                            className="text-button"
+                            aria-disabled={chatQuery.isFetching}
+                            onFocus={() => {
+                              statusFocus.current = turn.id;
+                            }}
+                            onBlur={() => {
+                              statusFocus.current = null;
+                            }}
+                            onClick={() => {
+                              if (!chatQuery.isFetching)
+                                void chatQuery.refetch();
+                            }}
+                          >
+                            Check status
+                          </button>
+                        </div>
+                      )}
+                      {!turn.work && turn.status === "pending" && pending && (
                         <p className="ask-pending" role="status">
                           {researchActivityLabel(turn.toolRuns)}
                         </p>
                       )}
-                      {(turn.status === "failed" ||
-                        (turn.status === "pending" && !pending)) && (
-                        <div className="ask-error">
-                          <p>
-                            {turn.error ||
-                              "This reply is still in progress. Reopen the conversation to check it."}
-                          </p>
-                          {index === conversation.turns.length - 1 && (
+                      {!turn.work &&
+                        (turn.status === "failed" ||
+                          (turn.status === "pending" && !pending)) && (
+                          <div className="ask-error">
+                            <p>
+                              {turn.error ||
+                                "This reply is still in progress. Reopen the conversation to check it."}
+                            </p>
+                            {index === conversation.turns.length - 1 &&
+                              !turn.work && (
+                                <button
+                                  className="text-button"
+                                  disabled={pending || !!actionBusy}
+                                  onClick={() => void ask(turn.format, turn)}
+                                >
+                                  Try again
+                                </button>
+                              )}
                             <button
                               className="text-button"
                               disabled={pending || !!actionBusy}
-                              onClick={() => void ask(turn.format, turn)}
+                              onClick={() => void openChat(conversation.id)}
                             >
-                              Try again
+                              Reload conversation
                             </button>
-                          )}
-                          <button
-                            className="text-button"
-                            disabled={pending || !!actionBusy}
-                            onClick={() => void openChat(conversation.id)}
-                          >
-                            Reload conversation
-                          </button>
-                        </div>
-                      )}
+                          </div>
+                        )}
                     </div>
                   </section>
                 ))
