@@ -4,7 +4,20 @@ import {
   effectiveWritingSettings,
   writingPatchSchema,
   writingSettingsSchema,
+  legacyWritingSettingsSchema,
+  legacyWritingPatchSchema,
+  type WritingSettings,
 } from "./core.ts";
+import {
+  createWritingPreferences,
+  changeWritingPreferences,
+  readWritingPreferences,
+  writingSettingsFromPreferences,
+  legacyWritingGuard,
+  writingControlsSchema,
+  writingWordListsSchema,
+  writingRegionChoicesSchema,
+} from "@lib/shared/writing-preferences";
 import type { Store } from "../oauth.ts";
 
 const originSchema = z
@@ -26,8 +39,8 @@ const originSchema = z
 const legacyRecordSchema = z
   .object({
     version: z.number().int().nonnegative().default(0),
-    settings: writingSettingsSchema.default(() =>
-      writingSettingsSchema.parse({}),
+    settings: legacyWritingSettingsSchema.default(() =>
+      legacyWritingSettingsSchema.parse({}),
     ),
     sites: z
       .array(
@@ -35,7 +48,7 @@ const legacyRecordSchema = z
           .object({
             origin: originSchema,
             enabled: z.boolean(),
-            restrictions: writingPatchSchema
+            restrictions: legacyWritingPatchSchema
               .omit({ words: true, language: true })
               .default({}),
           })
@@ -45,7 +58,8 @@ const legacyRecordSchema = z
       .default([]),
   })
   .strict();
-export const writingBrowserKey = "writing-browser:en";
+export const legacyWritingBrowserKey = "writing-browser:en";
+export const writingBrowserKey = "writing-browser:v2";
 export function normalizeWritingDomain(value: string): string {
   const input = value.trim().replace(/\.$/, "");
   if (
@@ -91,12 +105,13 @@ const domainSchema = z
 const restrictionsSchema = writingPatchSchema.omit({
   words: true,
   language: true,
+  locale: true,
 });
-const recordSchema = z
+const legacyBrowserRecordSchema = z
   .object({
     version: z.number().int().nonnegative().default(0),
-    settings: writingSettingsSchema.default(() =>
-      writingSettingsSchema.parse({}),
+    settings: legacyWritingSettingsSchema.default(() =>
+      legacyWritingSettingsSchema.parse({}),
     ),
     sites: z
       .array(
@@ -112,6 +127,25 @@ const recordSchema = z
       .default([]),
   })
   .strict();
+const recordSchema = z
+  .object({
+    format: z.literal(2),
+    version: z.number().int().nonnegative(),
+    locale: z.unknown(),
+    regions: writingRegionChoicesSchema,
+    controls: writingControlsSchema,
+    sites: legacyBrowserRecordSchema.shape.sites,
+    compatibilityPaused: z.boolean().default(false),
+    guard: legacyBrowserRecordSchema,
+  })
+  .strict();
+const wordRecordSchema = z
+  .object({
+    format: z.literal(2),
+    version: z.number().int().nonnegative(),
+    words: writingWordListsSchema,
+  })
+  .strict();
 export const configureWritingSchema = z
   .object({
     patch: writingPatchSchema.omit({ words: true, language: true }).optional(),
@@ -125,7 +159,7 @@ export const configureWritingSchema = z
         domain: domainSchema.optional(),
         enabled: z.boolean(),
         restrictions: writingPatchSchema
-          .omit({ words: true, language: true })
+          .omit({ words: true, language: true, locale: true })
           .optional(),
       })
       .strict()
@@ -133,7 +167,31 @@ export const configureWritingSchema = z
       .optional(),
   })
   .strict();
-export type WritingPreferences = z.infer<typeof recordSchema>;
+type BrowserRecord = z.infer<typeof recordSchema>;
+type WordRecord = z.infer<typeof wordRecordSchema>;
+export type WritingPreferences = {
+  version: number;
+  wordVersion: number;
+  settings: WritingSettings;
+  sites: BrowserRecord["sites"];
+  regions: BrowserRecord["regions"];
+  compatibilityPaused: boolean;
+};
+
+export function sameWritingPreferences(
+  a: WritingPreferences,
+  b: WritingPreferences,
+) {
+  return (
+    a.version === b.version &&
+    a.wordVersion === b.wordVersion &&
+    a.settings.locale === b.settings.locale &&
+    // A removed bundle is recreated empty behind its migration tombstone. Its
+    // numeric generation can restart, so also bind the actual bounded word list.
+    a.settings.words.length === b.settings.words.length &&
+    a.settings.words.every((word, index) => word === b.settings.words[index])
+  );
+}
 
 /** All matching ancestors restrict; a child cannot re-enable a blocked parent. */
 export function writingSettingsFor(
@@ -165,134 +223,339 @@ export function writingSettingsFor(
   }
 }
 
-/** Called only inside the trusted background's short serialized state transition. */
+/** One trusted background owner; all bounded local reads/writes share its lane. */
 export class WritingPreferencesStore {
   constructor(
     private storage: Store,
     private apiOrigin: string,
     private legacyRecords?: () => Promise<Record<string, unknown>>,
   ) {}
-  private initializing: Promise<WritingPreferences> | undefined;
-  private wordKey(accountId?: string) {
-    return `writing-words:${this.apiOrigin}:${accountId ? z.uuid().parse(accountId) : "local"}:en`;
+  private previous = Promise.resolve();
+  private serial<T>(operation: () => Promise<T>) {
+    const next = this.previous.then(operation);
+    this.previous = next.then(
+      () => undefined,
+      () => undefined,
+    );
+    return next;
   }
-  private async browser() {
+  private wordKey(accountId: string | undefined, suffix: string) {
+    return `writing-words:${this.apiOrigin}:${accountId ? z.uuid().parse(accountId) : "local"}:${suffix}`;
+  }
+  private equal(a: unknown, b: unknown) {
+    const canonical = (value: unknown) =>
+      JSON.stringify(value, (_key, entry) =>
+        entry && typeof entry === "object" && !Array.isArray(entry)
+          ? Object.fromEntries(
+              Object.entries(entry).sort(([left], [right]) =>
+                left.localeCompare(right),
+              ),
+            )
+          : entry,
+      );
+    return canonical(a) === canonical(b);
+  }
+  private async write(key: string, value: unknown) {
+    if (!this.equal(await this.storage.get(key), value))
+      await this.storage.set(key, value);
+    if (!this.equal(await this.storage.get(key), value))
+      throw new Error("Writing settings save was not confirmed. Try again.");
+  }
+  private model(browser: BrowserRecord, words: WordRecord["words"]) {
+    return readWritingPreferences({
+      format: 2,
+      version: browser.version,
+      locale: browser.locale,
+      regions: browser.regions,
+      controls: browser.controls,
+      words,
+    });
+  }
+  private guard(next: BrowserRecord) {
+    return legacyBrowserRecordSchema.parse({
+      version: next.version,
+      settings: {
+        ...legacyWritingGuard(this.model(next, { en: [], fr: [], de: [] })),
+        enabled:
+          next.controls.enabled &&
+          next.locale === "en-US" &&
+          !next.compatibilityPaused,
+      },
+      sites: next.sites,
+    });
+  }
+  private async commitBrowser(next: BrowserRecord) {
+    const guard = this.guard(next);
+    // A verified, strictly v1-readable guard always precedes v2 activation.
+    await this.write(legacyWritingBrowserKey, guard);
+    const current = recordSchema.parse({ ...next, guard });
+    await this.write(writingBrowserKey, current);
+    return current;
+  }
+  private async importBrowser() {
+    const saved = await this.storage.get(legacyWritingBrowserKey);
+    if (saved !== undefined) return legacyBrowserRecordSchema.parse(saved);
+    let settings = writingSettingsSchema.parse({});
+    const sites = new Map<string, BrowserRecord["sites"][number]>();
+    for (const [key, value] of Object.entries(
+      (await this.legacyRecords?.()) ?? {},
+    )) {
+      if (!key.startsWith("writing:") || !key.endsWith(":en")) continue;
+      const parsed = legacyRecordSchema.safeParse(value);
+      if (!parsed.success) continue;
+      settings = effectiveWritingSettings(settings, parsed.data.settings);
+      for (const site of parsed.data.sites) {
+        const domain = normalizeWritingDomain(new URL(site.origin).hostname),
+          old = sites.get(domain);
+        const restrictions = effectiveWritingSettings(
+          writingSettingsSchema.parse({}),
+          old?.restrictions,
+        );
+        const {
+          language: _language,
+          locale: _locale,
+          words: _words,
+          ...merged
+        } = effectiveWritingSettings(restrictions, site.restrictions);
+        sites.set(domain, {
+          domain,
+          enabled: site.enabled && old?.enabled !== false,
+          restrictions: merged,
+        });
+      }
+    }
+    if (sites.size > 200) settings.enabled = false;
+    const {
+      locale: _locale,
+      language: _language,
+      ...legacySettings
+    } = settings;
+    return legacyBrowserRecordSchema.parse({
+      version: 0,
+      settings: { ...legacySettings, language: "en", words: [] },
+      sites: [...sites.values()].slice(0, 200),
+    });
+  }
+  private async browser(): Promise<BrowserRecord> {
     const saved = await this.storage.get(writingBrowserKey);
-    if (saved !== undefined) return recordSchema.parse(saved);
-    return (this.initializing ??= (async () => {
-      let settings = writingSettingsSchema.parse({});
-      const sites = new Map<string, WritingPreferences["sites"][number]>();
-      for (const [key, value] of Object.entries(
-        (await this.legacyRecords?.()) ?? {},
-      )) {
-        if (!key.startsWith("writing:") || !key.endsWith(":en")) continue;
-        const parsed = legacyRecordSchema.safeParse(value);
-        if (!parsed.success) continue;
-        settings = effectiveWritingSettings(settings, parsed.data.settings);
-        for (const site of parsed.data.sites) {
-          const domain = normalizeWritingDomain(new URL(site.origin).hostname),
-            old = sites.get(domain);
-          const restrictions = effectiveWritingSettings(
-            writingSettingsSchema.parse({}),
-            old?.restrictions,
+    if (saved === undefined) {
+      const legacy = await this.importBrowser();
+      const model = createWritingPreferences(legacy.settings);
+      const { words: _words, ...base } = model;
+      return this.commitBrowser(
+        recordSchema.parse({
+          ...base,
+          sites: legacy.sites,
+          guard: legacy,
+          compatibilityPaused: false,
+          version: legacy.version,
+        }),
+      );
+    }
+    const current = recordSchema.parse(saved);
+    const rawGuard = await this.storage.get(legacyWritingBrowserKey);
+    const observed = legacyBrowserRecordSchema.safeParse(rawGuard);
+    if (
+      observed.success &&
+      this.equal(observed.data, current.guard) &&
+      this.equal(current.guard, this.guard(current))
+    )
+      return current;
+    const controls = {
+      ...current.controls,
+      rules: { ...current.controls.rules },
+    };
+    const sites = [...current.sites];
+    if (observed.success) {
+      for (const key of [
+        "enabled",
+        "spelling",
+        "grammar",
+        "aiRewrites",
+        "automatic",
+        "highlights",
+      ] as const)
+        // Our own non-US guard is already Off; do not turn that into a new opt-out.
+        if (!(key === "enabled" && current.guard.settings.enabled === false))
+          controls[key] &&= observed.data.settings[key];
+      for (const rule of Object.keys(
+        controls.rules,
+      ) as (keyof typeof controls.rules)[])
+        controls.rules[rule] &&= observed.data.settings.rules[rule];
+      for (const site of observed.data.sites) {
+        const index = sites.findIndex((entry) => entry.domain === site.domain);
+        if (index < 0) sites.push(site);
+        else {
+          const before = sites[index];
+          const restricted = effectiveWritingSettings(
+            writingSettingsSchema.parse({ ...before.restrictions }),
+            site.restrictions,
           );
           const {
             language: _language,
+            locale: _locale,
             words: _words,
-            ...merged
-          } = effectiveWritingSettings(restrictions, site.restrictions);
-          sites.set(domain, {
-            domain,
-            enabled: site.enabled && old?.enabled !== false,
-            restrictions: merged,
-          });
+            ...restrictions
+          } = restricted;
+          sites[index] = {
+            domain: site.domain,
+            enabled: before.enabled && site.enabled,
+            restrictions,
+          };
         }
       }
-      if (sites.size > 200) settings.enabled = false;
-      const next = recordSchema.parse({
-        version: 0,
-        settings: { ...settings, words: [] },
-        sites: [...sites.values()].slice(0, 200),
-      });
-      await this.storage.set(writingBrowserKey, next);
-      return next;
-    })().finally(() => {
-      this.initializing = undefined;
-    }));
+    }
+    // Old readers cannot express non-US choices; interference requires reselection.
+    return this.commitBrowser(
+      recordSchema.parse({
+        ...current,
+        controls,
+        sites,
+        version: current.version + 1,
+        compatibilityPaused:
+          current.compatibilityPaused ||
+          current.locale !== "en-US" ||
+          !observed.success,
+      }),
+    );
   }
-  async read(accountId?: string) {
-    const current = await this.browser();
-    const legacy = accountId
-      ? legacyRecordSchema.safeParse(
-          await this.storage.get(
-            `writing:${this.apiOrigin}:${z.uuid().parse(accountId)}:en`,
-          ),
-        )
-      : undefined;
+  private async commitWords(accountId: string | undefined, words: WordRecord) {
+    const next = wordRecordSchema.parse(words);
+    await this.write(this.wordKey(accountId, "en"), next.words.en);
+    await this.write(this.wordKey(accountId, "v2"), next);
+    await this.write(this.wordKey(accountId, "migrated-v2"), true);
+    return next;
+  }
+  private async wordRecord(accountId?: string): Promise<WordRecord> {
+    const saved = await this.storage.get(this.wordKey(accountId, "v2"));
+    const marked = await this.storage.get(
+      this.wordKey(accountId, "migrated-v2"),
+    );
+    if (marked !== undefined && marked !== true)
+      throw new Error("Writing dictionary is unavailable.");
+    if (saved !== undefined) {
+      const current = wordRecordSchema.parse(saved);
+      const mirror = await this.storage.get(this.wordKey(accountId, "en"));
+      if (mirror !== undefined) {
+        const allowed = new Set(
+          legacyWritingSettingsSchema.shape.words
+            .parse(mirror)
+            .map(dictionaryWordKey),
+        );
+        const words = current.words.en.filter((word) =>
+          allowed.has(dictionaryWordKey(word)),
+        );
+        if (words.length !== current.words.en.length)
+          return this.commitWords(accountId, {
+            ...current,
+            version: current.version + 1,
+            words: { ...current.words, en: words },
+          });
+      }
+      await this.write(this.wordKey(accountId, "migrated-v2"), true);
+      return current;
+    }
+    const legacy =
+      accountId && !marked
+        ? legacyRecordSchema.safeParse(
+            await this.storage.get(
+              `writing:${this.apiOrigin}:${z.uuid().parse(accountId)}:en`,
+            ),
+          )
+        : undefined;
+    const savedEnglish = marked
+      ? []
+      : await this.storage.get(this.wordKey(accountId, "en"));
     const words =
-      (await this.storage.get(this.wordKey(accountId))) ??
-      (legacy?.success ? legacy.data.settings.words : []);
-    return recordSchema.parse({
-      ...current,
-      settings: { ...current.settings, words },
-    });
+      savedEnglish ??
+      (legacy && legacy.success ? legacy.data.settings.words : []);
+    return this.commitWords(
+      accountId,
+      wordRecordSchema.parse({
+        format: 2,
+        version: 0,
+        words: { en: words, fr: [], de: [] },
+      }),
+    );
   }
-  async configure(accountId: string | undefined, raw: unknown) {
-    const change = configureWritingSchema.parse(raw),
-      previous = await this.read(accountId);
-    const settings = {
-      ...previous.settings,
-      ...change.patch,
-      rules: { ...previous.settings.rules, ...change.patch?.rules },
+  private state(browser: BrowserRecord, words: WordRecord): WritingPreferences {
+    const settings = writingSettingsFromPreferences(
+      this.model(browser, words.words),
+    );
+    return {
+      version: browser.version,
+      wordVersion: words.version,
+      settings: {
+        ...settings,
+        enabled: settings.enabled && !browser.compatibilityPaused,
+        aiRewrites: settings.aiRewrites && settings.language === "en",
+      },
+      sites: browser.sites,
+      regions: browser.regions,
+      compatibilityPaused: browser.compatibilityPaused,
     };
-    if (change.clearWords) settings.words = [];
-    if (change.removeWord)
-      settings.words = settings.words.filter(
-        (word) =>
-          dictionaryWordKey(word) !== dictionaryWordKey(change.removeWord!),
+  }
+  read(accountId?: string) {
+    return this.serial(async () =>
+      this.state(await this.browser(), await this.wordRecord(accountId)),
+    );
+  }
+  configure(accountId: string | undefined, raw: unknown) {
+    return this.serial(async () => {
+      const change = configureWritingSchema.parse(raw),
+        browser = await this.browser(),
+        previousWords = await this.wordRecord(accountId);
+      const model = changeWritingPreferences(
+        this.model(browser, previousWords.words),
+        {
+          patch: change.patch,
+          addWord: change.addWord,
+          removeWord: change.removeWord,
+          clearWords: change.clearWords,
+        },
       );
-    if (
-      change.addWord &&
-      !settings.words.some(
-        (word) =>
-          dictionaryWordKey(word) === dictionaryWordKey(change.addWord!),
-      )
-    )
-      settings.words = [...settings.words, change.addWord];
-    const domain = change.site
-      ? (change.site.domain ??
-        normalizeWritingDomain(new URL(change.site.origin!).hostname))
-      : undefined;
-    const oldSite = previous.sites.find((site) => site.domain === domain);
-    const sites = change.site
-      ? [
-          ...previous.sites.filter((site) => site.domain !== domain),
-          {
-            ...oldSite,
-            domain,
-            enabled: change.site.enabled,
-            restrictions: {
-              ...oldSite?.restrictions,
-              ...change.site.restrictions,
-              rules: {
-                ...oldSite?.restrictions.rules,
-                ...change.site.restrictions?.rules,
+      const domain = change.site
+        ? (change.site.domain ??
+          normalizeWritingDomain(new URL(change.site.origin!).hostname))
+        : undefined;
+      const oldSite = browser.sites.find((site) => site.domain === domain);
+      const sites = change.site
+        ? [
+            ...browser.sites.filter((site) => site.domain !== domain),
+            {
+              ...oldSite,
+              domain,
+              enabled: change.site.enabled,
+              restrictions: {
+                ...oldSite?.restrictions,
+                ...change.site.restrictions,
+                rules: {
+                  ...oldSite?.restrictions.rules,
+                  ...change.site.restrictions?.rules,
+                },
               },
             },
-          },
-        ]
-      : previous.sites.filter((site) => site.domain !== change.removeDomain);
-    const next = recordSchema.parse({
-      version: previous.version + 1,
-      settings,
-      sites,
+          ]
+        : browser.sites.filter((site) => site.domain !== change.removeDomain);
+      const nextBrowser = recordSchema.parse({
+        ...browser,
+        version: model.version,
+        controls: model.controls,
+        locale: model.locale,
+        regions: model.regions,
+        sites,
+        compatibilityPaused: change.patch?.locale
+          ? false
+          : browser.compatibilityPaused,
+      });
+      const nextWords = this.equal(model.words, previousWords.words)
+        ? previousWords
+        : await this.commitWords(accountId, {
+            format: 2,
+            version: previousWords.version + 1,
+            words: model.words,
+          });
+      return this.state(await this.commitBrowser(nextBrowser), nextWords);
     });
-    if (change.addWord || change.removeWord || change.clearWords)
-      await this.storage.set(this.wordKey(accountId), next.settings.words);
-    await this.storage.set(writingBrowserKey, {
-      ...next,
-      settings: { ...next.settings, words: [] },
-    });
-    return next;
   }
 }

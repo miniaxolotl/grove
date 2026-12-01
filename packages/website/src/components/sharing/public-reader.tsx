@@ -95,6 +95,7 @@ export function PublicReader({
     undefined,
   );
   const sequence = useRef(0);
+  const focusSequence = useRef(0);
   const cooldown = useRef(0);
   const retryHref = useRef(path);
   const listController = useRef<AbortController | null>(null);
@@ -234,6 +235,7 @@ export function PublicReader({
       return;
     }
     const request = ++sequence.current;
+    const focusRequest = focusSequence.current;
     setPendingId(undefined);
     listController.current?.abort();
     setListingBusy(false);
@@ -288,7 +290,14 @@ export function PublicReader({
       if (notebookPanel.current && matchMedia("(max-width: 800px)").matches)
         notebookPanel.current.open = false;
       requestAnimationFrame(() => {
-        if (request !== sequence.current) return;
+        // A newer outline/section action owns focus and scroll, even if this
+        // navigation's restoration frame was delayed until after that action.
+        if (
+          request !== sequence.current ||
+          focusRequest !== focusSequence.current ||
+          !isActiveSurface(host.current)
+        )
+          return;
         const position = history
           ? positions.current.get(target.url.href)
           : null;
@@ -435,6 +444,7 @@ export function PublicReader({
       return;
     }
     if (push) {
+      focusSequence.current++;
       savePosition();
       window.history.pushState(null, "", hash);
     }
@@ -448,6 +458,7 @@ export function PublicReader({
     jumpHash(`#${heading.id}`, true);
   }
   function openOutline() {
+    focusSequence.current++;
     if (outlinePanel.current) {
       outlinePanel.current.open = true;
       outlinePanel.current

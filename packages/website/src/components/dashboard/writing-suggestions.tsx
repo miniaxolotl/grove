@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef } from "react";
 import type { EditorView } from "@codemirror/view";
 import {
-  englishMessages,
+  writingMessage,
   type WritingIssue,
 } from "@lib/shared/writing-settings";
 import { similarWritingIssues } from "@/lib/writing/editor-checks";
@@ -143,7 +143,11 @@ export function WritingSuggestions({
             <p role="status">{proofing.enhancedStatus}</p>
           )}
           {issues.length === 0 && status === "ready" && (
-            <p>No suggestions in the checked text.</p>
+            <p>
+              {proofing.localGrammar
+                ? "No suggestions in the checked text."
+                : "No spelling suggestions in the checked text."}
+            </p>
           )}
           {issues.length > 0 && (
             <ul ref={list} className="grove-writing-list">
@@ -186,7 +190,12 @@ export function WritingSuggestions({
                       {contextTo < (line?.to ?? source.length) ? "…" : ""}
                     </p>
                     {issue.rule !== "spelling" && (
-                      <p>{englishMessages[issue.message]}</p>
+                      <p>
+                        {writingMessage(
+                          issue.message,
+                          proofing.settings.locale,
+                        )}
+                      </p>
                     )}
                     <IssueReplacements
                       issue={issue}

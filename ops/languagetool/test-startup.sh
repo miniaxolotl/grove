@@ -21,6 +21,6 @@ docker run --rm --network none --read-only --memory 512m --cpus 1 \
   --tmpfs /tmp:rw,nosuid,nodev,size=32m --user "$(id -u):$(id -g)" \
   -v "$PWD/ops/languagetool:/source:ro" -v "$scratch:/test:rw" \
   --workdir /test --entrypoint /bin/sh "$builder" -ec '
-    javac --release 17 -proc:none -cp "/test/libs/*" -d /test/classes /source/GroveServer.java /source/startup-test/StartupTest.java
+    javac --release 17 -proc:none -cp "/test/libs/*" -d /test/classes /source/GroveServer.java /source/startup-test/StartupTest.java /source/startup-test/GroveSelectedRules.java
     java -cp "/test/classes:/test/libs/*" org.languagetool.server.StartupTest
   '

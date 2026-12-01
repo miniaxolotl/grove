@@ -176,7 +176,19 @@ test("writing controls are browser-wide while personal words remain account/lang
   assert.deepEqual(removed.settings.words, ["Grove", "Axolotl"]);
   assert.equal((await store.read(other)).settings.words.length, 0);
   assert.equal((await store.read(other)).settings.spelling, false);
-  assert.ok([...values.keys()].every((key) => key.endsWith(":en")));
+  assert.deepEqual(
+    values.get(`writing-words:https://api.example.com:${first}:en`),
+    ["Grove", "Axolotl"],
+  );
+  assert.ok(
+    [...values.keys()].every(
+      (key) =>
+        ["writing-browser:en", "writing-browser:v2"].includes(key) ||
+        new RegExp(
+          `^writing-words:https://api\\.example\\.com:(?:${first}|${other}):(?:en|v2|migrated-v2)$`,
+        ).test(key),
+    ),
+  );
   await store.configure(first, {
     site: {
       origin: "https://example.com",
@@ -293,7 +305,7 @@ test("upgrade preserves every existing opt-out without sharing personal words be
       `writing:https://api.example.com:${first}:en`,
       {
         version: 2,
-        settings: core.writingSettingsSchema.parse({
+        settings: core.legacyWritingSettingsSchema.parse({
           spelling: false,
           words: ["Axolotl"],
         }),
@@ -306,7 +318,7 @@ test("upgrade preserves every existing opt-out without sharing personal words be
       `writing:https://api.example.com:${other}:en`,
       {
         version: 1,
-        settings: core.writingSettingsSchema.parse({
+        settings: core.legacyWritingSettingsSchema.parse({
           rules: { quotes: false },
           words: ["Grove"],
         }),

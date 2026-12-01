@@ -1,4 +1,12 @@
 import type { Memory } from "@lib/shared/contracts";
+import { enhancedWritingProfile } from "@lib/shared/writing-enhanced-profile";
+import {
+  writingLocales,
+  resolveWritingLocale,
+  type WritingLanguage,
+  type WritingLocale,
+} from "@lib/shared/writing-locales";
+import { writingRegionFor } from "@lib/shared/writing-preferences";
 import { NOTE_CONTENT_MAX } from "@lib/shared/limits";
 import {
   PanelSearchPhase,
@@ -270,9 +278,15 @@ async function refreshSiteReview() {
     const result = await rpc<ReviewState | null>("writingReviewGet");
     if (epoch !== siteReviewEpoch || view !== "writing") return;
     siteReview.set(result);
+    const profile = resolveWritingLocale(
+      result?.locale ?? writingPreferences?.settings.locale,
+    );
+    const label = profile
+      ? `${profile.languageName} · ${profile.region}`
+      : "Choose a region";
     $("writing-scope").textContent = result?.site
-      ? `${result.site} (English)`
-      : "This field (English)";
+      ? `${result.site} (${label})`
+      : `This field (${label})`;
     $("writing-site-status").textContent = "";
   } catch {
     if (epoch === siteReviewEpoch) {
@@ -305,6 +319,32 @@ host.tabs.onUpdated.addListener((_id, changes) => {
 });
 function paintWriting() {
   const settings = writingPreferences?.settings;
+  const profile = resolveWritingLocale(settings?.locale);
+  const language = $<HTMLSelectElement>("writing-language");
+  language.value = profile?.language ?? "";
+  language.disabled = !settings;
+  const region = $<HTMLSelectElement>("writing-region");
+  if (region.dataset.language !== profile?.language) {
+    region.replaceChildren(
+      ...writingLocales
+        .filter((entry) => entry.language === profile?.language)
+        .map((entry) => new Option(entry.region, entry.locale)),
+    );
+    region.dataset.language = profile?.language ?? "";
+  }
+  region.value = settings?.locale ?? "";
+  region.disabled = !profile;
+  $("writing-locale-label").textContent = profile
+    ? `${{ en: "English", fr: "French", de: "German" }[profile.language]} · ${profile.region}`
+    : "Choose a language";
+  $("writing-capabilities").textContent =
+    writingPreferences?.compatibilityPaused
+      ? "Checks paused. Choose a region again after closing older Grove windows."
+      : !profile
+        ? "Checks paused. Choose a language and region."
+        : profile.localGrammar
+          ? "On-device spelling and basic grammar. The web app has its own choice."
+          : "On-device spelling only. Grammar needs Enhanced checks and your permission.";
   paintAiSettings();
   for (const key of [
     "enabled",
@@ -316,16 +356,28 @@ function paintWriting() {
   ] as const) {
     const input = $<HTMLInputElement>(writingControlId(key));
     input.checked = settings?.[key] ?? false;
-    input.disabled = !settings;
+    input.disabled =
+      !settings || (key === "aiRewrites" && profile?.language !== "en");
   }
   for (const rule of writingRules) {
     const input = $<HTMLInputElement>(`writing-rule-${rule}`);
     if (input) {
       input.checked = settings?.rules[rule] ?? false;
-      input.disabled = !settings;
+      const available =
+        !!profile?.localGrammar ||
+        [
+          ...(enhancedWritingProfile(settings?.locale)?.rules.values() ?? []),
+        ].includes(rule);
+      input.closest("label")!.hidden = !available;
+      if (rule === "agreement")
+        input.closest("label")!.querySelector("span")!.textContent =
+          profile?.language === "en" ? "Verb agreement" : "Agreement";
+      input.disabled = !settings || !available;
     }
   }
   const words = $("writing-words");
+  $("writing-grammar").closest("label")!.querySelector("span")!.textContent =
+    profile?.localGrammar ? "Basic grammar" : "Grammar (enhanced only)";
   const wordRows = new Map(
     [...words.querySelectorAll<HTMLButtonElement>("button")].map((button) => [
       button.dataset.word,
@@ -458,11 +510,13 @@ function paintAiSettings() {
   $("ai-settings").hidden = !state;
   $("ai-settings-status").textContent = !preferences.enabled
     ? "Grove is paused in this browser."
-    : !tools?.authorized
-      ? "Allow AI writing tools in Connections to use them here."
-      : !tools.available
-        ? "AI writing is currently unavailable."
-        : "Text is sent only when you choose a tool and give permission.";
+    : writingPreferences?.settings.language !== "en"
+      ? "AI tools support English only. Your saved choice is kept."
+      : !tools?.authorized
+        ? "Allow AI writing tools in Connections to use them here."
+        : !tools.available
+          ? "AI writing is currently unavailable."
+          : "Text is sent only when you choose a tool and give permission.";
 }
 async function saveWriting(change: {
   patch?: WritingPatch;
@@ -1663,6 +1717,18 @@ for (const key of [
       }),
     );
   });
+$("writing-language").addEventListener("change", () => {
+  if (!writingPreferences) return;
+  const locale = writingRegionFor(
+    writingPreferences,
+    $<HTMLSelectElement>("writing-language").value as WritingLanguage,
+  );
+  void action(() => saveWriting({ patch: { locale } }));
+});
+$("writing-region").addEventListener("change", () => {
+  const locale = $<HTMLSelectElement>("writing-region").value as WritingLocale;
+  void action(() => saveWriting({ patch: { locale } }));
+});
 $("writing-word-form").addEventListener("submit", (event) => {
   event.preventDefault();
   void action(async () => {

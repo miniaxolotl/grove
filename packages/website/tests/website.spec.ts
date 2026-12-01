@@ -21,9 +21,12 @@ test("a guest can check writing without sending text or opening an account", asy
   await page.goto("/");
   await page.getByRole("link", { name: "Try writing checks" }).click();
   await expect(page).toHaveURL(/\/writing$/);
-  const input = page.getByRole("textbox", { name: "English text" });
+  const input = page.getByRole("textbox", { name: "Text to check" });
   await input.fill(text);
   await page.getByRole("button", { name: "Check writing" }).click();
+  await expect(
+    page.locator(".guest-writing-form > p[role='status']").last(),
+  ).toHaveText("2 issues found.", { timeout: 30000 });
   await expect(
     page
       .getByRole("list", { name: "Writing suggestions" })

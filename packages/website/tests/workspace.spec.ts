@@ -7657,6 +7657,7 @@ test("touch hold lifts notebooks and notes into drops while quick taps organize"
       });
     }
     await expectAboveContact(end);
+    return end;
   };
   const release = () =>
     cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
@@ -7690,9 +7691,20 @@ test("touch hold lifts notebooks and notes into drops while quick taps organize"
   const destination = page.locator(
     `.notebook-explorer [data-destination="${target.id}"]`,
   );
-  await holdAndDrag(notebookHandle, destination);
+  const contact = await holdAndDrag(notebookHandle, destination);
   await expect(page.locator(".mobile-drop-tray")).toBeVisible();
   await expect(destination).toHaveAttribute("data-drop-active", "true");
+  // A deliberate dwell expands the destination. Loading its children must not
+  // recenter the navigation dialog and move that row away from the held contact.
+  await expect(
+    page.getByRole("button", { name: "Collapse Garden", exact: true }),
+  ).toBeVisible();
+  await expect
+    .poll(async () => {
+      const point = center(await destination.boundingBox());
+      return Math.hypot(point.x - contact.x, point.y - contact.y);
+    })
+    .toBeLessThan(2);
   await page.screenshot({ path: info.outputPath("touch-notebook-drag.png") });
   await release();
   await expect(page.locator(".workspace-notice")).toContainText(
@@ -7701,6 +7713,13 @@ test("touch hold lifts notebooks and notes into drops while quick taps organize"
   expect(state.projects.find((p) => p.id === project.id)?.parentId).toBe(
     target.id,
   );
+  await expect
+    .poll(() =>
+      page
+        .getByRole("dialog", { name: "Grove navigation", exact: true })
+        .evaluate((dialog) => dialog.style.height),
+    )
+    .toBe("");
   // The deliberate hold did not also open the organizer.
   await expect(
     page.getByRole("dialog", { name: "Organize notebooks", exact: true }),
@@ -8504,6 +8523,13 @@ test("touch scrolling and interrupted holds neither move nor click the notebook"
         await touch("touchEnd");
       }
       await expect(preview).toHaveCount(0);
+      await expect
+        .poll(() =>
+          page
+            .getByRole("dialog", { name: "Grove navigation", exact: true })
+            .evaluate((dialog) => dialog.style.height),
+        )
+        .toBe("");
       await expect(
         page.getByRole("dialog", { name: "Organize notebooks", exact: true }),
       ).toHaveCount(0);

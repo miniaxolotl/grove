@@ -140,9 +140,30 @@ test("search and section shortcuts use the workspace bindings", async ({
     });
   await page.keyboard.press("Enter");
   await expect(page.locator("article h1")).toHaveText("Another shared note");
+  await page.evaluate(() => {
+    const frames: FrameRequestCallback[] = [];
+    const original = window.requestAnimationFrame.bind(window);
+    window.requestAnimationFrame = (callback) =>
+      original(() => frames.push(callback));
+    Reflect.defineProperty(window, "readerFrameCount", {
+      get: () => frames.length,
+    });
+    Reflect.set(window, "releaseReaderFrames", () => {
+      window.requestAnimationFrame = original;
+      for (const callback of frames) callback(performance.now());
+    });
+  });
   await page.goBack();
   await expect(page.locator("article h1")).toHaveText("A shared idea");
+  await expect
+    .poll(() => page.evaluate(() => Reflect.get(window, "readerFrameCount")))
+    .toBeGreaterThan(0);
   await page.keyboard.press("Control+Alt+o");
+  await expect(
+    page.getByRole("textbox", { name: "Find a heading" }),
+  ).toBeFocused();
+  // A delayed history-restoration frame must not override the newer shortcut.
+  await page.evaluate(() => Reflect.get(window, "releaseReaderFrames")());
   await expect(
     page.getByRole("textbox", { name: "Find a heading" }),
   ).toBeFocused();

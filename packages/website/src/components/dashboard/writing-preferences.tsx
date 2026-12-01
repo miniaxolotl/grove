@@ -12,8 +12,15 @@ import {
   loadWritingSettings,
   saveWritingSettings,
   subscribeWritingSettings,
+  changeWritingSettings,
+  confirmWritingRegion,
+  loadWritingPreferences,
+  defaultWritingSettings,
   type WritingSettings,
 } from "@/lib/writing/settings";
+import { WritingLocaleFields } from "@/components/writing-locale";
+import { resolveWritingLocale } from "@lib/shared/writing-locales";
+import { enhancedWritingProfile } from "@lib/shared/writing-enhanced-profile";
 
 const ruleLabels: Record<WritingRule, { label: string; description: string }> =
   {
@@ -99,27 +106,53 @@ function Row({
 }
 
 /**
- * Settings → Preferences → Writing. Device-local v1: the same checks as the
+ * Settings → Writing. Device-local: the same checks as the
  * browser extension, independent word list until a shared dictionary lands.
  */
 export function WritingPreferences() {
   const enhanced = useEnhancedConsent();
-  const [settings, setSettings] = useState<WritingSettings>(() =>
-    loadWritingSettings(),
+  const [settings, setSettings] = useState<WritingSettings>(
+    defaultWritingSettings,
   );
+  const [hydrated, setHydrated] = useState(false);
   const [advanced, setAdvanced] = useState(false);
   const [newWord, setNewWord] = useState("");
   const [wordError, setWordError] = useState("");
+  const [saveStatus, setSaveStatus] = useState("");
+  const profile = resolveWritingLocale(settings.locale);
+  const enhancedRules = [
+    ...(enhancedWritingProfile(settings.locale)?.rules.values() ?? []),
+  ];
 
-  useEffect(
-    () => subscribeWritingSettings(() => setSettings(loadWritingSettings())),
-    [],
-  );
+  useEffect(() => {
+    const refresh = () => {
+      setSettings(loadWritingSettings());
+      setHydrated(true);
+    };
+    refresh();
+    return subscribeWritingSettings(refresh);
+  }, []);
 
-  const update = (patch: Parameters<typeof saveWritingSettings>[0]) =>
-    setSettings(saveWritingSettings(patch));
+  const change = async (command: unknown) => {
+    try {
+      setSettings(await changeWritingSettings(command));
+      setSaveStatus(
+        loadWritingPreferences().persisted
+          ? ""
+          : "Changes apply in this tab only. They couldn’t be saved on this device.",
+      );
+    } catch (error) {
+      setSaveStatus(
+        error instanceof Error ? error.message : "Not saved. Try again.",
+      );
+      throw error;
+    }
+  };
+  const update = (patch: Parameters<typeof saveWritingSettings>[0]) => {
+    void change({ patch }).catch(() => {});
+  };
 
-  const addWord = () => {
+  const addWord = async () => {
     const clean = newWord.trim();
     if (!clean) return;
     const key = dictionaryWordKey(clean);
@@ -132,7 +165,7 @@ export function WritingPreferences() {
       return;
     }
     try {
-      update({ words: [...settings.words, clean] });
+      await change({ addWord: clean });
       setNewWord("");
       setWordError("");
     } catch {
@@ -152,12 +185,31 @@ export function WritingPreferences() {
           Writing
         </h2>
         <p className="settings-section-description">
-          English checks. Changes apply immediately.
+          Changes apply immediately.
         </p>
       </header>
+      <WritingLocaleFields
+        disabled={!hydrated}
+        locale={settings.locale}
+        regions={loadWritingPreferences().record.regions}
+        onChange={(locale) => {
+          if (confirmWritingRegion(locale))
+            void change({ patch: { locale }, retireLegacyReaders: true }).catch(
+              () => {},
+            );
+        }}
+      />
+      <p className="writing-paused-status" role="status">
+        {saveStatus ||
+          (hydrated && loadWritingPreferences().compatibilityPaused
+            ? "Checks paused. Choose a region again after closing older Grove tabs."
+            : !profile?.localGrammar
+              ? "On-device spelling only. Grammar needs Enhanced grammar and your permission."
+              : "Spelling and basic grammar stay on this device. The extension has its own choice.")}
+      </p>
       <fieldset className="ai-preference-group">
         <legend>
-          <h3>Basic checks</h3>
+          <h3>Writing checks</h3>
         </legend>
         <Row
           id="writing-enabled"
@@ -185,8 +237,16 @@ export function WritingPreferences() {
           />
           <Row
             id="writing-grammar"
-            label="Basic grammar"
-            description="Flag common grammar issues."
+            label={
+              profile?.localGrammar
+                ? "Basic grammar"
+                : "Grammar (enhanced only)"
+            }
+            description={
+              profile?.localGrammar
+                ? "Flag common grammar issues."
+                : "Grammar runs only through Enhanced grammar, with your permission."
+            }
             checked={settings.grammar}
             onChange={(grammar) => update({ grammar })}
           />
@@ -223,18 +283,31 @@ export function WritingPreferences() {
                   <legend>
                     <h3>Grammar rules</h3>
                   </legend>
-                  {writingRules.map((rule) => (
-                    <Row
-                      key={rule}
-                      id={`writing-rule-${rule}`}
-                      label={ruleLabels[rule].label}
-                      description={ruleLabels[rule].description}
-                      checked={settings.rules[rule]}
-                      onChange={(checked) =>
-                        update({ rules: { [rule]: checked } })
-                      }
-                    />
-                  ))}
+                  {writingRules
+                    .filter(
+                      (rule) =>
+                        profile?.localGrammar || enhancedRules.includes(rule),
+                    )
+                    .map((rule) => (
+                      <Row
+                        key={rule}
+                        id={`writing-rule-${rule}`}
+                        label={
+                          rule === "agreement" && profile?.language !== "en"
+                            ? "Agreement"
+                            : ruleLabels[rule].label
+                        }
+                        description={
+                          rule === "agreement" && profile?.language !== "en"
+                            ? "Check agreement between words through Enhanced grammar."
+                            : ruleLabels[rule].description
+                        }
+                        checked={settings.rules[rule]}
+                        onChange={(checked) =>
+                          update({ rules: { [rule]: checked } })
+                        }
+                      />
+                    ))}
                 </fieldset>
               )}
             </div>
@@ -305,11 +378,7 @@ export function WritingPreferences() {
                       className="text-button"
                       aria-label={`Remove ${word} from dictionary`}
                       onClick={() =>
-                        update({
-                          words: settings.words.filter(
-                            (entry) => entry !== word,
-                          ),
-                        })
+                        void change({ removeWord: word }).catch(() => {})
                       }
                     >
                       Remove
@@ -352,7 +421,9 @@ export function WritingPreferences() {
               <button
                 type="button"
                 className="text-button"
-                onClick={() => update({ words: [] })}
+                onClick={() =>
+                  void change({ clearWords: true }).catch(() => {})
+                }
               >
                 Clear dictionary
               </button>

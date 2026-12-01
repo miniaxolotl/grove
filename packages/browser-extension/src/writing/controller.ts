@@ -13,6 +13,7 @@ import {
   type WritingToolTransport,
 } from "./tools-controller.ts";
 import { PROOFING_CONTENT_MAX } from "@lib/shared/limits";
+import { resolveWritingLocale } from "@lib/shared/writing-locales";
 import { mergeEnhanced } from "./enhanced.ts";
 import {
   WritingReview,
@@ -74,6 +75,7 @@ export class WritingController {
   private result: WritingResult | null = null;
   private ignored = new Map<string, WritingIssue>();
   private previousText = "";
+  private locale?: WritingSettings["locale"];
   private pending: Promise<WritingResult> | undefined;
   private enhancedRequest: AbortController | undefined;
   private epoch = 0;
@@ -105,7 +107,11 @@ export class WritingController {
         revision: number,
         mode: "manual" | "automatic",
         signal: AbortSignal,
-      ) => Promise<{ issues: WritingIssue[]; notice: string }>;
+      ) => Promise<{
+        issues: WritingIssue[];
+        notice: string;
+        checked?: boolean;
+      }>;
       addWord: (word: string) => Promise<void>;
       status: (result: WritingResult | null, error?: string) => void;
       tools?: WritingToolTransport;
@@ -354,6 +360,8 @@ export class WritingController {
           : this.phase,
       spelling: settings.spelling,
       grammar: settings.grammar,
+      spellingOnly: !resolveWritingLocale(settings.locale)?.localGrammar,
+      locale: settings.locale,
       complete: !!this.result?.complete,
       canApply: !!this.adapter.control || !!this.snapshot?.complete,
       issues:
@@ -488,6 +496,10 @@ export class WritingController {
       }, 350);
   }
   refresh() {
+    if (this.locale !== this.options.settings().locale) {
+      this.locale = this.options.settings().locale;
+      this.ignored.clear();
+    }
     this.tools?.refresh();
     this.changed();
   }
@@ -502,12 +514,23 @@ export class WritingController {
     if (epoch !== this.epoch || !this.allowed() || this.composing) return;
     const settings = this.options.settings();
     if (!settings.spelling && !settings.grammar) return;
+    const localEnabled =
+      settings.spelling ||
+      (settings.grammar &&
+        !!resolveWritingLocale(settings.locale)?.localGrammar);
     const snapshot = this.adapter.read();
     if (!snapshot.text.trim()) return;
     this.text.textContent = snapshot.text.slice(0, PROOFING_CONTENT_MAX) + "\n";
     this.phase = "checking";
     this.emit();
-    const pending = this.options.check(snapshot.text);
+    const pending = localEnabled
+      ? this.options.check(snapshot.text)
+      : Promise.resolve({
+          language: resolveWritingLocale(settings.locale)!.language,
+          issues: [],
+          checkedTo: 0,
+          complete: false,
+        } satisfies WritingResult);
     this.pending = pending;
     try {
       const result = await pending;
@@ -525,7 +548,10 @@ export class WritingController {
           snapshot.complete &&
           snapshot.text.length <= PROOFING_CONTENT_MAX,
       };
-      this.phase = "ready";
+      this.phase = localEnabled ? "ready" : "idle";
+      if (!localEnabled)
+        this.feedback =
+          "On-device checks are off. Grammar needs Enhanced checks and permission.";
       this.render();
       this.emit();
       if (this.options.enhanced) {
@@ -533,7 +559,9 @@ export class WritingController {
         this.enhancedRequest = controller;
         // Local results stay usable while the bounded enhanced request runs.
         this.pending = undefined;
-        this.feedback = "Local checks ready. Checking enhanced suggestions…";
+        this.feedback = localEnabled
+          ? "Local checks ready. Checking enhanced suggestions…"
+          : "Checking enhanced suggestions…";
         this.emit();
         try {
           const at =
@@ -556,7 +584,14 @@ export class WritingController {
             ...this.result,
             issues: mergeEnhanced(this.result.issues, hosted.issues),
           };
-          this.feedback = hosted.notice;
+          this.feedback =
+            hosted.notice ||
+            (localEnabled
+              ? ""
+              : hosted.checked
+                ? "Enhanced paragraph checked. On-device checks are off."
+                : "On-device checks are off. Grammar needs Enhanced checks and permission.");
+          if (!localEnabled && hosted.issues.length) this.phase = "ready";
           this.render();
           this.emit();
         } catch {
@@ -565,8 +600,9 @@ export class WritingController {
             epoch === this.epoch &&
             this.allowed()
           ) {
-            this.feedback =
-              "Enhanced checks unavailable. Basic results are shown.";
+            this.feedback = localEnabled
+              ? "Enhanced checks unavailable. Basic results are shown."
+              : "Enhanced checks unavailable. Basic checks are off.";
             this.emit();
           }
         } finally {

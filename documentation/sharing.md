@@ -100,6 +100,8 @@ history restoration rechecks live access, including when an unchanged candidate
 is reused. Loading feedback appears only for slower transitions and stays inside
 the article; the notebook list remains mounted. Reading, folder navigation,
 pagination and section links work without JavaScript.
+Navigation finishing later does not move focus or scroll away from a newer
+outline or section action.
 
 Grove's normal shortcuts apply: **Ctrl/Cmd+K** finds a note,
 **Ctrl/Cmd+Shift+P** opens Commands, **Ctrl/Cmd+Alt+O** opens the outline and

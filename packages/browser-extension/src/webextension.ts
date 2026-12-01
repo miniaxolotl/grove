@@ -27,6 +27,7 @@ export type MessageSender = {
 };
 export type BrowserHost = NativePanelHost & {
   offscreen?: {
+    closeDocument?(): Promise<void>;
     createDocument(options: {
       url: string;
       reasons: ["WORKERS"];
