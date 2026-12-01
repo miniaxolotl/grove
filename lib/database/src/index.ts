@@ -181,6 +181,10 @@ export async function probeDatabase(db: Knex) {
   await db.raw(
     "SELECT id,conversation_id FROM conversation_command_cancellations LIMIT 0",
   );
+  await db.raw(
+    "SELECT id,actor,principal_identity,grant_hash,input_ciphertext,result_ciphertext,expires_at FROM ask_commands LIMIT 0",
+  );
+  await db.raw("SELECT id,actor FROM ask_cancellations LIMIT 0");
   const sessions = await db.raw(
     "SELECT has_function_privilege(current_user,'public.grove_session_revoked(text)','EXECUTE') AS allowed",
   );

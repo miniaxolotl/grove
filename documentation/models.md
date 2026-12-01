@@ -48,8 +48,8 @@ windows ([provider guidance](https://platform.minimax.io/docs/m-plan/usage-rules
 
 Automatic generation routing is **disabled by default**. The runtime and note
 title/tag, brief, notebook summary, assistance, relationship and writing workers
-support admitted routing. Import organization and stateful Ask turns are accepted
-as durable worker work; stateless Ask answer execution remains an integration prerequisite.
+support admitted routing. Import organization, stateful Ask turns and stateless
+Ask answers are accepted as durable worker work.
 Cloud and self-hosted installations without an enabled routing
 policy retain the single generation provider above. An enabled policy cannot enter
 that legacy constructor: it requires the admitted runtime path. The separate
@@ -140,8 +140,8 @@ provider acceptance stops replay and retains spending. A successful stage whose
 publication was lost requires reconciliation, not another blind paid call.
 
 Installation daily totals survive tenant-ledger erasure. Source/profile/lease
-publication guards and durable Ask/import callsite integration remain activation
-prerequisites. The internal harness does not acknowledge a durable command or publish an effect.
+guards fence publication in the connected worker callsites. The internal routing
+harness alone does not acknowledge a durable command or publish an effect.
 Existing deterministic imports and lexical embedding-outage degradation remain
 intact. No live provider or production migration acceptance is implied.
 
@@ -205,7 +205,8 @@ rolls back with the caller's transaction; it does not reserve provider spend or
 execute a command. `GenerationProvider.routingAdmission` returns a validated,
 cloned credential-free snapshot for that transaction; acquiring it alone is not
 acceptance. [Import suggestions](imports.md#api) and [Ask turns](ask-tools.md#data-and-api)
-use this path. Stateless Ask answer endpoint integration remains pending.
+use this path. [Stateless answers](ask-tools.md#stateless-answer-api) pin their
+`ask:<id>` operation alongside encrypted temporary staging and the worker task.
 
 Focused offline verification:
 

@@ -26,6 +26,7 @@ export const taskKinds = [
   "sentence_rewrite",
   "import_suggestion",
   "conversation_turn",
+  "ask_answer",
 ] as const;
 export type TaskKind = (typeof taskKinds)[number];
 export type TaskStatus =

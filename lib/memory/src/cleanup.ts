@@ -6,6 +6,7 @@ import { expireWriting } from "./writing-jobs.ts";
 import { pruneRoutingLedger } from "./routing-ledger.ts";
 import { expireImportSuggestions } from "./import-suggestion-jobs.ts";
 import { expireConversationCommands } from "./conversation-jobs.ts";
+import { expireAskCommands } from "./ask-jobs.ts";
 
 const batchSize = 100;
 async function pruneCache(trx: Knex.Transaction, expiredOnly: boolean) {
@@ -121,7 +122,9 @@ export function cleanupHandlers(
         const conversations =
           table === "memory_briefs"
             ? (await deleteBatch("conversation_commands")) +
-              (await deleteBatch("conversation_command_cancellations"))
+              (await deleteBatch("conversation_command_cancellations")) +
+              (await deleteBatch("ask_commands")) +
+              (await deleteBatch("ask_cancellations"))
             : 0;
         return {
           cursor: {
@@ -186,6 +189,7 @@ export function cleanupHandlers(
       const writingExpired = await expireWriting(trx);
       const suggestionsExpired = await expireImportSuggestions(trx);
       const conversationsExpired = await expireConversationCommands(trx);
+      const answersExpired = await expireAskCommands(trx);
       const expired = await trx("memories")
         .where("purgeAt", "<=", trx.fn.now())
         .select("id")
@@ -221,6 +225,7 @@ export function cleanupHandlers(
           writingExpired +
           suggestionsExpired +
           conversationsExpired +
+          answersExpired +
           drafts.processed +
           uploads.processed,
         complete:
@@ -231,6 +236,7 @@ export function cleanupHandlers(
           writingExpired < batchSize &&
           suggestionsExpired < batchSize &&
           conversationsExpired < batchSize &&
+          answersExpired < batchSize &&
           cache < batchSize &&
           routing < batchSize,
       };

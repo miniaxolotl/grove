@@ -56,6 +56,7 @@ async function startRuntimeServer() {
     telemetry: reporter,
     shareLinkKey: env.SHARE_LINK_KEY,
     writingStagingKey: env.WRITING_STAGING_KEY,
+    askStagingKey: env.ASK_STAGING_KEY,
     languageToolUrl: process.env.LANGUAGETOOL_URL,
     writingProviderNotice: env.WRITING_PROVIDER_NOTICE,
     capacity: {

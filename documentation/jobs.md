@@ -14,13 +14,13 @@ restore/model reset clears them and invalidates older processing generations.
 
 ## Capacity and recovery
 
-| Lane        | Worker capacity             | Work                                                                                                  |
-| ----------- | --------------------------- | ----------------------------------------------------------------------------------------------------- |
-| indexing    | `INDEXING_CONCURRENCY=2`    | Embeddings                                                                                            |
-| enrichment  | `AI_CONCURRENCY=4`          | Classification, organization, relationships, briefs, sentence tools, import suggestions and Ask turns |
-| email       | `EMAIL_CONCURRENCY=1`       | Transactional mail                                                                                    |
-| maintenance | `MAINTENANCE_CONCURRENCY=1` | Account, retention and artifact cleanup                                                               |
-| bulk        | `BULK_CONCURRENCY=1`        | Exports, imports, backfills and sync                                                                  |
+| Lane        | Worker capacity             | Work                                                                                                    |
+| ----------- | --------------------------- | ------------------------------------------------------------------------------------------------------- |
+| indexing    | `INDEXING_CONCURRENCY=2`    | Embeddings                                                                                              |
+| enrichment  | `AI_CONCURRENCY=4`          | Classification, organization, relationships, briefs, sentence tools, import suggestions and Ask replies |
+| email       | `EMAIL_CONCURRENCY=1`       | Transactional mail                                                                                      |
+| maintenance | `MAINTENANCE_CONCURRENCY=1` | Account, retention and artifact cleanup                                                                 |
+| bulk        | `BULK_CONCURRENCY=1`        | Exports, imports, backfills and sync                                                                    |
 
 `WORKER_LANES` selects comma-separated lanes for a replica; zero capacity disables
 an optional lane. Broker and polling consumers share each replica's capacity gates.
@@ -40,11 +40,12 @@ count their combined active account/lane leases; writing does not add a second p
 budget. See [sentence tools](browser-extension.md#writing-work-and-temporary-data) for
 consent, encrypted retention, cancellation and uncertain-provider behavior.
 
-Metadata-only `import_suggestion` (058) and `conversation_turn` (059) tasks use this
-same enrichment pool/outbox. Request handlers acknowledge durable admission, not
+Metadata-only `import_suggestion` (058), `conversation_turn` (059) and `ask_answer`
+(060) task payloads use this same enrichment pool/outbox. Request handlers acknowledge durable admission, not
 generation completion; observation never runs work. Reclaimed dispatched commands
 preserve uncertainty rather than automatically resending private input. See
-[import suggestions](imports.md#api) and [Ask turns](ask-tools.md#data-and-api) for
+[import suggestions](imports.md#api), [Ask turns](ask-tools.md#data-and-api) and
+[temporary answers](ask-tools.md#stateless-answer-api) for
 session/source/lease checks, expiry, cancellation and forward migration gates.
 
 Claims have random fencing tokens and 120-second leases. Tasks and inference renew

@@ -261,6 +261,63 @@ come from Grove's validated operations, so model wording cannot claim unapplied
 notebook changes already happened. Invalid model responses cannot publish; any
 qualified in-operation quality escalation remains within the shared routing bounds.
 
+## Stateless answer API
+
+`POST /v1/ask` keeps `mode: "search"` synchronous (HTTP 200 and the existing source
+result). Answer mode accepts a durable command and returns **HTTP 202**, with
+`{id,status,result:null,expiresAt}` inside the normal success envelope. It does not
+perform model inference in the request process. This is a response-contract change
+for generated-answer callers: migrate them to acceptance and status observation
+before rollout. The website uses this endpoint only for source search; its chats
+use conversation turns instead. No new MCP tool is introduced.
+
+Supply a UUID `operationId`, or the existing `Idempotency-Key` header, to retry a lost
+acceptance response safely. Reuse the same ID and input; changed input conflicts.
+Omitting it still accepts the existing request body and returns a generated ID,
+but cannot deduplicate a retry after that response is lost.
+`GET /v1/ask/:id` returns `{id,status,result,expiresAt}`; completed `result` is the
+existing cited `AskResult`, including usage/source-search diagnostics. Statuses
+match turn work. `POST /v1/ask/:id/cancel` with `{}` commits cancellation, including
+before a delayed POST. Cancel and status reads never generate. Unlike saved chat
+history, temporary completed answers can be erased by cancellation or expiry.
+
+Forward migration **060 `20261201_060_ask_commands`** and a dedicated 32-byte hex
+`ASK_STAGING_KEY` on both API and enrichment workers are required. A missing key
+returns `ask_unavailable` without synchronous fallback; search remains usable.
+The key must differ from cursor, sharing, model-settings, writing and deletion keys.
+Apply the migration only through the [owner procedure](operations/schema.md).
+Provider qualification, funded evaluation, activation and deployment remain
+separate gates; this source change does not establish live acceptance.
+
+Requests and staged results use authenticated AES-256-GCM bound to account,
+operation, actor, provider profile and input/output direction. Staging is bounded
+to 32 KiB input and 256 KiB result, with at most ten pending commands per account.
+It expires within 15 minutes, sooner for an accepted session/connection deadline.
+Input staging is erased on completion; expiry/Stop/authorization changes erase
+both directions. Metadata retains only bounded identities, authorization ceilings,
+versions and hashes, never bearer credentials. Maintenance erases temporary
+identity/staging; account cleanup removes command/tombstone metadata while keeping
+retained source history. These rules do not extend the separate existing
+[exact-result cache](ai-caching.md#reusable-work), which still uses tenant-isolated
+validated outputs, input digests and its shorter answer TTL.
+
+Workers reconstruct the accepted principal's capability ceiling and recheck the
+current account, session revocation, connection scope/OAuth issuance, source
+versions/expiry, settings, profile, restore epoch and exact task lease before sends
+and publication. Observation rechecks those guards and source expiry before
+exposing a result. Connection changes scrub staging immediately;
+narrowing and restoring access cannot revive it. Accepted OAuth commands are tied
+to the current Grove connection, not a retained bearer token or a new issuer-token
+verification on every worker send. Revoke the connection to cancel its accepted
+commands. No token is retained for remote re-verification.
+
+`ask:<id>` shares the existing action/request limits and pinned routing budget;
+candidate citations are validated before routed settlement. Policy-aware caches
+can reduce a distinct answer to the existing cached-action rate; replay/observation
+does not charge again. Paid/uncertain provider accounting remains independent.
+Reclaimed dispatched work becomes uncertain and is never automatically sent again.
+The worker attempt is bounded to three minutes; no transaction spans provider I/O.
+
 ## Verification
 
 Run `conversations.test.ts`, `conversation-history.test.ts`, `research.test.ts`,
@@ -280,6 +337,9 @@ older reading position. Use synthetic content and the actual components.
 uncertain outcomes and mounted draft/position preservation at 1440/768/390/320px.
 Backend fixtures additionally exercise atomic acceptance rollback, lost leases,
 session revocation, natural evidence expiry, retained history and metadata erasure.
+`ask-jobs.test.ts` covers stateless encryption/authentication, replay/HTTP search
+compatibility, routing/action admission rollback, current OAuth/key scope, erasure,
+uncertain recovery and discounted exact-cache reuse under disposable API/worker roles.
 
 Research keys remain server/worker-only. Deploy API/worker before website, keep additive 020
 schema on rollback, and never automatically rerun external calls after restore.

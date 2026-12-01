@@ -5,6 +5,7 @@ import { routingStages } from "./routing-stages-migration.ts";
 import { routingWorker } from "./routing-worker-migration.ts";
 import { importSuggestionCommands } from "./import-suggestion-migration.ts";
 import { conversationCommands } from "./conversation-command-migration.ts";
+import { askCommands } from "./ask-command-migration.ts";
 import { browserProofing } from "./browser-proofing-migration.ts";
 import { lifecycleReconciliation } from "./lifecycle-migration.ts";
 import { noteCapacity } from "./note-capacity-migration.ts";
@@ -319,6 +320,7 @@ export const migrations = [
   routingWorker,
   importSuggestionCommands,
   conversationCommands,
+  askCommands,
 ];
 
 export const migrationSource: Knex.MigrationSource<

@@ -121,6 +121,7 @@ export type Enrichment = {
 
 export const askSchema = z
   .object({
+    operationId: z.uuid().optional(),
     query: z.string().trim().min(1).max(1000),
     projectId: z.uuid().nullable().optional(),
     includePersonal: z.boolean().default(true),
@@ -147,6 +148,21 @@ export const answerSchema = z
   })
   .strict();
 export type AskRequest = z.infer<typeof askSchema>;
+export type AskWork = {
+  id: string;
+  status:
+    | "queued"
+    | "processing"
+    | "backoff"
+    | "recovering"
+    | "uncertain"
+    | "completed"
+    | "failed"
+    | "cancelled"
+    | "expired";
+  result: AskResult | null;
+  expiresAt: string;
+};
 export type AskResult = {
   retrieval?: import("./contracts.ts").RetrievalDiagnostic;
   usage?: import("./billing.ts").ActionUsageReceipt;

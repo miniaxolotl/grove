@@ -322,6 +322,10 @@ const serverSchema = z.object({
     .string()
     .regex(/^[0-9a-f]{64}$/i)
     .optional(),
+  ASK_STAGING_KEY: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/i)
+    .optional(),
   WRITING_PROVIDER_NOTICE: z.string().trim().min(20).max(1000).optional(),
   SHARE_LINK_KEY: z
     .string()
@@ -329,6 +333,21 @@ const serverSchema = z.object({
     .optional(),
 });
 export const serverEnvironmentSchema = serverSchema.superRefine((env, ctx) => {
+  if (
+    env.ASK_STAGING_KEY &&
+    [
+      env.CURSOR_SECRET,
+      env.SHARE_LINK_KEY,
+      env.MODEL_SETTINGS_KEY,
+      env.WRITING_STAGING_KEY,
+      env.DELETION_RECEIPT_KEY,
+    ].some((key) => key?.toLowerCase() === env.ASK_STAGING_KEY!.toLowerCase())
+  )
+    ctx.addIssue({
+      code: "custom",
+      path: ["ASK_STAGING_KEY"],
+      message: "Use a dedicated Ask staging key, not another service key",
+    });
   if (
     env.DELETION_RECEIPT_KEY &&
     [
