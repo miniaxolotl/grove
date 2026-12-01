@@ -241,7 +241,10 @@ export class AskJobs {
     if (!configured(this.key)) throw unavailable();
     const { operationId = randomUUID(), ...input } = parsed;
     const admission =
-      await this.service.providers.generation?.routingAdmission?.();
+      await this.service.providers.generation?.routingAdmission?.(
+        "interactive",
+        input.effort,
+      );
     return this.service.access(
       principal,
       "self",

@@ -7,6 +7,8 @@ import {
   generationTaskSchema,
   routingEffortOrder,
   routingEffortSchema,
+  askEffortSchema,
+  resolveAskEffort,
   type GenerationCandidateId,
   type GenerationRoutingPolicy,
   type RoutingEffort,
@@ -26,6 +28,7 @@ const requestSchema = z
     remainingBudgetMicros: count,
     remainingTimeMs: count,
     exception: z.enum(["quality", "capability"]).nullable(),
+    effort: askEffortSchema.optional(),
   })
   .strict();
 const assessmentSchema = z
@@ -226,25 +229,14 @@ export function selectGenerationRoute(
       reject(id, "output_format");
       continue;
     }
-    let effort = override?.effort ?? settings.defaultEffort;
+    const effort = resolveAskEffort(
+      settings,
+      task.task,
+      assessment,
+      task.effort,
+    );
     const vocabulary: readonly RoutingEffort[] = candidate.effortVocabulary;
-    if (!vocabulary.includes(assessment.minimumEffort)) {
-      reject(id, "reasoning");
-      continue;
-    }
-    if (
-      routingEffortOrder[effort] < routingEffortOrder[assessment.minimumEffort]
-    ) {
-      if (!settings.allowEffortIncrease) {
-        reject(id, "reasoning");
-        continue;
-      }
-      effort = assessment.minimumEffort;
-    }
-    if (
-      routingEffortOrder[effort] > routingEffortOrder[settings.maximumEffort] ||
-      !assessment.efforts.includes(effort)
-    ) {
+    if (effort === null || !vocabulary.includes(assessment.minimumEffort)) {
       reject(id, "reasoning");
       continue;
     }

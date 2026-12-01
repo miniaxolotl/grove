@@ -1,15 +1,11 @@
 "use client";
 
 import {
-  generationCandidates,
   generationRoutingPolicySchema,
   generationTaskSchema,
-  routingEffortOrder,
   type GenerationRoutingPolicy,
   type GenerationCandidateId,
-  type RoutingEffort,
 } from "@lib/shared/models";
-import { Select } from "./ui/select";
 
 const defaultPolicy = generationRoutingPolicySchema.parse({});
 const names: Record<GenerationCandidateId, string> = {
@@ -32,13 +28,6 @@ const tasks = {
   assistance_digest: "Visit digests",
 };
 type CandidateSettings = GenerationRoutingPolicy["candidates"][number];
-function effortLabel(id: GenerationCandidateId, effort: RoutingEffort) {
-  if (effort === "omit") return "No dedicated control";
-  if (effort === "none")
-    return id === "hy4-flash" ? "Off" : "Minimum (still reasons)";
-  if (effort === "xhigh") return "Extra high";
-  return effort.charAt(0).toUpperCase() + effort.slice(1);
-}
 
 /** Installation controls only. Catalog support is not provider qualification. */
 export function GenerationRoutingSettings({
@@ -79,32 +68,13 @@ export function GenerationRoutingSettings({
         Deployment credentials and task approval are required.
       </p>
       <details className="generation-routing-candidates">
-        <summary>Model preferences and reasoning</summary>
+        <summary>Model preferences</summary>
         <p className="settings-section-description">
           Task fit, then cost, then preference—not traffic shares. MiniMax stays
           exception-only.
         </p>
         {policy.candidates.map((candidate) => {
-          const catalog = generationCandidates[candidate.id];
           const name = names[candidate.id];
-          const supported: readonly RoutingEffort[] = catalog.effortVocabulary;
-          const withinCeiling = supported.filter(
-            (effort) =>
-              routingEffortOrder[effort] <=
-              routingEffortOrder[candidate.maximumEffort],
-          );
-          const floor = Math.max(
-            routingEffortOrder[candidate.defaultEffort],
-            ...candidate.overrides.map(
-              (override) =>
-                routingEffortOrder[override.effort ?? candidate.defaultEffort],
-            ),
-          );
-          const options = (efforts: readonly RoutingEffort[]) =>
-            efforts.map((effort) => ({
-              value: effort,
-              label: effortLabel(candidate.id, effort),
-            }));
           return (
             <details
               key={candidate.id}
@@ -161,58 +131,8 @@ export function GenerationRoutingSettings({
                     }
                   />
                 </label>
-                {catalog.reasoning === "unsupported" ? (
-                  <p className="settings-section-description">
-                    No dedicated reasoning control.
-                  </p>
-                ) : (
-                  <>
-                    <Select
-                      label="Default effort"
-                      aria-label={`${name} default effort`}
-                      disabled={disabled}
-                      value={candidate.defaultEffort}
-                      options={options(withinCeiling)}
-                      onValueChange={(effort) =>
-                        update(candidate.id, {
-                          defaultEffort: effort as RoutingEffort,
-                        })
-                      }
-                    />
-                    <Select
-                      label="Effort ceiling"
-                      aria-label={`${name} effort ceiling`}
-                      disabled={disabled}
-                      value={candidate.maximumEffort}
-                      options={options(supported).map((option) => ({
-                        ...option,
-                        disabled:
-                          routingEffortOrder[option.value as RoutingEffort] <
-                          floor,
-                      }))}
-                      onValueChange={(effort) =>
-                        update(candidate.id, {
-                          maximumEffort: effort as RoutingEffort,
-                        })
-                      }
-                    />
-                    <label className="check">
-                      <input
-                        type="checkbox"
-                        checked={candidate.allowEffortIncrease}
-                        onChange={(event) =>
-                          update(candidate.id, {
-                            allowEffortIncrease: event.target.checked,
-                          })
-                        }
-                      />
-                      Allow higher effort up to the ceiling
-                    </label>
-                  </>
-                )}
               </div>
               <p className="settings-section-description">
-                {catalog.reasoning === "always" ? "Reasoning remains on. " : ""}
                 The output ceiling includes reasoning tokens.
               </p>
               <details className="generation-routing-overrides">
@@ -243,26 +163,6 @@ export function GenerationRoutingSettings({
                       className="settings-provider-fields generation-routing-task"
                     >
                       <legend>{tasks[task]}</legend>
-                      {catalog.reasoning !== "unsupported" && (
-                        <Select
-                          label="Effort"
-                          aria-label={`${name} ${tasks[task]} effort`}
-                          disabled={disabled}
-                          value={override?.effort ?? "inherit"}
-                          options={[
-                            { value: "inherit", label: "Use model default" },
-                            ...options(withinCeiling),
-                          ]}
-                          onValueChange={(effort) =>
-                            setOverride({
-                              effort:
-                                effort === "inherit"
-                                  ? undefined
-                                  : (effort as RoutingEffort),
-                            })
-                          }
-                        />
-                      )}
                       <label>
                         Output tokens
                         <input

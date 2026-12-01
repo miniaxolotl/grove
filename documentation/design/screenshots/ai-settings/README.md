@@ -1,5 +1,10 @@
 # Writing and AI settings
 
+The reasoning selectors shown in the historical routing captures below have been
+removed from Settings. Question effort now lives in Ask Grove; see the
+[current contract](../../../models.md#routing-policy-and-admission-foundation).
+These earlier images retain their original source/build provenance, not current UI acceptance.
+
 ## Worker task overrides
 
 Chromium dashboard fixture with synthetic model settings and production CSS, build

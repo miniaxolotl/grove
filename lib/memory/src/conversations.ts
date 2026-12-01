@@ -102,6 +102,7 @@ type StoredReply = Omit<ConversationReply, "sources"> & {
 type Undo = NoteUndo | OrganizationUndo | LifecycleUndo;
 type TurnRow = {
   refreshSources?: boolean;
+  effort?: import("@lib/shared/models").AskEffort | null;
   id: string;
   conversationId: string;
   position: number;
@@ -397,6 +398,7 @@ export class Conversations {
           ...(turn.refreshSources ? { refreshSources: true } : {}),
           question: turn.question,
           format: turn.format,
+          ...(turn.effort ? { effort: turn.effort } : {}),
           expectedVersion: turn.position - 1,
           documentsVersion: turn.documentsVersion,
           status: turn.status,
@@ -678,6 +680,7 @@ export class Conversations {
             position: conversation.version,
             question: input.query,
             format: input.format,
+            effort: input.effort ?? null,
             context: input.context ? JSON.stringify(input.context) : null,
             fingerprint,
           });
@@ -766,6 +769,8 @@ export class Conversations {
         ? await generation.cacheIdentity(
             principal.accountId,
             `turn:${input.id}`,
+            "interactive",
+            input.effort,
           )
         : generation?.profile;
       return await withActionCacheWork(
@@ -869,6 +874,7 @@ export class Conversations {
                   [
                     "conversation-plan-context-documents-v3",
                     routingIdentity,
+                    ...(input.effort ? [{ effort: input.effort }] : []),
                     input.query,
                     context,
                     conversation.scope,
@@ -900,10 +906,12 @@ export class Conversations {
                             [],
                             {
                               ...options,
+                              effort: input.effort,
                               routing: {
                                 accountId: principal.accountId,
                                 operationId: `turn:${input.id}`,
                                 task: "ask_planner",
+                                effort: input.effort,
                                 complexity:
                                   documents.documents.length ||
                                   reserved.selected.sources.length > 6 ||
@@ -1312,9 +1320,11 @@ export class Conversations {
                   ),
                   {
                     ...options,
+                    effort: input.effort,
                     routing: {
                       accountId: principal.accountId,
                       operationId: `turn:${input.id}`,
+                      effort: input.effort,
                       task: ["answer", "find"].includes(plan.intent)
                         ? "ask_answer"
                         : "write_preview",
@@ -1360,6 +1370,7 @@ export class Conversations {
                         [
                           "conversation-answer-context-documents-v3",
                           routingIdentity,
+                          ...(input.effort ? [{ effort: input.effort }] : []),
                           context,
                           plan.intent,
                           conversation.scope,

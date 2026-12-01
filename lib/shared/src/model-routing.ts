@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { askEffortSchema, type AskEffort } from "./ask-effort.ts";
 
 export const generationCandidateIds = [
   "llama-3.1-8b",
@@ -296,8 +297,42 @@ export const generationRoutingContextSchema = z
       .default("default"),
     task: generationTaskSchema,
     complexity: z.enum(["simple", "standard", "complex"]),
+    effort: askEffortSchema.optional(),
   })
   .strict();
 export type GenerationRoutingContext = z.input<
   typeof generationRoutingContextSchema
 >;
+
+/** Choose only admitted capabilities; a question cannot widen server policy. */
+export function resolveAskEffort(
+  settings: GenerationRoutingPolicy["candidates"][number],
+  task: z.infer<typeof generationTaskSchema>,
+  qualification: {
+    efforts: readonly RoutingEffort[];
+    minimumEffort: RoutingEffort;
+  },
+  choice?: AskEffort,
+): RoutingEffort | null {
+  const configured =
+    settings.overrides.find((entry) => entry.task === task)?.effort ??
+    settings.defaultEffort;
+  const minimum = routingEffortOrder[qualification.minimumEffort];
+  const ceiling = Math.min(
+    routingEffortOrder[settings.maximumEffort],
+    settings.allowEffortIncrease ? Infinity : routingEffortOrder[configured],
+  );
+  const allowed = generationCandidates[settings.id].effortVocabulary.filter(
+    (effort) =>
+      qualification.efforts.includes(effort) &&
+      routingEffortOrder[effort] >= minimum &&
+      routingEffortOrder[effort] <= ceiling,
+  );
+  if (choice === "quick") return allowed[0] ?? null;
+  if (choice === "thorough") return allowed.at(-1) ?? null;
+  const effort =
+    routingEffortOrder[configured] < minimum && settings.allowEffortIncrease
+      ? qualification.minimumEffort
+      : configured;
+  return allowed.includes(effort) ? effort : null;
+}

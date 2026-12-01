@@ -213,6 +213,39 @@ const generate = (
     options,
   );
 
+test("Ask effort is pinned across planner and answer and cannot change on replay", async () => {
+  const f = await fixture();
+  mode = "normal";
+  f.manifest.policy.candidates[1] = {
+    ...f.manifest.policy.candidates[1],
+    defaultEffort: "low",
+    maximumEffort: "high",
+    allowEffortIncrease: true,
+  };
+  const provider = f.makeProvider();
+  const operationId = randomUUID();
+  const admission = await provider.routingAdmission!("interactive", "thorough");
+  await new memory.RoutingLedger(db).open(f.accountId, operationId, admission);
+  const before = efforts.length;
+  for (const task of ["ask_planner", "ask_answer"] as const) {
+    const options = f.options(task, operationId, "standard");
+    await provider.generate(organizationSchema, "Organize", [], {
+      ...options,
+      effort: "thorough",
+      routing: { ...options.routing, effort: "thorough" },
+    });
+  }
+  assert.deepEqual(efforts.slice(before), ["high", "high"]);
+  await assert.rejects(
+    provider.cacheIdentity!(f.accountId, operationId, "interactive", "quick"),
+    (e: unknown) => (e as InferenceError).code === "routing_effort_changed",
+  );
+  const rows = await owner("routing_operations").where({
+    accountId: f.accountId,
+  });
+  assert.equal(rows[0].snapshot.effort, "thorough");
+});
+
 test("trusted task complexity routes directly without using note instructions or probing every model", async () => {
   const f = await fixture();
   mode = "normal";

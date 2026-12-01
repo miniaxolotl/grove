@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { askEffortSchema } from "./ask-effort.ts";
 import {
   generationCandidateIdSchema,
   generationTaskSchema,
@@ -19,6 +20,7 @@ export const routingOperationLimitsSchema = routingWorkerBoundsSchema
       .object({
         policy: generationRoutingPolicySchema,
         manifest: generationRoutingManifestSchema,
+        effort: askEffortSchema.optional(),
       })
       .strict(),
   })

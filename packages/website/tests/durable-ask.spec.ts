@@ -35,6 +35,7 @@ for (const width of [1440, 768, 390, 320])
         } else if (path === `/conversations/${chat.id}/turns`) {
           sends++;
           const input = request.postDataJSON();
+          expect(input.effort).toBe("thorough");
           chat = {
             ...chat,
             version: 1,
@@ -43,6 +44,7 @@ for (const width of [1440, 768, 390, 320])
                 id: input.id,
                 question: input.query,
                 format: input.format,
+                effort: input.effort,
                 expectedVersion: 0,
                 status: "pending",
                 result: null,
@@ -95,6 +97,34 @@ for (const width of [1440, 768, 390, 320])
         name: "Ask about your notes",
       });
       await composer.fill("Find garden notes");
+      const effort = page.getByRole("combobox", {
+        name: "Answer effort",
+        exact: true,
+      });
+      await expect(effort).toContainText("Balanced");
+      await effort.click();
+      await expect(page.getByRole("option")).toHaveText([
+        "Quick",
+        "Balanced",
+        "Thorough",
+      ]);
+      await page.screenshot({
+        path: info.outputPath(`effort-menu-${width}.png`),
+      });
+      await page.getByRole("option", { name: "Thorough", exact: true }).click();
+      await expect(effort).toBeFocused();
+      await expect(composer).toHaveValue("Find garden notes");
+      const composerBounds = await page.locator(".ask-composer").boundingBox();
+      for (const control of [
+        effort,
+        page.getByRole("button", { name: "Send question", exact: true }),
+        page.getByRole("button", { name: "Markdown input", exact: true }),
+      ]) {
+        const bounds = await control.boundingBox();
+        expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(
+          composerBounds!.x + composerBounds!.width,
+        );
+      }
       await page
         .getByRole("button", { name: "Send question", exact: true })
         .click();
@@ -102,6 +132,7 @@ for (const width of [1440, 768, 390, 320])
         page.getByText("Reply queued", { exact: true }),
       ).toBeVisible();
       await composer.fill("My next question stays here.");
+      await expect(effort).toContainText("Thorough");
       await composer.evaluate((el) => el.setAttribute("data-kept", "composer"));
       const top = await composer.evaluate(
         (el) => el.getBoundingClientRect().top,
@@ -159,6 +190,7 @@ for (const width of [1440, 768, 390, 320])
         ).toBeFocused();
         await expect(composer).toHaveValue("My next question stays here.");
         await expect(composer).toHaveAttribute("data-kept", "composer");
+        await expect(effort).toContainText("Thorough");
         expect(sends).toBe(1);
         expect(stops).toBe(0);
         await page.screenshot({

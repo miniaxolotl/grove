@@ -189,7 +189,10 @@ export class ConversationJobs {
   ) {
     const input = conversationTurnSchema.parse(raw);
     const provider = this.service.providers.generation;
-    const admission = await provider?.routingAdmission?.();
+    const admission = await provider?.routingAdmission?.(
+      "interactive",
+      input.effort,
+    );
     const acceptedAt = new Date(),
       expiresAt = new Date(
         Math.min(
@@ -362,6 +365,7 @@ export function conversationHandlers(
             id: row.id,
             query: saved.turn.question,
             format: saved.turn.format,
+            ...(saved.turn.effort ? { effort: saved.turn.effort } : {}),
             expectedVersion: saved.turn.position - 1,
             ...(saved.turn.refreshSources ? { refreshSources: true } : {}),
             ...(saved.turn.context ? { context: saved.turn.context } : {}),

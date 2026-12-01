@@ -46,6 +46,12 @@ windows ([provider guidance](https://platform.minimax.io/docs/m-plan/usage-rules
 
 ## Routing policy and admission foundation
 
+Ordinary account settings show feature choices and availability, not backend model
+names, providers, routing, token budgets or reasoning controls. Even a direct link
+to provider settings shows those account preferences unless the current user has
+installation-edit authority. Technical controls remain in that authorized operator
+surface; essential privacy disclosures stay available separately.
+
 Automatic generation routing is **disabled by default**. The runtime and note
 title/tag, brief, notebook summary, assistance, relationship and writing workers
 support admitted routing. Import organization, stateful Ask turns and stateless
@@ -95,20 +101,36 @@ is rejected atomically. Cloud continues to ignore database overrides and accepts
 the bounded `GENERATION_ROUTING_MANIFEST` only from deployment configuration; it
 does not grant ordinary accounts installation editing authority.
 
+Ask Grove offers **Quick**, **Balanced** and **Thorough** beside the question.
+Balanced preserves configured defaults. Quick chooses the lowest qualified effort;
+Thorough chooses the highest qualified effort within saved ceilings and permission
+for increases. Neither widens task qualification, output, spending, attempts or time
+limits. Quick is not a promise to disable reasoning. Where no dedicated control is
+supported, the choice guides concise versus careful evidence coverage without
+inventing a provider parameter. Legacy configured effort controls map to low/high
+for Quick/Thorough; `omit` remains omitted. Evidence and response limits still apply.
+
+The accepted choice is retained with the turn and pinned routing snapshot, shared
+by planning and replies, separated in caches and preserved on retry/source refresh.
+Older requests without a choice retain their fingerprints and configured defaults.
+Forward migration **061 `20261201_061_ask_effort`** adds a nullable semantic choice
+to retained turns; apply it before incompatible API/worker rollout. It changes no
+existing choices. Test durable acceptance/replay, cache separation, effort ceilings
+and the four-width composer/recovery journey; provider-quality acceptance is separate.
+
 Configured self-hosted administrators can prepare routing under **Model providers
-→ Writing and connections → Model preferences and reasoning**. Controls include
-candidate inclusion, tie-break preference, model output/effort ceilings, default
-effort, permission for adaptive effort increases, and optional per-task overrides.
-Only catalog-supported effort values appear: HY4 has **Off**, Inkling's minimum
-explicitly **still reasons**, MiniMax has no Off, and Llama has no dedicated effort
-control. Output ceilings include reasoning tokens. These controls do not create
-endpoint qualification or approve provider spending.
+→ Writing and connections → Model preferences**. Controls include candidate
+inclusion, tie-break preference, output ceilings and optional per-task output limits.
+Settings has no reasoning/effort selectors. Saves preserve existing server-managed
+effort defaults, ceilings, adaptive permission and task overrides. Output ceilings
+include reasoning tokens. These controls do not create endpoint qualification or
+approve provider spending.
 
 Save and Discard share the existing installation form. Failed saves retain the
 draft; a detected version conflict keeps edits visible, prevents a stale resubmit,
 and leaves Discard available to load the latest saved settings. Refresh does not
 replace a dirty draft. Invalid fields open their enclosing disclosures before
-receiving focus. Cloud remains deployment-managed/read-only. See the scoped
+receiving focus. Cloud remains deployment-managed/read-only. See the historical scoped
 [routing controls browser evidence](design/screenshots/ai-settings/README.md#routing-and-reasoning-controls).
 
 A selection result alone is **not dispatch admission**. The internal

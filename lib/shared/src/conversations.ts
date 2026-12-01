@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { askEffortSchema, type AskEffort } from "./ask-effort.ts";
 import { NOTE_CONTENT_MAX } from "./limits.ts";
 import {
   documentStatementSchema,
@@ -182,6 +183,7 @@ export const conversationTurnSchema = z
     id: z.uuid(),
     query: z.string().trim().min(1).max(6000),
     format: z.enum(["plain", "markdown"]).default("plain"),
+    effort: askEffortSchema.optional(),
     expectedVersion: z.number().int().min(0),
     refreshSources: z.boolean().optional(),
     context: conversationContextSchema.optional(),
@@ -320,6 +322,7 @@ export type ConversationReply = Omit<
 export type ConversationTurn = {
   work?: import("./document-imports.ts").ImportSuggestionWork;
   refreshSources?: boolean;
+  effort?: AskEffort;
   id: string;
   question: string;
   format: "plain" | "markdown";

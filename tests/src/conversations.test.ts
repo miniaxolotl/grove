@@ -112,6 +112,41 @@ test("durable turn acceptance commits one position and opaque work before any pl
   assert.equal(f.behavior.calls.length, 2);
 });
 
+test("durable Ask effort survives acceptance and worker replay for both stages", async () => {
+  const { ConversationJobs, conversationHandlers } =
+    await import("../../lib/memory/src/conversation-jobs.ts");
+  const f = await fixture();
+  await f.save("Garden seeds need water.");
+  for (const effort of ["quick", "thorough"] as const) {
+    const chat = await f.create();
+    const input = { ...turn("Find garden notes"), effort };
+    const jobs = new ConversationJobs(f.service);
+    const accepted = await jobs.request(f.principal, chat.id, input);
+    assert.equal(accepted.turns[0].effort, effort);
+    await assert.rejects(
+      jobs.request(f.principal, chat.id, { ...input, effort: "balanced" }),
+      (e: unknown) => (e as { code: string }).code === "conversation_changed",
+    );
+    const before = f.behavior.calls.length;
+    const worker = new MemoryService(
+      workerDb,
+      f.service.cursorSecret,
+      undefined,
+      f.service.providers,
+    );
+    await runTask(workerDb, conversationHandlers(worker), { id: input.id });
+    const result = await f.service.conversations.get(f.principal, chat.id);
+    assert.equal(result.turns[0].effort, effort);
+    assert.equal(result.turns[0].status, "ready");
+    assert.deepEqual(
+      f.behavior.calls.slice(before).map((call) => call.effort),
+      [effort, effort],
+    );
+    await jobs.request(f.principal, chat.id, input);
+    assert.equal(f.behavior.calls.length, before + 2);
+  }
+});
+
 test("durable turn cancellation and preference cutovers cannot revive queued work", async () => {
   const { ConversationJobs, conversationHandlers } =
     await import("../../lib/memory/src/conversation-jobs.ts");
@@ -581,6 +616,7 @@ async function fixture() {
       sources: Source[];
       context: unknown;
       instructions: string;
+      effort?: string;
     }[],
     schemas: [] as { safeParse: (value: unknown) => { success: boolean } }[],
     wait: undefined as (() => Promise<void>) | undefined,
@@ -604,6 +640,7 @@ async function fixture() {
           sources,
           context: options?.context,
           instructions,
+          effort: options?.effort,
         });
         behavior.schemas.push(schema);
         if (Object.is(schema, conversationPlanSchema))

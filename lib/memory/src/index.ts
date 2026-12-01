@@ -2505,6 +2505,8 @@ export class MemoryService {
         ? await generation.cacheIdentity(
             principal.accountId,
             execution.operationId,
+            "interactive",
+            input.effort,
           )
         : generation.profile;
     const cacheInput = { ...input };
@@ -2559,12 +2561,14 @@ export class MemoryService {
                 {
                   ...options,
                   signal: cacheSignal,
+                  effort: input.effort,
                   ...(execution
                     ? {
                         routing: {
                           accountId: principal.accountId,
                           operationId: execution.operationId,
                           task: "ask_answer" as const,
+                          effort: input.effort,
                           complexity:
                             recalled.items.length > 6
                               ? ("complex" as const)

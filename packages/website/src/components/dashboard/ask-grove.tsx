@@ -54,6 +54,8 @@ import { SearchField } from "./ui/search-field";
 import { deferredFeature } from "./deferred-feature";
 import { useWorkspaceSearch } from "./workspace-search";
 import { AskComposer } from "./ask-composer";
+import { askEffortSchema, type AskEffort } from "@lib/shared/ask-effort";
+import { Select } from "./ui/select";
 import {
   AskSourcePicker,
   SelectedSources,
@@ -158,6 +160,9 @@ export function AskGrove({
     session?.mode ?? "answer",
   );
   const [draft, setDraft] = useState(session?.draft ?? "");
+  const [effort, setEffort] = useState<AskEffort>(
+    session?.effort ?? "balanced",
+  );
   const [sources, setSources] = useState<SourceSelection | undefined>(
     session?.sources,
   );
@@ -286,6 +291,7 @@ export function AskGrove({
       includePersonal,
       mode,
       draft,
+      effort,
       sources,
       rejected,
       query,
@@ -301,6 +307,7 @@ export function AskGrove({
     includePersonal,
     mode,
     draft,
+    effort,
     sources,
     rejected,
     query,
@@ -381,6 +388,7 @@ export function AskGrove({
     if (clearDraft) {
       const scratch = conversationDrafts.current.new;
       setDraft(scratch?.draft ?? "");
+      setEffort(scratch?.effort ?? "balanced");
       setSources(scratch?.sources);
       setRejected(scratch?.rejected);
       if (scratch?.scope) {
@@ -390,9 +398,10 @@ export function AskGrove({
     }
   }
   function rememberDraft(id: string) {
-    if (draft || unconfirmed || sources || rejected)
+    if (draft || unconfirmed || sources || rejected || effort !== "balanced")
       conversationDrafts.current[id] = {
         draft,
+        effort,
         unconfirmed,
         scope,
         includePersonal,
@@ -486,6 +495,7 @@ export function AskGrove({
       if (id !== conversationId) {
         rememberDraft(conversationId ?? "new");
         setDraft(conversationDrafts.current[id]?.draft ?? "");
+        setEffort(conversationDrafts.current[id]?.effort ?? "balanced");
         setSources(conversationDrafts.current[id]?.sources);
         setRejected(conversationDrafts.current[id]?.rejected);
       }
@@ -517,6 +527,7 @@ export function AskGrove({
           setConversation(undefined);
           setUnconfirmed(conversationDrafts.current[id]?.unconfirmed);
           setDraft(conversationDrafts.current[id]?.draft ?? "");
+          setEffort(conversationDrafts.current[id]?.effort ?? "balanced");
           setSources(conversationDrafts.current[id]?.sources);
           setRejected(conversationDrafts.current[id]?.rejected);
         }
@@ -555,6 +566,9 @@ export function AskGrove({
       id: retry?.id ?? crypto.randomUUID(),
       query: question,
       format: retry?.format ?? format,
+      ...((refresh ? refresh.effort : retry ? retry.effort : effort)
+        ? { effort: refresh ? refresh.effort : retry ? retry.effort : effort }
+        : {}),
       expectedVersion: retry?.expectedVersion ?? conversation?.version ?? 0,
       ...(refresh || retry?.refreshSources ? { refreshSources: true } : {}),
       ...((refresh ? refresh.context : retry ? retry.context : sources?.context)
@@ -609,6 +623,7 @@ export function AskGrove({
         id: input.id,
         question,
         format: input.format,
+        ...(input.effort ? { effort: input.effort } : {}),
         expectedVersion: input.expectedVersion,
         context: input.context,
         status: "pending",
@@ -1255,6 +1270,20 @@ export function AskGrove({
               }
               tools={
                 <>
+                  <Select
+                    aria-label="Answer effort"
+                    className="ask-effort"
+                    value={effort}
+                    onValueChange={(value) =>
+                      setEffort(askEffortSchema.parse(value))
+                    }
+                    disabled={pending || loading || !!actionBusy}
+                    options={[
+                      { value: "quick", label: "Quick" },
+                      { value: "balanced", label: "Balanced" },
+                      { value: "thorough", label: "Thorough" },
+                    ]}
+                  />
                   <button
                     type="button"
                     className="text-button ask-sources-button"

@@ -128,6 +128,8 @@ export class RoutingLedger {
       );
     if ((row.operationKind ?? "interactive") !== operationKind)
       throw new InferenceError("routing_task_mismatch", false);
+    if (row.snapshot.effort !== limits.snapshot.effort)
+      throw new InferenceError("routing_effort_changed", false);
     return {
       snapshot: row.snapshot as RoutingOperationLimits["snapshot"],
       maxAttempts: row.maxAttempts as number,

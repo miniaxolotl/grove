@@ -12,13 +12,12 @@ import {
   generationRoutingPolicySchema,
   generationRoutingManifestSchema,
   generationRoutingContextSchema,
-  routingEffortOrder,
+  resolveAskEffort,
   routingSettlementSchema,
   routingOperationLimitsSchema,
   type GenerationRoutingPolicy,
   type GenerationRoutingManifest,
   type Usage,
-  type RoutingEffort,
 } from "@lib/shared/models";
 import { RoutingLedger } from "./routing-ledger.ts";
 import { exactCacheKey as digest } from "./ai-cache.ts";
@@ -98,7 +97,7 @@ export function createRoutedGenerationProvider(
   };
   return {
     profile: generationRoutingProfile(policy, manifest),
-    async routingAdmission(operationKind = "interactive") {
+    async routingAdmission(operationKind = "interactive", effort) {
       await assertCurrent(policy, manifest);
       const bounds =
         operationKind === "interactive"
@@ -109,10 +108,15 @@ export function createRoutedGenerationProvider(
       return routingOperationLimitsSchema.parse({
         ...bounds,
         operationKind,
-        snapshot: { policy, manifest },
+        snapshot: { policy, manifest, ...(effort ? { effort } : {}) },
       });
     },
-    async cacheIdentity(accountId, operationId, operationKind = "interactive") {
+    async cacheIdentity(
+      accountId,
+      operationId,
+      operationKind = "interactive",
+      effort,
+    ) {
       await assertCurrent(policy, manifest);
       const existing = await ledger.inspect(accountId, operationId);
       if (existing && existing.state !== "open")
@@ -131,7 +135,7 @@ export function createRoutedGenerationProvider(
       const { snapshot } = await ledger.open(accountId, operationId, {
         ...bounds,
         operationKind,
-        snapshot: { policy, manifest },
+        snapshot: { policy, manifest, ...(effort ? { effort } : {}) },
       });
       await assertCurrent(snapshot.policy, snapshot.manifest);
       return digest(["routed-result-v1", snapshot, config.credentials]);
@@ -151,6 +155,7 @@ export function createRoutedGenerationProvider(
         task,
         complexity,
         stageKey,
+        effort: choice,
       } = context.data;
       options?.signal?.throwIfAborted();
       await assertCurrent(policy, manifest);
@@ -163,7 +168,7 @@ export function createRoutedGenerationProvider(
       const opened = await ledger.open(accountId, operationId, {
         ...bounds,
         operationKind,
-        snapshot: { policy, manifest },
+        snapshot: { policy, manifest, ...(choice ? { effort: choice } : {}) },
       });
       const pinned = opened.snapshot;
       const reservation = generationInputReservation(
@@ -214,14 +219,12 @@ export function createRoutedGenerationProvider(
             (value) => value.task === task,
           );
           const output = override?.maxOutputTokens ?? settings.maxOutputTokens;
-          let effort: RoutingEffort =
-            override?.effort ?? settings.defaultEffort;
-          if (
-            settings.allowEffortIncrease &&
-            routingEffortOrder[effort] <
-              routingEffortOrder[qualification.minimumEffort]
-          )
-            effort = qualification.minimumEffort;
+          const effort = resolveAskEffort(
+            settings,
+            task,
+            qualification,
+            pinned.effort,
+          );
           const reserved = Math.max(
             1,
             cost(reservation.inputTokens, output, qualification),
@@ -237,6 +240,7 @@ export function createRoutedGenerationProvider(
             complexity,
             approved: qualification.approved,
             qualified:
+              effort !== null &&
               qualification.qualified &&
               !stageAttempts.some((row) => row.candidate === qualification.id),
             suitabilityBand: qualification.suitabilityBand,
@@ -258,7 +262,7 @@ export function createRoutedGenerationProvider(
               outputTokens: output,
               imageCount: 0,
               video: false,
-              effort,
+              effort: effort ?? settings.defaultEffort,
             },
             maxImages: 0,
             video: false,
@@ -269,6 +273,7 @@ export function createRoutedGenerationProvider(
           request: {
             task,
             complexity,
+            effort: pinned.effort,
             inputTokens: reservation.inputTokens,
             imageCount: 0,
             video: false,
@@ -314,7 +319,12 @@ export function createRoutedGenerationProvider(
             selection.provider,
             config.credentials[selection.provider],
           ]),
-          inputHash: digest([task, complexity, reservation.inputHash]),
+          inputHash: digest([
+            task,
+            complexity,
+            reservation.inputHash,
+            ...(pinned.effort ? [pinned.effort] : []),
+          ]),
           effort: selection.effort,
           requestedEffort:
             pinned.policy.candidates
@@ -350,6 +360,9 @@ export function createRoutedGenerationProvider(
           sends++;
           const value = await provider.generate(schema, instructions, sources, {
             ...options,
+            // Candidate effort has already been qualified and pinned. Do not let
+            // the legacy adapter reinterpret the public choice a second time.
+            effort: undefined,
             signal: AbortSignal.any([
               AbortSignal.timeout(remainingTimeMs),
               ...(options?.signal ? [options.signal] : []),

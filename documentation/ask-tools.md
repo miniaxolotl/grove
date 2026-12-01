@@ -14,6 +14,14 @@ The message box and source scope lead the empty conversation. **Try a question**
 reveals optional examples; choosing one only fills the draft and never sends it.
 See the [reviewed question examples](design/screenshots/ask-tools/README.md#draft-only-question-examples--27-november-2026).
 
+Choose **Quick**, **Balanced** or **Thorough** beside your question. Balanced is the
+default; Quick favors a direct answer and Thorough asks for more careful evidence
+coverage. The choice stays with that question through retry and source refresh.
+It does not change tools, permissions or response limits. These choices belong in
+Ask Grove, not Settings. Both Ask APIs accept optional `effort` values `quick`,
+`balanced` and `thorough`; older requests retain their configured behavior. See
+[bounded effort and rollout](models.md#routing-policy-and-admission-foundation).
+
 Open **Tools** in the message box:
 
 - **Web search** — find current information online.

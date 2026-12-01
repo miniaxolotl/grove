@@ -15,6 +15,7 @@ import { useToast } from "./toasts";
 import { SettingsSaveRow } from "./settings-save-row";
 import { GenerationRoutingSettings } from "./generation-routing-settings";
 import { useUnsavedChanges } from "./unsaved-changes";
+import { AiPreferencesPanel } from "./preferences-panel";
 
 type Usage = {
   dailyRequestLimit: number;
@@ -51,7 +52,7 @@ export function ModelSettings() {
   const query = useQuery(cache.resource<Settings>("/models"));
   const usageQuery = useQuery({
     ...cache.resource<Usage>("/account/usage"),
-    enabled: !!query.data?.editable,
+    enabled: !!query.data?.editable && !query.error,
   });
   const [draftSettings, setSettings] = useState<Settings | null>(null);
   const [draftConfig, setConfig] = useState<ModelConfig | null>(null);
@@ -108,29 +109,29 @@ export function ModelSettings() {
       setPending(null);
     }
   }
+  // A direct URL is not a reason to show ordinary users installation details.
+  // Use current authorization, not a retained editable draft, to choose the view.
+  if (query.data && !query.data.editable) return <AiPreferencesPanel />;
+  if (!query.data?.editable || query.error)
+    return query.error ? (
+      <LoadError
+        title="Settings couldn’t load"
+        retry={() => void query.refetch()}
+      />
+    ) : (
+      <p role="status" className="settings-loading">
+        Loading settings…
+      </p>
+    );
   return (
     <>
       <Link className="text-button mb-3" href="/app/settings/models">
         Back to AI &amp; search
       </Link>
       <h2 className="settings-section-heading">Model providers</h2>
-      {query.error && (
-        <LoadError
-          message={errorMessage(query.error)}
-          retry={() => {
-            void query.refetch();
-          }}
-        />
-      )}
       {!config || !settings ? (
-        !query.error && (
-          <p role="status" className="settings-loading">
-            Loading settings…
-          </p>
-        )
-      ) : !settings.editable ? (
-        <p className="settings-section-description">
-          Only installation administrators can change providers.
+        <p role="status" className="settings-loading">
+          Loading settings…
         </p>
       ) : (
         <form
@@ -414,26 +415,6 @@ export function ModelSettings() {
                               { value: "json-schema", label: "JSON schema" },
                               { value: "json", label: "JSON object" },
                             ]}
-                          />
-                          <Select
-                            label="Reasoning effort"
-                            disabled={!settings.editable || busy}
-                            value={config.generation.reasoningEffort}
-                            onValueChange={(value) =>
-                              change(role, {
-                                reasoningEffort:
-                                  value as ModelConfig["generation"]["reasoningEffort"],
-                              })
-                            }
-                            options={["low", "medium", "high", "omit"].map(
-                              (value) => ({
-                                value,
-                                label:
-                                  value === "omit"
-                                    ? "Use provider default"
-                                    : value[0].toUpperCase() + value.slice(1),
-                              }),
-                            )}
                           />
                           <label>
                             Maximum output tokens

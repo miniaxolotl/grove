@@ -850,6 +850,16 @@ html:has(.grove-app) {
   font-size: 10px;
   color: var(--color-muted);
 }
+.ask-composer-footer .ask-effort {
+  flex: 0 0 auto;
+  width: 108px;
+}
+.ask-effort .app-select-trigger {
+  min-height: var(--icon-control-size);
+  padding-inline: 8px;
+  gap: 6px;
+  font-size: 12px;
+}
 .ask-composer .app-icon {
   border-radius: 5px;
   color: #63725d;
@@ -976,13 +986,29 @@ html:has(.grove-app) {
   cursor: pointer;
   padding: 6px 0;
 }
-@media (max-width: 400px) {
+@media (max-width: 600px) {
   .ask-composer-footer {
+    display: grid;
+    grid-template-columns: auto auto auto minmax(0, 1fr);
     gap: 4px;
+  }
+  .ask-composer-footer .ask-effort {
+    grid-column: 1 / -1;
+  }
+  .ask-composer-footer .ask-send {
+    grid-column: 4;
+    justify-self: end;
   }
   .ask-composer-footer > span {
     display: none;
   }
+  .ask-composer textarea,
+  .ask-composer .ask-message-preview {
+    /* Reserve the extra effort row inside the existing composer height budget. */
+    max-height: max(44px, min(calc(32dvh - 48px), 232px));
+  }
+}
+@media (max-width: 400px) {
   .ask-send {
     flex-shrink: 0;
     margin-left: auto;

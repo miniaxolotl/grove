@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { generationRoutingPolicySchema } from "./model-routing.ts";
+import { askEffortSchema } from "./ask-effort.ts";
+export * from "./ask-effort.ts";
 export * from "./model-routing.ts";
 export * from "./routing-ledger.ts";
 
@@ -126,6 +128,7 @@ export const askSchema = z
     projectId: z.uuid().nullable().optional(),
     includePersonal: z.boolean().default(true),
     mode: z.enum(["answer", "search"]).default("answer"),
+    effort: askEffortSchema.optional(),
     previousQuestions: z
       .array(z.string().trim().min(1).max(1000))
       .max(4)
