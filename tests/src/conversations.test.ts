@@ -45,6 +45,13 @@ before(async () => {
   };
   admin = createDatabase(target(url));
   await admin.migrate.latest();
+  // A retained prior-month ledger must not define this month's test allowance.
+  await admin("research_global_usage").insert({
+    month: admin.raw(
+      "(date_trunc('month',now() AT TIME ZONE 'UTC')-interval '1 month')::date",
+    ),
+    microdollars: 0,
+  });
   db = createDatabase(target(process.env.TEST_DATABASE_URL!));
   workerDb = createDatabase(target(process.env.TEST_WORKER_DATABASE_URL!));
 });
@@ -2343,7 +2350,11 @@ test("research reservations serialize across accounts and successful tools are r
     extract: async () => [],
   };
   const used = Number(
-    (await admin("research_global_usage").first())?.microdollars ?? 0,
+    (
+      await admin("research_global_usage")
+        .whereRaw("month=date_trunc('month',now() AT TIME ZONE 'UTC')::date")
+        .first()
+    )?.microdollars ?? 0,
   );
   for (const f of [a, b]) {
     f.service.research = { exa: provider };

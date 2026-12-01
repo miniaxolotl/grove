@@ -169,3 +169,23 @@
     padding: 20px 12px;
   }
 }
+.import-suggestion-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 3lh;
+}
+.import-suggestion-status > span {
+  min-width: 0;
+}
+.import-suggestion-status > button {
+  flex-shrink: 0;
+}
+@media (max-width: 480px) {
+  .import-suggestion-status {
+    align-items: flex-start;
+    flex-direction: column;
+    min-height: 5lh;
+  }
+}

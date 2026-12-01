@@ -1,5 +1,5 @@
 import { randomUUID, createHash } from "node:crypto";
-import { DocumentImports } from "@lib/memory";
+import { DocumentImports, ImportSuggestions } from "@lib/memory";
 import { WritingTools } from "@lib/memory";
 import { ProofingConsents } from "@lib/memory";
 import {
@@ -810,6 +810,7 @@ export function createApp(deps: AppDependencies) {
     }),
   );
   const documentImports = new DocumentImports(service);
+  const importSuggestions = new ImportSuggestions(service);
   const conversationDocuments = new ConversationDocuments(service);
   app.post("/v1/import-batches/:id/conversation", async (c) =>
     c.json({
@@ -1094,13 +1095,33 @@ export function createApp(deps: AppDependencies) {
     }),
   );
   app.post("/v1/import-batches/:id/suggest", async (c) =>
+    c.json(
+      {
+        success: true,
+        data: await importSuggestions.request(
+          c.get("principal"),
+          uuidSchema.parse(c.req.param("id")),
+          await body(c, importBatchConfirmSchema),
+        ),
+      },
+      202,
+    ),
+  );
+  app.get("/v1/import-suggestions/:id", async (c) =>
     c.json({
       success: true,
-      data: await documentImports.suggest(
+      data: await importSuggestions.get(
         c.get("principal"),
         uuidSchema.parse(c.req.param("id")),
-        await body(c, importBatchConfirmSchema),
-        c.get("signal"),
+      ),
+    }),
+  );
+  app.post("/v1/import-suggestions/:id/cancel", async (c) =>
+    c.json({
+      success: true,
+      data: await importSuggestions.cancel(
+        c.get("principal"),
+        uuidSchema.parse(c.req.param("id")),
       ),
     }),
   );

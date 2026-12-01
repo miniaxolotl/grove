@@ -14,6 +14,7 @@ import {
   generationRoutingContextSchema,
   routingEffortOrder,
   routingSettlementSchema,
+  routingOperationLimitsSchema,
   type GenerationRoutingPolicy,
   type GenerationRoutingManifest,
   type Usage,
@@ -97,6 +98,20 @@ export function createRoutedGenerationProvider(
   };
   return {
     profile: generationRoutingProfile(policy, manifest),
+    async routingAdmission(operationKind = "interactive") {
+      await assertCurrent(policy, manifest);
+      const bounds =
+        operationKind === "interactive"
+          ? manifest.limits
+          : manifest.workerLimits?.[operationKind];
+      if (!bounds)
+        throw new InferenceError("routing_worker_limits_required", false);
+      return routingOperationLimitsSchema.parse({
+        ...bounds,
+        operationKind,
+        snapshot: { policy, manifest },
+      });
+    },
     async cacheIdentity(accountId, operationId, operationKind = "interactive") {
       await assertCurrent(policy, manifest);
       const existing = await ledger.inspect(accountId, operationId);

@@ -68,6 +68,11 @@ async function forward(
     /^(?:import-batches|import-batches\/[0-9a-f-]+(?:\/(?:prepare|confirm|cancel|suggest|placement|conversation|notes\/[0-9a-f-]+))?)$/.test(
       path,
     );
+  const importSuggestionRoute =
+    request.method === "GET"
+      ? /^import-suggestions\/[0-9a-f-]+$/.test(path)
+      : request.method === "POST" &&
+        /^import-suggestions\/[0-9a-f-]+\/cancel$/.test(path);
   const chatDocumentFile =
     /^conversations\/[0-9a-f-]+\/documents\/[0-9a-f-]+(?:\/original)?$/.test(
       path,
@@ -91,6 +96,7 @@ async function forward(
     !chatDocumentRoute &&
     !noteDocumentRoute &&
     !importRoute &&
+    !importSuggestionRoute &&
     !billing &&
     !admin &&
     !proofing &&

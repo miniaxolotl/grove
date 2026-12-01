@@ -85,3 +85,63 @@ test("readiness checks routing function grants without invoking admission, clean
     assert.equal((await owner("routing_attempts")).length, 0);
   });
 });
+
+test("import suggestion migration preserves retained lifecycle work and its narrow dispatch fence", async () => {
+  await fixture(async (owner) => {
+    const migrations = await migrationSource.getMigrations([]);
+    await owner.migrate.latest({
+      migrationSource: {
+        ...migrationSource,
+        getMigrations: async () =>
+          migrations.filter((m) => m.name < "20261201_058"),
+      },
+    });
+    const [account] = await owner("accounts")
+      .insert({ clerkSubject: `user_${randomUUID()}` })
+      .returning("id");
+    const id = randomUUID();
+    await owner("background_tasks").insert({
+      id,
+      accountId: account.id,
+      kind: "billing_reconcile",
+      dedupeKey: id,
+    });
+    const before = await owner.raw(
+      "SELECT pg_get_functiondef('grove_task_allowed(background_tasks)'::regprocedure) AS definition",
+    );
+    await owner.migrate.latest();
+    assert.equal(
+      (await owner("background_tasks").where({ id }).first()).kind,
+      "billing_reconcile",
+    );
+    const after = await owner.raw(
+      "SELECT pg_get_functiondef('grove_task_allowed(background_tasks)'::regprocedure) AS definition",
+    );
+    assert.equal(after.rows[0].definition, before.rows[0].definition);
+    const allowed = await owner.raw(
+      "SELECT grove_task_allowed(t) AS allowed FROM background_tasks t WHERE id=?",
+      [id],
+    );
+    assert.equal(allowed.rows[0].allowed, false);
+    const suggestion = randomUUID();
+    await owner("background_tasks").insert({
+      id: suggestion,
+      accountId: account.id,
+      kind: "import_suggestion",
+      dedupeKey: suggestion,
+    });
+    assert.equal(
+      (await owner("background_tasks").where({ id: suggestion }).first()).lane,
+      "enrichment",
+    );
+    await assert.rejects(
+      owner("background_tasks").insert({
+        id: randomUUID(),
+        accountId: account.id,
+        kind: "unknown_task",
+        dedupeKey: randomUUID(),
+      }),
+      /background_tasks_kind_check/,
+    );
+  });
+});

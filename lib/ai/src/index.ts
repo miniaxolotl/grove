@@ -35,6 +35,7 @@ import {
   type GenerationCandidateId,
   type RoutingEffort,
   type GenerationRoutingContext,
+  type RoutingOperationLimits,
   type ModelConfig,
   type Usage,
 } from "@lib/shared/models";
@@ -90,6 +91,9 @@ export type DecisionProvider = {
 };
 export type GenerationProvider = {
   profile: string;
+  routingAdmission?(
+    operationKind?: GenerationRoutingContext["operationKind"],
+  ): Promise<RoutingOperationLimits>;
   cacheIdentity?(
     accountId: string,
     operationId: string,

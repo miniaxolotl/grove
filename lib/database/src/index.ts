@@ -172,6 +172,9 @@ export async function probeDatabase(db: Knex) {
   );
   await db.raw("SELECT routing_identity FROM notebook_summary_work LIMIT 0");
   await db.raw("SELECT routing_identity FROM notebook_summary_nodes LIMIT 0");
+  await db.raw(
+    "SELECT id,batch_id,session_id,profile,epoch,provider_started_at,expires_at FROM import_suggestion_commands LIMIT 0",
+  );
   const routing = await db.raw(`SELECT
     has_function_privilege(current_user,'public.grove_routing_healthy(text,text)','EXECUTE') AND
     has_function_privilege(current_user,'public.grove_routing_expire(text)','EXECUTE') AND

@@ -24,6 +24,7 @@ export const taskKinds = [
   "speech_transcribe",
   "speech_synthesize",
   "sentence_rewrite",
+  "import_suggestion",
 ] as const;
 export type TaskKind = (typeof taskKinds)[number];
 export type TaskStatus =

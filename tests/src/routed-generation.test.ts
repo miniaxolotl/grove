@@ -521,3 +521,26 @@ test("choosing a result-cache identity pins its operation before a compatible po
     identity,
   );
 });
+
+test("durable acceptance can obtain a validated routing snapshot without dispatching or exporting credentials", async () => {
+  const f = await fixture();
+  const before = sent.length;
+  assert.equal(typeof f.provider.routingAdmission, "function");
+  const admission = await f.provider.routingAdmission!();
+  assert.equal(admission.maxAttempts, limits.maxAttempts);
+  assert.equal(admission.snapshot.policy.revision, 1);
+  assert(!JSON.stringify(admission).includes(f.credentials.deepinfra));
+  admission.snapshot.policy.revision = 99;
+  assert.equal(
+    (await f.provider.routingAdmission!()).snapshot.policy.revision,
+    1,
+  );
+  await assert.rejects(f.provider.routingAdmission!("notebook_summary"), {
+    code: "routing_worker_limits_required",
+  });
+  f.manifest.revokedPolicyRevisions = [1];
+  await assert.rejects(f.provider.routingAdmission!(), {
+    code: "routing_policy_revoked",
+  });
+  assert.equal(sent.length, before);
+});

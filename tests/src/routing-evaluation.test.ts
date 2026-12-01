@@ -6,6 +6,7 @@ import { promisify } from "node:util";
 import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const modulePath = new URL(
   "../../scripts/testing/routing-evaluation.ts",
@@ -43,7 +44,7 @@ test("offline evaluation CLI writes a private source-labelled report without tre
     const { stdout } = await promisify(execFile)(process.execPath, [
       "--import",
       "tsx",
-      "scripts/testing/routing-evaluation.ts",
+      fileURLToPath(modulePath),
       `--out=${output}`,
     ]);
     const report = JSON.parse(await readFile(output, "utf8"));

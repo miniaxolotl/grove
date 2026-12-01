@@ -6,6 +6,7 @@ import { note as savedNote } from "./fixtures/workspace-fixture";
 import type {
   ImportBatch,
   ImportDestination,
+  ImportSuggestionWork,
 } from "@lib/shared/document-imports";
 
 const base = `http://127.0.0.1:${process.env.DASHBOARD_TEST_PORT || 3101}`;
@@ -15,6 +16,165 @@ const noteIds = [
   "b8232e9e-5400-4c5b-941c-e3cb79967935",
   "9dcb5b64-1600-4c44-a301-f20e7b363c8f",
 ];
+
+for (const width of [1440, 768, 390, 320])
+  test(`durable suggestions keep local edits, stable status and scoped recovery at ${width}px`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    const id = "d2607aba-8ba3-4ca0-b098-7efe371957ff",
+      fileId = "5ead695b-daa4-4cf1-881c-1ea3fff27460";
+    let work: ImportSuggestionWork | undefined,
+      requests = 0,
+      statusOffline = false;
+    const batch: ImportBatch = {
+      id,
+      initialDestination: null,
+      version: 3,
+      status: "ready",
+      taskId: null,
+      expiresAt: "2030-01-01T00:00:00Z",
+      files: [
+        {
+          id: fileId,
+          filename: "oak.txt",
+          bytes: 26,
+          status: "ready",
+          error: null,
+          pages: 1,
+          emptyPages: [],
+          originalReady: false,
+        },
+      ],
+      notes: [
+        {
+          id: noteIds[0],
+          fileId,
+          ordinal: 0,
+          content: "Oak roots need damp mulch.",
+          included: true,
+          destination: null,
+          suggestion: null,
+          pageStart: 1,
+          pageEnd: 1,
+          memoryId: null,
+        },
+      ],
+      next: null,
+      total: 1,
+      imported: 0,
+      selected: 1,
+      newNotebooks: 0,
+    };
+    await page.route("**/api/grove/**", async (route) => {
+      const request = route.request(),
+        path = fixturePath(request.url()).replace("/api/grove", "");
+      let data: unknown = [];
+      if (path === "/me") data = { accountId: "suggestion-fixture" };
+      else if (path === "/import-batches")
+        data = [{ id, status: "ready", createdAt: "2026-11-30T12:00:00Z" }];
+      else if (path === `/import-batches/${id}`) data = batch;
+      else if (path === `/import-batches/${id}/suggest`) {
+        requests++;
+        work = {
+          id: request.postDataJSON().id,
+          status: "queued",
+          expiresAt: "2030-01-01T00:00:00Z",
+        };
+        batch.suggestionCommandId = work.id;
+        return route.fulfill({
+          status: 202,
+          json: { success: true, data: work },
+        });
+      } else if (path.startsWith("/import-suggestions/")) {
+        if (statusOffline)
+          return route.fulfill({
+            status: 503,
+            json: {
+              success: false,
+              error: { code: "unavailable", message: "Please retry." },
+            },
+          });
+        if (path.endsWith("/cancel")) work = { ...work!, status: "cancelled" };
+        data = work;
+      }
+      return route.fulfill({
+        json: { success: true, data: catalogResponse(request.url(), data) },
+      });
+    });
+    await page.goto(`${base}/app/settings/data`);
+    await page
+      .getByRole("button", { name: "Import notes", exact: true })
+      .click();
+    const dialog = page.getByRole("dialog", {
+      name: "Import notes",
+      exact: true,
+    });
+    await dialog.getByRole("button", { name: /Resume import/ }).click();
+    const suggest = dialog.getByRole("button", {
+      name: "Suggest organization",
+      exact: true,
+    });
+    await suggest.click();
+    const status = dialog.locator(".import-suggestion-status");
+    await expect(status).toContainText("Suggestions queued");
+    expect(await status.evaluate((el) => getComputedStyle(el).display)).toBe(
+      "flex",
+    );
+    const draft = dialog.locator(".import-draft").first();
+    await draft.locator("summary").click();
+    const editor = draft.getByRole("textbox", { name: "Content from oak.txt" });
+    await editor.fill("My local draft stays here.");
+    const top = await draft.evaluate((el) => el.getBoundingClientRect().top);
+    work!.status = "processing";
+    await status.getByRole("button", { name: "Check status" }).click();
+    await expect(status).toContainText("Checking organization…");
+    expect(
+      await draft.evaluate((el) => el.getBoundingClientRect().top),
+    ).toBeCloseTo(top, 0);
+    await expect(editor).toHaveValue("My local draft stays here.");
+    work!.status = "completed";
+    batch.version++;
+    batch.notes[0] = {
+      ...batch.notes[0],
+      destination: { name: "Plant care", parentId: null },
+    };
+    await status.getByRole("button", { name: "Check status" }).click();
+    await expect(status).toContainText("Organization checked");
+    await expect(editor).toHaveValue("My local draft stays here.");
+    await expect(draft.locator(":scope > .import-small")).toHaveText("Unfiled");
+    expect(requests).toBe(1);
+    work!.status = "uncertain";
+    await status.getByRole("button", { name: "Check status" }).click();
+    await expect(status).toContainText("Result not confirmed.");
+    expect(
+      await draft.evaluate((el) => el.getBoundingClientRect().top),
+    ).toBeCloseTo(top, 0);
+    expect(
+      await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    await page.screenshot({
+      path: info.outputPath(`suggestions-${width}.png`),
+    });
+    statusOffline = true;
+    await status.getByRole("button", { name: "Check status" }).click();
+    await expect(status).toContainText("Suggestion status is unavailable.", {
+      timeout: 15000,
+    });
+    statusOffline = false;
+    await status.getByRole("button", { name: "Check status" }).click();
+    await expect(status).toContainText("Result not confirmed.");
+    await expect(editor).toHaveValue("My local draft stays here.");
+    expect(requests).toBe(1);
+    expect(
+      (
+        await new AxeBuilder({ page })
+          .include("dialog")
+          .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+          .analyze()
+      ).violations,
+    ).toEqual([]);
+  });
 
 for (const width of [1440, 390, 320])
   test(`review uploaded notes into new and existing notebooks at ${width}px`, async ({

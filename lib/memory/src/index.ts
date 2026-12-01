@@ -204,6 +204,7 @@ type Account = AccountSettings & {
   clerkSubject: string;
   status: string;
   contentVersion: number;
+  adminSuspended: boolean;
   organizeEnabled: boolean;
   summariesEnabled: boolean;
   askVersion: number;
@@ -240,6 +241,10 @@ export {
   UsageLimitError,
 } from "./billing-quotas.ts";
 export { SystemAdministration } from "./system-admin.ts";
+export {
+  ImportSuggestions,
+  importSuggestionHandlers,
+} from "./import-suggestion-jobs.ts";
 
 import {
   browserCaptureRequestSchema,
@@ -256,6 +261,7 @@ export class MemoryService {
   readonly assistance: NotebookAssistance;
   readonly visits: NotebookVisits;
   private internalWork = false;
+  private workGuard?: (trx: Knex.Transaction) => Promise<void>;
   readonly conversations: Conversations;
   readonly relationships: Relationships;
   providers: Providers;
@@ -330,6 +336,7 @@ export class MemoryService {
       );
       inheritBillingQuotas(this.db, trx);
       revisionActors.set(trx, principal);
+      await this.workGuard?.(trx);
       return run(access);
     }).catch((error: unknown) => {
       const databaseError = error as {
@@ -460,7 +467,29 @@ export class MemoryService {
     );
     service.jobProfiles = this.jobProfiles;
     service.internalWork = true;
+    service.workGuard = this.workGuard;
     inheritBillingQuotas(this.db, trx);
+    return service;
+  }
+
+  /** Task-local services keep current authorization and fenced publication while
+   * avoiding request rate charges. Each callback opens its own short transaction. */
+  forBackgroundTask(guard: (trx: Knex.Transaction) => Promise<void>) {
+    const service = new MemoryService(
+      this.db,
+      this.cursorSecret,
+      this.providers.embedding ?? undefined,
+      {
+        decision: this.providers.decision,
+        generation: this.providers.generation,
+      },
+      this.dailyRequestLimit,
+    );
+    service.jobProfiles = this.jobProfiles;
+    service.research = this.research;
+    service.researchLimits = this.researchLimits;
+    service.internalWork = true;
+    service.workGuard = guard;
     return service;
   }
 
