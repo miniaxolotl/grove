@@ -92,7 +92,10 @@ The runtime fixture builds API, MCP and Website targets without publication,
 uses synthetic public website settings and removes only its own image tags.
 It checks API entrypoints/native imports, real MCP initialization/tool discovery,
 and Website readiness, homepage and static-asset delivery with no external
-network. These are bounded container smoke tests, not live authentication or
+network. The served Website source must match its image revision label; unlabelled
+local fixtures use `development`. `scripts/release/container-runtime-cli.test.mjs`
+checks mismatched and missing served sources and cleanup after rejection.
+These are bounded container smoke tests, not live authentication or
 full API/provider acceptance. The separate backend suite verifies real disposable
 database/RLS/queue/storage behavior. The checker rehearsal additionally exercises
 known corrections, failures, overload, privacy, restart and constrained cold start.

@@ -67,6 +67,8 @@ The local image exporter omits registry attestations; it does not qualify the la
 push, SBOM/provenance export, diagnostics upload or Vercel deployment. No image or
 package bytes cross jobs as trusted preflight output. Duplicate builds are intentional
 until same-source artifact/cache reuse is separately qualified; no speedup is claimed.
+Website runtime qualification compares the served release source with the image's
+revision label, rejecting stale or development identities in release images.
 
 `scripts/release/early-preflight.test.mjs` checks the dependency and credential
 boundaries. Image and download tests include actual CLI runs against synthetic
