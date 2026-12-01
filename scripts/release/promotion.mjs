@@ -353,7 +353,11 @@ function readCi(policy, sha, beforeRead) {
           ? ["--exclude-run-id", process.env.GITHUB_RUN_ID]
           : []),
       ],
-      { stdio: "inherit" },
+      {
+        stdio: "inherit",
+        timeout: beforeRead?.(),
+        killSignal: beforeRead ? "SIGKILL" : undefined,
+      },
     );
     return { status: "success" };
   }
@@ -393,7 +397,9 @@ export async function waitForCi(
       `CI wait timed out for ${sha}; inspect exact-source CI, then retry this workflow.`,
     );
   const beforeRead = () => {
-    if (now() >= deadline) throw timeout();
+    const remaining = deadline - now();
+    if (remaining <= 0) throw timeout();
+    return Math.ceil(remaining);
   };
   for (;;) {
     beforeRead();
