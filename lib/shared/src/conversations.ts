@@ -292,6 +292,17 @@ export function conversationResponseSchema(
 }
 export type ConversationCreate = z.infer<typeof conversationCreateSchema>;
 export type ConversationTurnRequest = z.infer<typeof conversationTurnSchema>;
+/** Composer state identities; copy must never determine whether Send is allowed. */
+export type AskSendBlocker =
+  | "opening"
+  | "unavailable"
+  | "action_pending"
+  | "tools_pending"
+  | "tools_unconfirmed"
+  | "documents_pending"
+  | "documents_blocked"
+  | "sources_empty"
+  | "conversation_full";
 export type NoteProposal = z.infer<typeof noteProposalSchema> & {
   status: "proposed" | "applied" | "undone" | "unavailable";
   applied?: SourceRef[];

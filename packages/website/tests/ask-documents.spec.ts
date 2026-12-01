@@ -312,7 +312,10 @@ for (const width of [1440, 390, 320])
         fullPage: true,
       });
     await page
-      .getByRole("button", { name: "Oak.md · part 1", exact: true })
+      .getByRole("button", {
+        name: "Read document 1: Oak.md, part 1, version 1",
+        exact: true,
+      })
       .click();
     const source = page.getByRole("dialog", { name: "Oak.md", exact: true });
     await expect(source).toContainText("Oak roots need damp mulch.");

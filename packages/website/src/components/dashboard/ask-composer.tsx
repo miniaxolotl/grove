@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { Markdown } from "./markdown";
 import { ASK_QUERY_MAX } from "@lib/shared/limits";
+import type { AskSendBlocker } from "@lib/shared/conversations";
 import { useAskComposerVisibility } from "./use-ask-composer-visibility";
 
 export function AskComposer({
@@ -34,9 +35,10 @@ export function AskComposer({
   pending,
   disabled = false,
   tools,
-  sendDisabled = false,
+  blocker,
   sources,
   onMention,
+  focusRequest = 0,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -45,8 +47,13 @@ export function AskComposer({
   pending: boolean;
   disabled?: boolean;
   tools?: ReactNode;
-  sendDisabled?: boolean;
+  blocker?: {
+    kind: AskSendBlocker;
+    message: string;
+    action?: { label: string; run: () => void };
+  };
   sources?: ReactNode;
+  focusRequest?: number;
   onMention?: (
     kind: "notes" | "notebooks",
     value: string,
@@ -87,8 +94,17 @@ export function AskComposer({
     };
   }, [value, formatted, preview]);
   useEffect(() => {
-    if (!disabled) input.current?.focus();
+    // Passive reopen/recovery must not summon a phone keyboard or steal focus.
+    if (
+      !disabled &&
+      window.matchMedia("(pointer: fine)").matches &&
+      document.activeElement === document.body
+    )
+      input.current?.focus();
   }, [disabled]);
+  useEffect(() => {
+    if (focusRequest) input.current?.focus();
+  }, [focusRequest]);
   function focus() {
     const { start, end } = selection.current;
     requestAnimationFrame(() => {
@@ -141,7 +157,7 @@ export function AskComposer({
       className={`ask-composer${formatted ? " is-formatted" : ""}`}
       onSubmit={(event) => {
         event.preventDefault();
-        if (!pending && !disabled && !sendDisabled && value.trim()) {
+        if (!pending && !disabled && !blocker && value.trim()) {
           setPreview(false);
           onSend(formatted ? "markdown" : "plain");
         }
@@ -220,7 +236,7 @@ export function AskComposer({
         disabled={disabled}
         hidden={preview}
         placeholder="Ask, or choose sources with @note…"
-        aria-describedby={`${id}-hint`}
+        aria-describedby={`${id}-hint${blocker && !pending ? ` ${id}-blocker` : ""}`}
         onSelect={(event) => {
           selection.current = {
             start: event.currentTarget.selectionStart,
@@ -334,10 +350,27 @@ export function AskComposer({
           <button
             className="ask-send"
             aria-label="Send question"
-            disabled={disabled || sendDisabled || !value.trim()}
+            disabled={disabled || !!blocker || !value.trim()}
+            aria-describedby={blocker ? `${id}-blocker` : undefined}
           >
             <ArrowUp size={18} />
           </button>
+        )}
+      </div>
+      <div className="ask-send-status">
+        {blocker && !pending && (
+          <p id={`${id}-blocker`} data-blocker={blocker.kind}>
+            {blocker.message}{" "}
+            {blocker.action && (
+              <button
+                type="button"
+                className="text-button"
+                onClick={blocker.action.run}
+              >
+                {blocker.action.label}
+              </button>
+            )}
+          </p>
         )}
       </div>
       {limit && (

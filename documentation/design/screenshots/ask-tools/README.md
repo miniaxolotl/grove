@@ -1,5 +1,35 @@
 # Ask Grove tools — visual verification
 
+## Evidence, recovery and answer reuse
+
+Actual components on #392 parent `a01ec7b5` plus this remainder implementation;
+production CSS build `yAkTpwU-J1OS-ECjObN0z`. Workspace stylesheet SHA-256:
+`1e81b522cc8a4d07cd747230bf1b9ec05faf38dbc370a52ed5d65b87e77c13b9`.
+Synthetic review questions, notes, document passages and HTTP replies only.
+
+| Desktop answer actions                                                             | Short-window reading                                                                | Desktop history                                                                | Narrow history                                                                   |
+| ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- |
+| ![Explicit answer actions beside distinct source evidence](reuse-actions-1440.png) | ![Reading and the reserved Latest reply strip at 320 by 480](reuse-reading-320.png) | ![Title-first conversation rows and separate deletion](reuse-history-1440.png) | ![Readable titles, scope and deletion on a narrow screen](reuse-history-320.png) |
+
+Reviewed reading/history at 1440, 768, 390 and 320px. Latest reply has its own
+reserved strip rather than covering selectable text or focus targets. The reference
+reader retains six complete body lines (or the whole shorter answer) at 320×480,
+alongside desktop, tablet, phone and landscape checks, including expanded drafts
+and source-dialog focus return. Short screens still scroll between reading and
+composition; these images do not imply everything fits above a phone keyboard.
+
+Actual-component regressions cover authorized plain copying, hidden evidence and
+signed-link exclusion, clipboard-denial selection, removal of a manual-copy snapshot
+after source access changes, uncached Reload without another send, explicit older
+refresh/new-turn revision, file/tool/source blockers, IME and scope-confirmed
+100-turn handoff. Source checks never fall back to a retained answer after denial.
+The 100-turn fixture is a functional reading benchmark, not a latency guarantee or
+a decision to virtualize. No persistent Ask drafts are added.
+
+These are deterministic UI fixtures, not live-provider, deployed-worker,
+physical-keyboard or screen-reader acceptance. Earlier captures below retain their
+original source/build scope; they are not recaptured as current evidence.
+
 ## Per-question effort
 
 Actual components on effort commit `d6af2935` combined with reading commit

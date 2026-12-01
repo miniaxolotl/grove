@@ -586,15 +586,13 @@ html:has(.grove-app) {
   overscroll-behavior-y: auto;
 }
 .ask-reading-controls {
-  position: relative;
-  height: 0;
+  display: flex;
+  justify-content: flex-end;
+  height: 44px;
+  padding: 0 16px;
   flex-shrink: 0;
-  z-index: 1;
 }
 .ask-latest {
-  position: absolute;
-  right: 16px;
-  bottom: 10px;
   display: flex;
   gap: 6px;
   align-items: center;
@@ -603,7 +601,6 @@ html:has(.grove-app) {
   background: var(--color-forest);
   color: white;
   border-radius: 24px;
-  box-shadow: 0 2px 12px #253e3130;
   font-size: 12px;
 }
 .ask-toolbar {
@@ -969,6 +966,9 @@ html:has(.grove-app) {
   overflow-wrap: anywhere;
 }
 .ask-web-sources li > a > span {
+  min-width: 0;
+}
+.ask-web-sources li > a > span:nth-child(2) {
   flex: 1;
   min-width: 0;
 }
@@ -1118,6 +1118,63 @@ html:has(.grove-app) {
   color: var(--color-muted);
   padding: 12px 8px 4px;
 }
+.ask-answer-actions,
+.ask-copy-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+.ask-answer-actions {
+  margin-top: 12px;
+}
+.ask-answer-actions .text-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  gap: 6px;
+}
+.ask-copy-answer > span,
+.ask-send-status {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+.ask-copy-text {
+  display: block;
+  width: 100%;
+  min-height: 200px;
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.ask-send-status {
+  min-height: 24px;
+}
+.ask-send-status p {
+  margin-top: 4px;
+}
+.ask-continuity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 4px 20px;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.ask-continuity summary {
+  cursor: pointer;
+}
+@media (any-pointer: coarse) {
+  .ask-citation {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
 .ask-history-list {
   list-style: none;
   padding: 0;
@@ -1159,8 +1216,8 @@ html:has(.grove-app) {
   gap: 8px;
 }
 .ask-history-title strong {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   overflow-wrap: anywhere;
   flex: 1;
 }
@@ -1175,7 +1232,7 @@ html:has(.grove-app) {
 .ask-history-preview {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   overflow: hidden;
   font-size: 12px;
   line-height: 1.6;

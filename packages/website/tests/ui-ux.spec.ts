@@ -186,6 +186,12 @@ test("inaccessible chat links never appear as a fresh conversation", async ({
     page.getByRole("heading", { name: "What’s on your mind?" }),
   ).toHaveCount(0);
   await page
+    .getByRole("button", { name: "Review conversation", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Retry conversation", exact: true }),
+  ).toBeFocused();
+  await page
     .getByRole("button", { name: "Retry conversation", exact: true })
     .click();
   await expect(

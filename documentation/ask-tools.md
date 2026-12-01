@@ -23,6 +23,7 @@ Ask Grove, not Settings. Both Ask APIs accept optional `effort` values `quick`,
 [bounded effort and rollout](models.md#routing-policy-and-admission-foundation).
 
 Full-page Ask keeps a separate conversation scroller for reading and **Latest reply**.
+Latest reply has its own reserved strip and never covers answer text or controls.
 It fills roomy windows, but keeps at least 15rem of reading space when a draft,
 selected sources or file warnings make the console taller. The page scrolls between
 reading, scope and composer rather than hiding controls inside the console.
@@ -30,6 +31,38 @@ While you edit, growth or viewport resize reveals Send when it can fit without
 hiding the input. Passive reading and restored drafts do not trigger that reveal.
 Embedded Ask keeps its existing layout. This reading behavior needs no API or database change; see
 the [expanded-composer evidence](design/screenshots/ask-tools/README.md#reading-with-an-expanded-composer).
+
+Send explains blocked tool saves, missing source choices, attachments and conversation
+limits beside the composer. **Review attachments** returns to the owning file
+status/recovery controls rather than repeating its error. A retryable reading
+failure offers Retry or removal. Passive recovery does not open a phone keyboard.
+
+### Reading and reusing answers
+
+Inline **Note**, **Document** and **Web** citations match their evidence rows.
+Note citations retain the cited revision; document rows open the exact extracted
+passage and page range. History leads with the title, followed by one preview line
+and notebook/date metadata; deletion stays a separate confirmed action.
+
+**Copy answer** rechecks conversation access before copying plain answer text and
+cited source labels. It excludes evidence bodies, uncited sources, proposals and
+source/download URLs, including signed links. Partial-coverage and incomplete-research
+warnings travel with the answer. Copying moves private text outside Grove; clipboard
+contents are controlled by the device. Clipboard denial opens selectable text for
+manual copying. Failed access checks never offer the retained answer as a fallback.
+
+**Revise question** fills an empty composer for a new question; it never overwrites
+a newer draft or reuses the old request ID. **Refresh sources** works on earlier
+answers too and confirms a new reply using that question, its original note
+selection, current tool choices and attachments. Fresh work uses one Ask action;
+the old answer and current draft remain unchanged.
+
+Replies can use the last eight completed answers, not unlimited history. Near the
+100-question limit, **Continue in a new conversation** asks about notebook scope and
+keeps the unsent question and effort. Earlier answers, selected sources and
+attachments do not move. An existing new-conversation draft is opened rather than
+overwritten; the old conversation keeps its draft in memory. This adds no
+browser-persistent draft storage and does not extend note device-copy consent.
 
 Open **Tools** in the message box:
 
