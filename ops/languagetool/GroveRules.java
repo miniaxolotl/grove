@@ -58,5 +58,25 @@ public final class GroveRules {
       Files.writeString(pipeline, source);
       Files.writeString(retained.resolve("Pipeline.java"), source);
     }
+    if (args.length > 2) {
+      Path speller = Path.of(args[2]);
+      String source = Files.readString(speller);
+      Path retained = root.resolve("grove-runtime-source");
+      Files.createDirectories(retained);
+      Files.writeString(retained.resolve("MorfologikMultiSpeller.upstream.java"), source);
+      String cache = "    Dictionary dictFromCache = dicPathToDict.get(cacheKey);";
+      String serialized = "      ByteArrayInputStream fsaInStream = new ByteArrayInputStream(fsaOutStream.toByteArray());";
+      if (source.indexOf(cache) < 0 || source.indexOf(cache) != source.lastIndexOf(cache) ||
+          source.indexOf(serialized) < 0 || source.indexOf(serialized) != source.lastIndexOf(serialized))
+        throw new IllegalStateException("Pinned dictionary construction changed");
+      source = source.replace(cache,
+          "    if (!isUserDict && !dicPathToDict.containsKey(cacheKey)) {\n" +
+          "      Dictionary prepared = GroveDictionaries.read(cacheKey, infoPath);\n" +
+          "      if (prepared != null) dicPathToDict.put(cacheKey, prepared);\n" +
+          "    }\n" + cache).replace(serialized,
+          "      if (!isUserDict) GroveDictionaries.prepare(cacheKey, infoPath, fsaOutStream.toByteArray());\n" + serialized);
+      Files.writeString(speller, source);
+      Files.writeString(retained.resolve("MorfologikMultiSpeller.java"), source);
+    }
   }
 }

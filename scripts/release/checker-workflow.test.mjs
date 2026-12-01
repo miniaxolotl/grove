@@ -49,6 +49,10 @@ test("checker startup recovery is included in the actual image rehearsal", () =>
   const verify = readFileSync("ops/languagetool/verify.sh", "utf8");
   assert.match(verify, /bash ops\/languagetool\/test-startup\.sh/);
   assert.match(verify, /bash ops\/languagetool\/test-selected-rules\.sh/);
+  assert.match(
+    verify,
+    /bash ops\/languagetool\/test-prepared-dictionaries\.sh/,
+  );
   assert.match(verify, /bash ops\/languagetool\/test-cold-start\.sh/);
 });
 

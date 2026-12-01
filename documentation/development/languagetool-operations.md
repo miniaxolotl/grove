@@ -22,7 +22,11 @@ locales across spelling-only, grammar-only and combined profiles with a 2.5-seco
 client deadline. Deterministic fixtures verify first-check recovery and fail-closed
 readiness when native preparation is held or fails, or even the final regional
 probe fails; they are not shipped. A separate real-engine comparison checks the
-shared French speller against each native regional speller. The real
+shared French speller against each native regional speller. The prepared-dictionary
+fixture compares 102 cases with the stock core in separate JVMs, verifies two
+byte-identical rebuilds, and refuses missing, corrupt, truncated, oversized,
+wrong-key, wrong-metadata or malformed-index artifacts without runtime fallback.
+The real
 cold-start stress fixture uses 0.25 CPU and the admitted 2 GiB memory cap. Output,
 writable layers and temporary storage must stay free of synthetic markers. Never
 use real prose for diagnostics. If Docker's automatic pools are exhausted, an owned
@@ -68,10 +72,23 @@ exceptions for all four. This avoids recompiling identical phrase exceptions on
 startup; pipeline languages and grammar rules remain region-specific. English and
 German keep their distinct regional spellers. French `DOUBLER_UNE_CLASSE`
 is not enabled. XML originals remain in `/opt/lt/grove-upstream-rules/`; original
-and modified `Pipeline.java`, the projection and launcher/cache sources remain in
-`/opt/lt/grove-runtime-source/`. `Pipeline.java` is separately SHA-256 pinned in
-the Dockerfile; keep its LGPL notice and upstream source with the modified form.
-The discarded build-time German FSA prototype is not part of the shipped image.
+and modified `Pipeline.java` and `MorfologikMultiSpeller.java`, plus the projection,
+launcher/cache and dictionary-preparation sources remain in
+`/opt/lt/grove-runtime-source/`. Both upstream Java files are separately SHA-256
+pinned in the Dockerfile; keep their LGPL notices and original source with the
+modified forms.
+
+The image build runs LT's existing plaintext-to-FSA algorithm for ten immutable
+dictionary identities: six English, shared French and three German. The generated
+binaries and deterministic `index.json` live in `/opt/lt/grove-prepared-dictionaries/`.
+Runtime loads verify bounded byte counts, SHA-256 hashes, exact keys and original
+metadata hashes before using LT's native dictionary reader. No region is aliased
+and no spell-check algorithm, suggestion ranking or grammar rule is replaced.
+Missing or incompatible prepared data fails startup rather than rebuilding on a
+writer's request. User dictionaries and drafts never enter these artifacts. The
+build entry-point class is not shipped, and no environment/property switch enables
+runtime preparation. Native initialization and all regional HTTP correction probes
+still gate readiness within the existing startup and interactive deadlines.
 
 The Linux/amd64 image extracts JNA and Hunspell native libraries from the same
 pinned upstream JARs at build time into read-only `/opt/lt/native` paths. JNA

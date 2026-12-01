@@ -34,6 +34,7 @@ fixture up -d --build --wait --wait-timeout 240 languagetool
 id=$(fixture ps -q languagetool)
 bash ops/languagetool/test-startup.sh "$(docker inspect -f '{{.Image}}' "$id")"
 bash ops/languagetool/test-selected-rules.sh "$(docker inspect -f '{{.Image}}' "$id")"
+bash ops/languagetool/test-prepared-dictionaries.sh "$(docker inspect -f '{{.Image}}' "$id")"
 test -z "$(docker port "$id")"
 test "$(docker network inspect "${project}_proofing" -f '{{.Internal}}')" = true
 docker exec "$id" sh -eu -c '

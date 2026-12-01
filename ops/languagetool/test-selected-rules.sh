@@ -18,5 +18,6 @@ docker run --rm --network none --read-only --memory 2g --memory-swap 2g --cpus 1
   -v "$PWD/ops/languagetool:/source:ro" -v "$scratch:/test:rw" \
   --workdir /test --entrypoint /bin/sh "$builder" -ec '
     javac --release 17 -proc:none -cp "/test/lt:/test/lt/languagetool-server.jar:/test/lt/libs/*" -d /test/classes /source/GroveSelectedRules.java /source/startup-test/SelectedRulesTest.java
+    cd /test/lt
     java -Xms64m -Xmx1024m -XX:+UseSerialGC -XX:ActiveProcessorCount=1 -cp "/test/classes:/test/lt:/test/lt/languagetool-server.jar:/test/lt/libs/*" org.languagetool.SelectedRulesTest
   '
