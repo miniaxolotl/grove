@@ -175,6 +175,85 @@ test("release uploads reuse identical assets, refuse conflicts before writes and
   );
 });
 
+test("download preflight validates every existing byte and owned notes without uploading", async () => {
+  const { preflightAssets, prepareAssets } = await helper();
+  assert.equal(typeof preflightAssets, "function");
+  const assets = await prepareAssets(fixture());
+  let existing = assets.map((a) => ({
+    name: a.name,
+    digest: `sha256:${digest(a.bytes)}`,
+  }));
+  let body = "Owner notes",
+    guards = 0,
+    reads = 0,
+    downloads = 0;
+  const api = {
+    version,
+    assets,
+    assertCurrent: async () => {
+      guards++;
+    },
+    readRelease: async () => {
+      reads++;
+      return { body, assets: existing };
+    },
+    downloadExisting: async (a) => {
+      downloads++;
+      return assets.find((v) => v.name === a.name).bytes;
+    },
+    upload: () => assert.fail("preflight wrote"),
+    updateBody: () => assert.fail("preflight edited notes"),
+  };
+  await preflightAssets(api);
+  assert.equal(guards, 2);
+  assert.equal(reads, 1);
+  assert.equal(body, "Owner notes");
+  existing[0].digest = null;
+  await preflightAssets(api);
+  assert.equal(downloads, 1);
+  existing.at(-1).digest = "sha256:" + "0".repeat(64);
+  await assert.rejects(() => preflightAssets(api), /different bytes/);
+  existing = [];
+  await preflightAssets(api); // Missing assets are pending, not a reason to upload.
+  body = "<!-- grove-downloads:start -->broken";
+  await assert.rejects(() => preflightAssets(api), /markers/);
+  await assert.rejects(
+    () =>
+      preflightAssets({
+        ...api,
+        assertCurrent: () => {
+          throw Error("superseded");
+        },
+      }),
+    /superseded/,
+  );
+});
+
+test("download preflight rejects supersession during release reads or byte downloads", async () => {
+  const { preflightAssets, prepareAssets } = await helper();
+  const assets = await prepareAssets(fixture());
+  for (const during of ["release", "download"]) {
+    let current = true;
+    await assert.rejects(
+      () =>
+        preflightAssets({
+          version,
+          assets,
+          assertCurrent: () => assert(current, "superseded"),
+          readRelease: async () => {
+            if (during === "release") current = false;
+            return { body: "Owner notes", assets: [{ name: assets[0].name }] };
+          },
+          downloadExisting: async () => {
+            current = false;
+            return assets[0].bytes;
+          },
+        }),
+      /superseded/,
+    );
+  }
+});
+
 test("uncertain uploads reconcile actual bytes before another mutation and malformed owned notes fail closed", async () => {
   const { publishAssets } = await helper();
   const asset = {
