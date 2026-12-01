@@ -48,6 +48,9 @@ evidence also fails closed. The existing bounded GitHub read helper handles
 transient errors; exhausted reads, authentication and malformed collections stop
 the wait instead of starting another 45-minute polling loop. The optional custom
 CI verifier retains its arguments and exit contract; a nonzero exit stops the wait.
+When used by the wait command, its subprocess is limited to the remaining wait
+budget, so a stalled verifier cannot block indefinitely. Direct `verifyCi` calls
+retain the verifier's existing execution contract.
 
 Inspect the linked attempt or read failure, repair/rerun CI on the same source,
 then retry the waiting workflow. Do not substitute a newer source or bypass the

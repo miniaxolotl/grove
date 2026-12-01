@@ -253,6 +253,27 @@ test("custom CI verifier retains arguments and successful return but failures do
   }
 });
 
+test("custom CI verifier cannot run past the remaining wait budget", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "grove-ci-verifier-deadline-"));
+  const verifier = join(directory, "verify.sh");
+  writeFileSync(
+    verifier,
+    `exec '${process.execPath}' -e 'process.on("SIGTERM", () => {}); setTimeout(() => {}, 2000)'\n`,
+  );
+  let reads = 0;
+  try {
+    await assert.rejects(
+      promotion.waitForCi({ ...policy, ciVerifier: verifier }, sha, {
+        now: () => (reads++ === 0 ? 0 : budget - 50),
+        wait: () => assert.fail("an expired verifier must not poll"),
+      }),
+      (error) => error.code === "ETIMEDOUT" && error.signal === "SIGKILL",
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
 function cli(options, check, expireAfterReads) {
   const directory = mkdtempSync(join(tmpdir(), "grove-ci-wait-"));
   const statePath = join(directory, "state.json");
