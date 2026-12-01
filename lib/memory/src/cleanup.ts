@@ -3,6 +3,10 @@ import { TaskError, taskTransaction, type TaskHandler } from "./task-runner.ts";
 import { expireDocumentDrafts } from "./document-imports.ts";
 import { expireConversationDocuments } from "./conversation-documents.ts";
 import { expireWriting } from "./writing-jobs.ts";
+import { pruneRoutingLedger } from "./routing-ledger.ts";
+import { expireImportSuggestions } from "./import-suggestion-jobs.ts";
+import { expireConversationCommands } from "./conversation-jobs.ts";
+import { expireAskCommands } from "./ask-jobs.ts";
 
 const batchSize = 100;
 async function pruneCache(trx: Knex.Transaction, expiredOnly: boolean) {
@@ -109,13 +113,29 @@ export function cleanupHandlers(
         // Extend an existing checkpoint stage rather than renumbering retained tasks.
         const cache =
           table === "memory_briefs" ? await pruneCache(trx, false) : 0;
+        const routing =
+          table === "memory_briefs" ? await pruneRoutingLedger(trx, true) : 0;
+        const suggestions =
+          table === "memory_briefs"
+            ? await deleteBatch("import_suggestion_commands")
+            : 0;
+        const conversations =
+          table === "memory_briefs"
+            ? (await deleteBatch("conversation_commands")) +
+              (await deleteBatch("conversation_command_cancellations")) +
+              (await deleteBatch("ask_commands")) +
+              (await deleteBatch("ask_cancellations"))
+            : 0;
         return {
           cursor: {
             stage:
               count === batchSize ||
               daily === batchSize ||
               research.length === batchSize ||
-              cache === batchSize
+              cache === batchSize ||
+              routing === batchSize ||
+              suggestions === batchSize ||
+              conversations >= batchSize
                 ? stage
                 : stage + 1,
           },
@@ -125,7 +145,10 @@ export function cleanupHandlers(
             daily +
             proofing +
             research.length +
-            cache,
+            cache +
+            routing +
+            suggestions +
+            conversations,
         };
       });
       return;
@@ -164,6 +187,9 @@ export function cleanupHandlers(
       const drafts = await expireDocumentDrafts(trx);
       const uploads = await expireConversationDocuments(trx);
       const writingExpired = await expireWriting(trx);
+      const suggestionsExpired = await expireImportSuggestions(trx);
+      const conversationsExpired = await expireConversationCommands(trx);
+      const answersExpired = await expireAskCommands(trx);
       const expired = await trx("memories")
         .where("purgeAt", "<=", trx.fn.now())
         .select("id")
@@ -189,12 +215,17 @@ export function cleanupHandlers(
       if (buckets.length)
         await trx("rate_buckets").whereIn("minute", buckets).delete();
       const cache = await pruneCache(trx, true);
+      const routing = await pruneRoutingLedger(trx, false);
       return {
         processed:
           Number(task.processed) +
           expired.length +
           cache +
+          routing +
           writingExpired +
+          suggestionsExpired +
+          conversationsExpired +
+          answersExpired +
           drafts.processed +
           uploads.processed,
         complete:
@@ -203,7 +234,11 @@ export function cleanupHandlers(
           expired.length < batchSize &&
           buckets.length < batchSize &&
           writingExpired < batchSize &&
-          cache < batchSize,
+          suggestionsExpired < batchSize &&
+          conversationsExpired < batchSize &&
+          answersExpired < batchSize &&
+          cache < batchSize &&
+          routing < batchSize,
       };
     });
   };

@@ -35,6 +35,20 @@ export const importDraftEditSchema = z
 export const importBatchConfirmSchema = z
   .object({ id: z.uuid(), expectedVersion: z.number().int().positive() })
   .strict();
+export type ImportSuggestionWork = {
+  id: string;
+  status:
+    | "queued"
+    | "processing"
+    | "backoff"
+    | "recovering"
+    | "uncertain"
+    | "completed"
+    | "failed"
+    | "cancelled"
+    | "expired";
+  expiresAt: string;
+};
 export const importPlacementSchema = z
   .object({
     expectedVersion: z.number().int().positive(),
@@ -64,6 +78,7 @@ export type ImportBatch = {
   version: number;
   status: string;
   taskId: string | null;
+  suggestionCommandId?: string;
   expiresAt: string;
   files: {
     id: string;

@@ -87,7 +87,7 @@ async function main() {
         new MemoryService(db, env.CURSOR_SECRET),
       );
       const { config } = await registry.load();
-      const profiles = modelProfiles(config);
+      const profiles = modelProfiles(config, env.GENERATION_ROUTING_MANIFEST);
       await db.transaction(async (trx) => {
         await trx.raw("SELECT pg_advisory_xact_lock(68142019)");
         await trx.raw("SELECT grove_reprocess(?, ?, ?)", [

@@ -7,7 +7,7 @@ import {
   billingPriceFlagKey,
   billingPriceYearlyFlagKey,
 } from "@lib/shared/billing";
-import { miniMaxTtsFlagKey } from "@lib/shared/speech-voices";
+import { miMoTtsFlagKey } from "@lib/shared/speech-voices";
 
 const identify = dedupe(async () => {
   if (!process.env.CLERK_SECRET_KEY) return {};
@@ -42,9 +42,9 @@ export async function showBilling() {
   return billingEnabled();
 }
 
-export const miniMaxTtsEnabled = flag<boolean>({
-  key: miniMaxTtsFlagKey,
-  description: "Enable Willow, Cedar and Brook read-aloud voices",
+export const miMoTtsEnabled = flag<boolean>({
+  key: miMoTtsFlagKey,
+  description: "Enable the Moss read-aloud voice",
   defaultValue: false,
   adapter: vercelAdapter,
 });

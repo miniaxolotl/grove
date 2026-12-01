@@ -263,6 +263,7 @@ export type Principal = {
   type: "session" | "oauth" | "key";
   connectionId?: string;
   sessionId?: string;
+  sessionExpiresAt?: number;
   clientId?: string;
   issuedAt?: number;
   capabilities: Capability[];

@@ -21,8 +21,10 @@ remain usable when speech is disabled or unavailable.
    version; **Use in note** uses normal editing, autosave and Undo. A background job
    never overwrites authored text or an edited transcript.
 3. In a saved, unchanged note's Preview, open **Read aloud**, then **Prepare audio**
-   with your remembered voice. **Reed · Basic** is the initial default; **Willow**,
-   **Cedar** and **Brook** are additional nature-named voices when available.
+   with your remembered voice. **Reed · Basic** is the initial default. **Moss**
+   is a separate opt-in designed voice for up to 1,000 text characters. Retired
+   **Willow**, **Cedar** and **Brook** choices remain visible but unavailable;
+   choose a replacement explicitly. They are never silently mapped to Moss.
    When ready, use the same minimalist player as recordings. Playback is a separate
    user gesture; its voice is explicitly identified as AI-generated. The narration
    uses a CommonMark syntax tree: code (including indented/nested/unfinished fences),
@@ -73,25 +75,37 @@ explains the external processing, data sent, controls and retention without vend
 branding. The technical details below are for operators; see the
 [product-copy guidance](development/product-copy.md) for user-facing wording.
 
-| Role                   | Selected model             | Input                                                             | Output                                                                  |
-| ---------------------- | -------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| Transcription          | OpenAI `whisper-1`         | Immutable, checksum-verified original PCM16 WAV, up to 60 seconds | Suggested text, up to 6,000 characters; language detected automatically |
-| Reed · Basic           | OpenAI `tts-1`             | Saved narration text, up to 3,000 UTF-16 units                    | MP3, at most 3 MiB; `TTS_VOICE`, default `alloy`                        |
-| Willow / Cedar / Brook | MiniMax `speech-2.8-turbo` | The same bounded narration                                        | Mono MP3, 32 kHz / 64 kbps, at most 3 MiB                               |
+| Role          | Selected model                                   | Input                                                                                   | Output                                                                  |
+| ------------- | ------------------------------------------------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Transcription | OpenAI `whisper-1`                               | Immutable, checksum-verified original PCM16 WAV, up to 60 seconds                       | Suggested text, up to 6,000 characters; language detected automatically |
+| Reed · Basic  | OpenAI `tts-1`                                   | Saved narration text, up to 3,000 UTF-16 units                                          | MP3, at most 3 MiB; `TTS_VOICE`, default `alloy`                        |
+| Moss          | DeepInfra `XiaomiMiMo/MiMo-V2.5-tts-voicedesign` | Saved narration, up to 1,000 Unicode characters, plus a fixed generic voice description | Requested MP3, at most 3 MiB; live MP3/voice qualification required     |
 
-MiniMax mappings are `English_CalmWoman` (Willow), `English_ManWithDeepVoice`
-(Cedar) and `English_Upbeat_Woman` (Brook). These are curated system presets;
-Grove creates no custom or cloned voices. MiniMax speech explicitly reuses the
-server-only `MINIMAX_API_KEY` through `/v1/t2a_v2`, independently gated by
-Vercel's `minimax-tts-enabled` flag when `FLAGS` is configured, or the self-hosted
-`MINIMAX_TTS_ENABLED` opt-in otherwise. OpenAI continues to use `OPENAI_API_KEY`. There is no provider
-fallback. Credentials, audio, note text, transcripts and upstream diagnostics do
-not enter application telemetry. Both fixed endpoints disallow redirects, bound
-streamed responses and have a 45-second provider deadline. MiniMax additionally
-checks HTTP-success body errors, final status, strict hexadecimal encoding and the
-decoded MP3 bound. Parenthetical text becomes bracketed prose and numeric pause
-tags become bracketed numbers, preventing provider pronunciation/interjection and
-pause controls. Optional LLM text normalization is not requested.
+MiniMax `speech-2.8-turbo` is excluded from runtime registration and new synthesis,
+including fallback. Its old flag/environment opt-in cannot restore it. The shared
+`MINIMAX_API_KEY` remains available for generation; do not revoke it for this cutover.
+Willow/Cedar/Brook retain their original identity in preferences and historical audio.
+
+Moss uses `DEEPINFRA_API_KEY` with the native
+`/v1/inference/XiaomiMiMo/MiMo-V2.5-tts-voicedesign` endpoint. It sends the exact
+narration and a generic adult-narrator description, not a named-person imitation,
+reference recording, uploaded voice, or voice-creation request. No text rewriting,
+automatic chunking, premium service tier or streaming is requested. The new
+`mimo-tts-enabled` flag (or `MIMO_TTS_ENABLED` without FLAGS) defaults off. Generated
+voice consistency and language/style fidelity are not established by fixtures.
+OpenAI retains `OPENAI_API_KEY`. No automatic speech-provider fallback exists.
+Credentials, audio, note text, transcripts and upstream diagnostics do not enter
+telemetry. Both transports deny redirects, bound streaming response bytes and use
+a 45-second deadline. MiMo accepts only succeeded JSON with strict base64/data-URL
+MP3; remote audio URLs, queued results and other formats fail closed.
+
+The [public model metadata](https://api.deepinfra.com/models/XiaomiMiMo/MiMo-V2.5-tts-voicedesign)
+(checked 30 November 2026) establishes the text/voice-description contract and
+1,000-character bound, but conflicts on formats (MP3 enum versus WAV-only prose).
+Its displayed zero price is not a verified tariff or free-use commitment. Keep
+Moss disabled until paid format/quality/capacity testing, pricing and provider
+privacy/retention/license approval. Public metadata reports `zdr:false`; no
+account-specific zero-retention or regional-processing assurance is established.
 Do not interpret a configured key as a successful health or billing check.
 
 According to [OpenAI's data controls](https://developers.openai.com/api/docs/guides/your-data)
@@ -142,7 +156,7 @@ audio costs no new allowance. See [billing](billing.md) for exact reservation,
 upgrade and reset semantics. These are inference bounds, not a guaranteed dollar
 bill or an installation-wide spending limit.
 
-All four voices share the same synthesis allowance and provider slots. Selecting
+All synthesis voices share the same allowance and provider slots. Selecting
 another voice does not create a separate quota.
 Workspace progress/failures identify transcription or read aloud independently
 of the action label. Choosing a voice and saving that preference remain separate
@@ -163,7 +177,12 @@ voice-only save neither cancels another tab's audio nor invalidates the account'
 cache. A→B→A can reuse A's matching unexpired audio. Each task freezes its resolved
 Grove voice and provider profile; an omitted-voice retry keeps that resolution even
 after the default changes. Reusing an operation ID with different explicit inputs
-is rejected. Per-voice profile checks mean a MiniMax cutover leaves Reed valid.
+is rejected. Per-voice profile checks mean the MiniMax cutover leaves Reed valid.
+Migration 054 cancels pending/running retired-voice tasks and prevents old APIs
+from admitting them or re-registering retired profiles. Existing successful
+retired-voice receipts can still play authorized, unexpired audio: playback keeps
+account/session, preference, source/hash, epoch and artifact checks but does not
+require the removed synthesis adapter. This exception never generates new audio.
 
 ## Temporary output and recovery
 
@@ -208,15 +227,15 @@ current value while expiring derived speech from every voice.
 
 ## Installation and API
 
-Apply the forward migrations through **026 `20261025_026_speech_duration`**, including
-024 `20261024_024_speech_cache` after 023, using the owner
+Apply the forward migrations through **054 `20261130_054_speech_cutover`**, including
+024 `20261024_024_speech_cache` and 026 duration accounting, using the owner
 procedure in [deploy](deploy.md). Configure API and worker identically:
 
 ```sh
 SPEECH_ENABLED=true
 OPENAI_API_KEY=YOUR_SERVER_KEY
 TTS_VOICE=alloy
-MINIMAX_TTS_ENABLED=false
+MIMO_TTS_ENABLED=false
 SPEECH_PROVIDER_CONCURRENCY=2
 ```
 
@@ -225,12 +244,11 @@ temporary artifact storage. Cloud must keep the private durable media bucket
 separate from the artifact bucket; existing `speech/` and export expiry rules must
 not cover `narration/`. Local storage is for self-hosting/tests. Reed's
 `TTS_VOICE` override accepts `alloy`, `echo`, `fable`, `onyx`, `nova`, `shimmer`.
-To activate Willow/Cedar/Brook in Cloud, configure the same environment's server-only
-Vercel `FLAGS` SDK key and `MINIMAX_API_KEY` on API and worker, then enable the global
-boolean flag `minimax-tts-enabled`. It defaults false in code and controls the three
-voices independently from billing, Reed and transcription. With `FLAGS` configured,
-the legacy `MINIMAX_TTS_ENABLED` opt-in is ignored; without it, self-hosting continues
-to use that environment toggle. Both modes still require speech and artifact storage.
+After separate provider qualification, activate Moss in Cloud using the same
+environment's server-only Vercel `FLAGS` SDK key and `DEEPINFRA_API_KEY` on API and
+worker, and the global boolean `mimo-tts-enabled`. It is independent of billing,
+Reed and transcription. With FLAGS, `MIMO_TTS_ENABLED` is ignored; otherwise
+self-hosting uses that opt-in. Both modes require speech and artifact storage.
 
 Providers remain registered while the flag is off. Runtime SDK streaming/polling
 refreshes the decision without a restart; changes take effect as each replica receives
@@ -260,7 +278,7 @@ choices on rollback; disable alternate voices rather than deleting audio or keys
   and `speechAvailable: {transcription,synthesis}`. Synthesis means at least one
   voice passes the installation/storage gates, not a live health check.
 - `PATCH /v1/account/settings`: accepts `readAloudVoiceId` independently of boolean
-  preferences. Only `reed`, `willow`, `cedar`, `brook` are accepted, including known
+  preferences. Only `reed`, `mimo`, `willow`, `cedar`, `brook` are accepted, including known
   choices whose providers are temporarily unavailable.
 - `POST /v1/memories/:noteId/speech`: `{id,version,mediaId?,voiceId?}`. With `mediaId`,
   queue transcription and reject `voiceId`; otherwise resolve the explicit voice
@@ -278,7 +296,7 @@ choices on rollback; disable alternate voices rather than deleting audio or keys
 
 ## Verification
 
-Run the `speech-*.test.ts` suites and `recovery.test.ts` with
+Run the `speech-*.test.ts`, `mimo-speech-provider.test.ts` and `recovery.test.ts` suites with
 [disposable non-owner services](development/testing.md). They cover actual adapter
 response bounds/abort, exact voice routing, duration reservations, source/profile/
 preference/session/lease fences, cache A→B→A, receipt-independent lifetime, stale-only

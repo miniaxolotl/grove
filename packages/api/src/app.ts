@@ -1,5 +1,10 @@
 import { randomUUID, createHash } from "node:crypto";
-import { DocumentImports } from "@lib/memory";
+import {
+  DocumentImports,
+  ImportSuggestions,
+  ConversationJobs,
+  AskJobs,
+} from "@lib/memory";
 import { WritingTools } from "@lib/memory";
 import { ProofingConsents } from "@lib/memory";
 import {
@@ -163,6 +168,7 @@ export type AppDependencies = {
   telemetry?: Pick<Reporter, "forIdentity" | "operation">;
   shareLinkKey?: string;
   writingStagingKey?: string;
+  askStagingKey?: string;
   writingProviderNotice?: string;
   languageToolUrl?: string;
   capacity?: Partial<ApiCapacity>;
@@ -810,6 +816,9 @@ export function createApp(deps: AppDependencies) {
     }),
   );
   const documentImports = new DocumentImports(service);
+  const importSuggestions = new ImportSuggestions(service);
+  const conversationJobs = new ConversationJobs(service);
+  const askJobs = new AskJobs(service, deps.askStagingKey);
   const conversationDocuments = new ConversationDocuments(service);
   app.post("/v1/import-batches/:id/conversation", async (c) =>
     c.json({
@@ -1094,13 +1103,33 @@ export function createApp(deps: AppDependencies) {
     }),
   );
   app.post("/v1/import-batches/:id/suggest", async (c) =>
+    c.json(
+      {
+        success: true,
+        data: await importSuggestions.request(
+          c.get("principal"),
+          uuidSchema.parse(c.req.param("id")),
+          await body(c, importBatchConfirmSchema),
+        ),
+      },
+      202,
+    ),
+  );
+  app.get("/v1/import-suggestions/:id", async (c) =>
     c.json({
       success: true,
-      data: await documentImports.suggest(
+      data: await importSuggestions.get(
         c.get("principal"),
         uuidSchema.parse(c.req.param("id")),
-        await body(c, importBatchConfirmSchema),
-        c.get("signal"),
+      ),
+    }),
+  );
+  app.post("/v1/import-suggestions/:id/cancel", async (c) =>
+    c.json({
+      success: true,
+      data: await importSuggestions.cancel(
+        c.get("principal"),
+        uuidSchema.parse(c.req.param("id")),
       ),
     }),
   );
@@ -2170,16 +2199,29 @@ export function createApp(deps: AppDependencies) {
     }),
   );
   app.post("/v1/conversations/:id/turns", async (c) =>
-    c.json({
+    c.json(
+      {
+        success: true,
+        data: await conversationJobs.request(
+          c.get("principal"),
+          uuidSchema.parse(c.req.param("id")),
+          await body(c, conversationTurnSchema),
+        ),
+      },
+      202,
+    ),
+  );
+  app.post("/v1/conversations/:id/turns/:turnId/cancel", async (c) => {
+    await body(c, z.object({}).strict());
+    return c.json({
       success: true,
-      data: await service.conversations.turn(
+      data: await conversationJobs.cancel(
         c.get("principal"),
         uuidSchema.parse(c.req.param("id")),
-        await body(c, conversationTurnSchema),
-        c.get("signal"),
+        uuidSchema.parse(c.req.param("turnId")),
       ),
-    }),
-  );
+    });
+  });
   app.post("/v1/conversations/:id/turns/:turnId/:action", async (c) => {
     const action = z.enum(["apply", "undo"]).parse(c.req.param("action"));
     await body(c, z.object({}).strict());
@@ -2193,16 +2235,40 @@ export function createApp(deps: AppDependencies) {
       ),
     });
   });
-  app.post("/v1/ask", async (c) =>
+  app.post("/v1/ask", async (c) => {
+    const input = await mutation(c, askSchema);
+    return input.mode === "search"
+      ? c.json({
+          success: true,
+          data: await service.ask(c.get("principal"), input, c.get("signal")),
+        })
+      : c.json(
+          {
+            success: true,
+            data: await askJobs.request(c.get("principal"), input),
+          },
+          202,
+        );
+  });
+  app.get("/v1/ask/:id", async (c) =>
     c.json({
       success: true,
-      data: await service.ask(
+      data: await askJobs.get(
         c.get("principal"),
-        await body(c, askSchema),
-        c.get("signal"),
+        uuidSchema.parse(c.req.param("id")),
       ),
     }),
   );
+  app.post("/v1/ask/:id/cancel", async (c) => {
+    await body(c, z.object({}).strict());
+    return c.json({
+      success: true,
+      data: await askJobs.cancel(
+        c.get("principal"),
+        uuidSchema.parse(c.req.param("id")),
+      ),
+    });
+  });
   app.get("/v1/connections", async (c) =>
     c.json({
       success: true,

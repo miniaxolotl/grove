@@ -58,6 +58,24 @@ const preview: GroveLinkPreview = {
 };
 const previewTarget = { kind: "note" as const, id: note.id };
 
+test("explicit access checks bypass fresh snapshots without cancelling shared readers", async () => {
+  let reads = 0;
+  const held = Promise.withResolvers<unknown>();
+  const cache = cacheWith(async () => {
+    reads++;
+    return reads === 2 ? held.promise : { version: reads };
+  });
+  expect(await cache.api("/conversations/test")).toEqual({ version: 1 });
+  expect(await cache.api("/conversations/test")).toEqual({ version: 1 });
+  const fresh = cache.readFresh("/conversations/test");
+  expect(reads).toBe(2);
+  expect(await cache.api("/conversations/test")).toEqual({ version: 1 });
+  held.resolve({ version: 2 });
+  expect(await fresh).toEqual({ version: 2 });
+  // Access checks do not silently publish evidence into another reader's cache.
+  expect(await cache.api("/conversations/test")).toEqual({ version: 1 });
+});
+
 test("link previews are on-demand, deduplicated and cancelled when their last reader closes", async () => {
   const held = Promise.withResolvers<GroveLinkPreview>();
   let calls = 0,

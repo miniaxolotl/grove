@@ -44,6 +44,212 @@ Cloud credentials are server-only. Use standard pay-as-you-go MiniMax API keys f
 the public service; a MiniMax coding subscription has separate eligibility and usage
 windows ([provider guidance](https://platform.minimax.io/docs/m-plan/usage-rules)).
 
+## Routing policy and admission foundation
+
+Ordinary account settings show feature choices and availability, not backend model
+names, providers, routing, token budgets or reasoning controls. Even a direct link
+to provider settings shows those account preferences unless the current user has
+installation-edit authority. Technical controls remain in that authorized operator
+surface; essential privacy disclosures stay available separately.
+
+Automatic generation routing is **disabled by default**. The runtime and note
+title/tag, brief, notebook summary, assistance, relationship and writing workers
+support admitted routing. Import organization, stateful Ask turns and stateless
+Ask answers are accepted as durable worker work.
+Cloud and self-hosted installations without an enabled routing
+policy retain the single generation provider above. An enabled policy cannot enter
+that legacy constructor: it requires the admitted runtime path. The separate
+[speech cutover](speech.md#provider-and-privacy-contract) retires MiniMax synthesis,
+not MiniMax generation.
+
+`generationRoutingPolicySchema` in `lib/shared/src/model-routing.ts` defines exactly
+four candidate identities: Llama 3.1 8B, Tencent HY4 Flash, Inkling 2 Mini and MiniMax
+M3.1 Flash. It validates a policy revision, per-model preference weights, effort
+defaults/ceilings, output bounds and optional task overrides. Preference weights are
+tie-breakers, not traffic percentages. The disabled defaults are proposals for
+qualification, not approved quality or spending targets.
+
+`selectGenerationRoute` in `@lib/ai` is a pure, no-network selection helper. It needs
+trusted server-side assessments matching the task, complexity and policy revision,
+with explicit provider approval, qualification, credentials/health, endpoint limits,
+verified effort/format support, expected accepted-result cost and conservative
+attempt cost/time estimates. Estimates must cover the request's input, media,
+resolved effort and output reserve. Unknown limits/costs fail closed. Assessments
+are not accepted client/agent parameters or evidence of live provider health.
+
+Selection ranks task suitability, expected total cost per accepted result, higher
+preference and stable candidate identity. MiniMax additionally requires a bounded
+capability/quality exception or an otherwise-qualified ordinary route blocked by
+provider availability. A shared DeepInfra block excludes its three candidates;
+switching between them is not independent-provider recovery. Qualification and
+overall budget/deadline limits still apply to MiniMax.
+
+Reasoning configuration vocabulary is separate from endpoint qualification. Llama
+has no dedicated effort control; HY4's qualified `none` means Off, while Inkling's
+`none` still reasons and MiniMax has no Off option. Each selected level must appear
+in the endpoint assessment; defaults/overrides cannot exceed the saved ceiling.
+Automatic increases require explicit permission and a covering cost reserve. The
+existing global `omit` option must not be presented as universal reasoning Off.
+
+The self-hosted settings API can prepare a disabled `generation.routing` policy
+under the existing configured session-administrator grant. Saves retain encrypted
+storage, mask credentials, allocate policy revisions server-side, audit only the
+policy and a hashed actor reference, and preserve optimistic installation versions.
+An older client omitting the field cannot silently remove a saved policy. Policy-
+only changes do not invoke installation-wide reprocessing. Unqualified activation
+is rejected atomically. Cloud continues to ignore database overrides and accepts
+the bounded `GENERATION_ROUTING_MANIFEST` only from deployment configuration; it
+does not grant ordinary accounts installation editing authority.
+
+Ask Grove offers **Quick**, **Balanced** and **Thorough** beside the question.
+Balanced preserves configured defaults. Quick chooses the lowest qualified effort;
+Thorough chooses the highest qualified effort within saved ceilings and permission
+for increases. Neither widens task qualification, output, spending, attempts or time
+limits. Quick is not a promise to disable reasoning. Where no dedicated control is
+supported, the choice guides concise versus careful evidence coverage without
+inventing a provider parameter. Legacy configured effort controls map to low/high
+for Quick/Thorough; `omit` remains omitted. Evidence and response limits still apply.
+
+The accepted choice is retained with the turn and pinned routing snapshot, shared
+by planning and replies, separated in caches and preserved on retry/source refresh.
+Older requests without a choice retain their fingerprints and configured defaults.
+Forward migration **061 `20261201_061_ask_effort`** adds a nullable semantic choice
+to retained turns; apply it before incompatible API/worker rollout. It changes no
+existing choices. Test durable acceptance/replay, cache separation, effort ceilings
+and the four-width composer/recovery journey; provider-quality acceptance is separate.
+
+Configured self-hosted administrators can prepare routing under **Model providers
+→ Writing and connections → Model preferences**. Controls include candidate
+inclusion, tie-break preference, output ceilings and optional per-task output limits.
+Settings has no reasoning/effort selectors. Saves preserve existing server-managed
+effort defaults, ceilings, adaptive permission and task overrides. Output ceilings
+include reasoning tokens. These controls do not create endpoint qualification or
+approve provider spending.
+
+Save and Discard share the existing installation form. Failed saves retain the
+draft; a detected version conflict keeps edits visible, prevents a stale resubmit,
+and leaves Discard available to load the latest saved settings. Refresh does not
+replace a dirty draft. Invalid fields open their enclosing disclosures before
+receiving focus. Cloud remains deployment-managed/read-only. See the historical scoped
+[routing controls browser evidence](design/screenshots/ai-settings/README.md#routing-and-reasoning-controls).
+
+A selection result alone is **not dispatch admission**. The internal
+`createRoutedGenerationProvider` harness pairs selection with `RoutingLedger` and
+an operator-only, strictly validated `generationRoutingManifestSchema`: explicit
+task/difficulty/policy qualification, supported effort/format, measured suitability,
+finite latency, rate assumptions and operation/account/installation bounds. No
+qualification, funding or privacy approval is inferred from the catalog or a key.
+Only text is dispatched; catalog vision/video metadata does not enable uploads.
+
+Forward migration **055 `20261130_055_routing_ledger`** adds tenant-isolated
+metadata-only operations/attempts, private credential-domain circuits and global
+usage counters. It defaults to stopped with zero spending limits. Operations pin
+their policy, qualification manifest, aggregate attempt/quality/money bounds and
+deadline; current installation limits can only tighten that admission. Source
+text, prompts, credentials, upstream errors and hidden reasoning are not ledger
+fields. Known reported usage settles the reservation; missing/partial usage keeps
+it. Reasoning tokens are a subset of reported completion, not an extra charge.
+
+Concurrent reservations are serialized before remote I/O, without holding a SQL
+transaction over a request. Credit/authentication failures block every candidate
+on that credential domain until explicit recovery or key rotation; endpoint rate
+pressure leaves siblings eligible. Recovery permits one leased probe. A stale
+success cannot clear a newer credit circuit. Refusals and unknown validator
+failures are terminal. One bounded schema-quality escalation and eligible rejected
+transport fallback share the operation's limits. Every additional send requires
+the caller's existing attempt-admission hook and rechecks authorization. Unknown
+provider acceptance stops replay and retains spending. A successful stage whose
+publication was lost requires reconciliation, not another blind paid call.
+
+Installation daily totals survive tenant-ledger erasure. Source/profile/lease
+guards fence publication in the connected worker callsites. The internal routing
+harness alone does not acknowledge a durable command or publish an effect.
+Existing deterministic imports and lexical embedding-outage degradation remain
+intact. No live provider or production migration acceptance is implied.
+
+Forward migration **056 `20261130_056_routing_stages`** separates task identity from
+a bounded checkpoint key. Multiple checkpoints share the same operation budget,
+attempt/quality allowance and deadline. Existing attempts keep their default
+checkpoint and replay guards. Compatible policy changes preserve worker profiles;
+new result-cache keys include policy/qualification identity, while an already-open
+operation retains its pinned identity. Revoked policies cannot reuse those caches.
+
+Only the API publishes desired installation admission at startup or with an
+authorized settings commit. Workers refresh providers without publishing control.
+Credential/qualification fingerprints and explicit policy revocations fence stale
+admission and successful-result publication in PostgreSQL, preserving accepted
+costs. Connection failures never invoke legacy generation as a fallback.
+
+Existing retention workers compact operation metadata after 30 days past its
+deadline, deleting attempts and policy snapshots but retaining a stopped replay
+tombstone. Account-erasure workers remove the scoped ledger and account counters,
+never the installation's paid/uncertain totals. Erasure is refused for active
+accounts and cannot be invoked by the API role. Note title/tag cache work uses
+policy-aware identities and rechecks current source, profile, feature and lease
+before each send; additional sends consume the existing inference request limit.
+Writing-preview workers also supply their durable request identity and recheck
+the current task lease, account access, connection grant, consent, profile and
+expiry before every routed send. Selection-only output validation occurs before
+the routed attempt can settle successfully. Cancellation still cannot recall
+content already accepted by a provider.
+
+API/worker startup and release preflight require the routing checkpoint/revocation
+schema and executable admission grants, even while routing is disabled. The worker
+also requires its retention grant. Readiness uses read-only shape/catalog checks;
+it never reserves an attempt, publishes control or invokes cleanup. The historical
+048→053 online-rollout fixture checks only its reviewed batch, not current-runtime
+readiness. Unreviewed speech/routing cutovers still require the separate owner
+migration procedure; the online allowlist is not expanded by these checks.
+
+Forward migration **057 `20261130_057_routing_worker_bounds`** adds explicitly
+bounded multistage worker operations. The manifest may supply `workerLimits` for
+`notebook_summary` and `assistance`; neither has an enabled/default allowance.
+Their configured bounds must be finite (at most 4,096 attempts and 24 hours), with
+one aggregate quality escalation and the same monetary/account/installation caps.
+These are hard schema ceilings, not recommended operating limits or funding
+approval. Ordinary operations retain the four-attempt/180-second ceiling. Only the
+worker role can create extended operations; their task family is checked in SQL.
+Individual provider leases remain at most 180 seconds, not the whole job deadline.
+
+Summary partitions/reductions and assistance steps keep distinct checkpoint keys
+under one persisted operation. Results are validated against their supplied
+evidence before a routed attempt succeeds. Assistance actions, filing, review and
+digests, and relationship judgments have separate qualification task identities;
+a summary qualification cannot authorize them. Source/profile/lease checks run
+again after fallback admission, immediately before transport. Summary refreshes
+pin a policy-aware cache identity before generation, retain it across compatible
+policy edits and invalidate old-policy fragment caches for a new operation.
+Readiness requires the worker-bound and summary-cache schema as well as 056.
+
+`RoutingLedger.openInTransaction` can pin metadata in the same authorized tenant
+transaction as a durable command/task insert. It rejects a mismatched tenant and
+rolls back with the caller's transaction; it does not reserve provider spend or
+execute a command. `GenerationProvider.routingAdmission` returns a validated,
+cloned credential-free snapshot for that transaction; acquiring it alone is not
+acceptance. [Import suggestions](imports.md#api) and [Ask turns](ask-tools.md#data-and-api)
+use this path. [Stateless answers](ask-tools.md#stateless-answer-api) pin their
+`ask:<id>` operation alongside encrypted temporary staging and the worker task.
+
+Focused offline verification:
+
+```sh
+pnpm exec tsx --test tests/src/model-routing.test.ts tests/src/providers.test.ts
+pnpm exec tsx --test tests/src/routing-manifest.test.ts tests/src/routed-adapters.test.ts tests/src/provider-failures.test.ts
+# Disposable non-owner PostgreSQL is required for these:
+pnpm exec tsx --test tests/src/routing-ledger.test.ts tests/src/routed-generation.test.ts tests/src/routing-stage-migration.test.ts tests/src/routing-settings.test.ts
+# Synthetic routing matrix only; no credentials or paid inference:
+pnpm exec tsx scripts/testing/routing-evaluation.ts --out=/YOUR/PRIVATE/PATH/routing-contracts.json
+```
+
+These synthetic tests establish policy/selection and adapter regression behavior,
+not semantic answer quality, funded availability or live failover acceptance. The
+offline evaluator covers every task/difficulty across ordinary routing, shared
+provider outage, missing credentials, absent qualification, disabled policy and
+budget exhaustion. It writes a private JSON report with observed commit/dirty
+state, exact expected/actual routes and explicit zero-call/unqualified-quality
+markers. Its costs and suitability bands are illustrative fixtures, not measured
+provider tariffs or evidence that any endpoint should be activated.
+
 ## Self-hosted configuration
 
 The default remains local `Xenova/all-MiniLM-L6-v2` (384 dimensions), with decision

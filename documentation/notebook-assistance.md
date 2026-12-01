@@ -42,6 +42,14 @@ ordinary hundred-entry history page.
 
 ## API and persistence
 
+With [automatic generation routing](models.md#routing-policy-and-admission-foundation),
+summaries and assistance keep one bounded operation across their worker steps.
+Multistage allowances require explicit deployment configuration; ordinary Ask
+limits are not increased. Summary refreshes separate policy-specific fragment
+caches. Each send rechecks current sources, preferences, profile and lease; action,
+filing, review and digest qualification are separate from summary qualification.
+Apply/Undo remain explicit, version-fenced actions, never model side effects.
+
 The new assistance and visit routes require the owning website session. API keys,
 OAuth agents and public shares cannot access them. Bodies use the schemas in
 `lib/shared/src/assistance.ts`; responses use the standard private API envelope.

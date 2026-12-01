@@ -17,6 +17,7 @@ import {
 import type { MemoryService } from "./index.ts";
 import {
   isSpeechVoice,
+  isRetiredSpeechVoice,
   speechVoices,
   type SpeechVoice,
   type SpeechVoiceId,
@@ -108,7 +109,7 @@ function selectedProvider(
 ) {
   return kind === "speech_transcribe"
     ? providers.transcription
-    : isSpeechVoice(voiceId)
+    : isSpeechVoice(voiceId) && !isRetiredSpeechVoice(voiceId)
       ? providers.synthesis?.[voiceId]
       : undefined;
 }
@@ -117,10 +118,9 @@ function selectedProvider(
  * send source data or publish cached output after a provider/key/voice cutover. */
 export async function configureSpeech(db: Knex, providers: SpeechProviders) {
   const profiles = Object.fromEntries(
-    Object.entries(providers.synthesis ?? {}).map(([id, provider]) => [
-      id,
-      provider.profile,
-    ]),
+    Object.entries(providers.synthesis ?? {})
+      .filter(([id]) => !isRetiredSpeechVoice(id))
+      .map(([id, provider]) => [id, provider.profile]),
   );
   await db("speech_configuration")
     .where({ singleton: true })
@@ -197,17 +197,23 @@ async function validate(
   )
     throw changed();
   const configuration = await trx("speech_configuration").first();
+  const historical =
+    row.kind === "speech_synthesize" &&
+    row.status === "succeeded" &&
+    isRetiredSpeechVoice(payload.voiceId);
   if (
-    !payload.profile ||
-    configuredProfile(configuration, row.kind, payload.voiceId) !==
-      payload.profile ||
-    selectedProvider(providers, row.kind, payload.voiceId)?.profile !==
-      payload.profile
+    !historical &&
+    (!payload.profile ||
+      configuredProfile(configuration, row.kind, payload.voiceId) !==
+        payload.profile ||
+      selectedProvider(providers, row.kind, payload.voiceId)?.profile !==
+        payload.profile)
   )
     throw changed();
   const control = await trx("processing_control").first("epoch");
   if (
     row.kind === "speech_synthesize" &&
+    !historical &&
     !(await synthesisAvailable(providers.synthesis?.[payload.voiceId!]))
   )
     throw unavailable();
@@ -335,6 +341,15 @@ export class SpeechJobs {
       )
         throw unavailable();
       const current = await source(trx, memoryId, input.version, input.mediaId);
+      const textLimit =
+        !input.mediaId &&
+        this.providers.synthesis?.[voiceId!]?.maximumTextLength;
+      if (textLimit && Array.from(current.text).length > textLimit)
+        throw new GroveError(
+          "speech_text_limit",
+          `This voice supports up to ${textLimit.toLocaleString("en-US")} text characters. Choose another voice.`,
+          422,
+        );
       const { epoch } = await trx("processing_control").first("epoch");
       const owner = await trx("accounts").where({ id: account.id }).first();
       const payload: Payload = {

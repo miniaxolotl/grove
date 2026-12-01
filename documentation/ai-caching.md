@@ -31,6 +31,9 @@ Usage responses retain existing limit fields and add optional per-feature
 receipt with `feature`, `status` (`fresh`, `cached`, `mixed`) and `actions`. A null
 charge means that plan metering is not applicable, not a fictional provider refund.
 Conversation receipts retain the original request charge on reopen/replay.
+Durable stateless answers use the same action ledger with an `ask:<id>` identity;
+observation/replay does not create a second action. Their encrypted short-lived
+[staging](ask-tools.md#stateless-answer-api) is separate from the exact-answer cache.
 
 Settings → Billing shows weighted usage and fresh/cached counts. Cached-action
 savings are `cached requests × 0.8`; these are allowance savings, **not dollars**.
@@ -94,6 +97,9 @@ Forward migration `20261025_033_ai_cache` adds tenant-isolated `ai_cache` and
 `ai_provider_backoff`, plus weighted units on the existing action ledger and the
 conversation refresh marker. Both cache tables force RLS for API/worker roles.
 Only canonical input digests and validated outputs are stored; credentials are not.
+Stateless answer keys include the admitted policy identity, but not the command ID,
+so distinct authorized requests can reuse exact current evidence. Current source,
+connection/session and worker-lease checks still gate exposure and publication.
 
 Short database claims coalesce identical work across API/worker replicas. Inference
 does not hold a cache transaction or connection. Leases last 120 seconds and renew

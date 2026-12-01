@@ -4971,7 +4971,7 @@ test("Ask tools remember changes without creating empty chats across reload and 
   const state = await fixture(page, []);
   await page.goto(`${base}/app/ask`);
   const menu = page.getByRole("button", {
-    name: "Ask Grove tools",
+    name: /^Ask Grove tools(?: · \d+)?$/,
     exact: true,
   });
   await menu.click();
@@ -5049,7 +5049,7 @@ test("Ask tools preserve drafts through held and uncertain saves and keep old ch
   const composer = page.getByRole("textbox", { name: "Ask about your notes" });
   await composer.fill("Keep this unsent question");
   const tools = page.getByRole("button", {
-    name: "Ask Grove tools",
+    name: /^Ask Grove tools(?: · \d+)?$/,
     exact: true,
   });
   await tools.click();
@@ -5063,6 +5063,9 @@ test("Ask tools preserve drafts through held and uncertain saves and keep old ch
     page.getByRole("button", { name: "New conversation", exact: true }),
   ).toBeDisabled();
   await expect(web).toBeDisabled();
+  await expect(composer).toHaveAccessibleDescription(
+    /Saving tool choices before sending/,
+  );
   await expect(composer).toHaveValue("Keep this unsent question");
   release.resolve();
   hold = false;
@@ -5088,6 +5091,12 @@ test("Ask tools preserve drafts through held and uncertain saves and keep old ch
     path: info.outputPath("tools-failure-phone.png"),
     fullPage: true,
   });
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Review tools", exact: true }).click();
+  await expect(tools).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    page.getByRole("button", { name: "Refresh tools", exact: true }),
+  ).toHaveCount(1);
   await page
     .getByRole("button", { name: "Refresh tools", exact: true })
     .click();
@@ -6446,7 +6455,7 @@ test("Ask Grove cites saved notes, scopes follow-ups, searches automatically and
   });
   state.records.set(note.id, { ...note, projectId: project.id, version: 2 });
   await page
-    .getByRole("button", { name: "Read source 1", exact: true })
+    .getByRole("button", { name: /^Read note 1: Review preferences/ })
     .click();
   await expect(page.getByRole("dialog")).toContainText("Review preferences");
   await expect(page.getByRole("dialog")).toContainText(
@@ -6668,6 +6677,7 @@ test("an unconfirmed chat message survives navigation and retries with its origi
   await page.getByLabel("Ask about your notes").fill("Find my review note");
   await page.getByRole("button", { name: "Send question" }).click();
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.locator(".ask-action-error")).toHaveCount(0);
   await page
     .getByRole("navigation", { name: "Workspace" })
     .getByRole("link", { name: "Notes", exact: true })

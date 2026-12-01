@@ -79,7 +79,7 @@ export function SelectedSources({
         {!context.notes.length && !context.notebooks.length
           ? "Choose sources before sending, or explicitly return to automatic sources."
           : context.only
-            ? "This question only. No web or previous answers. Edits still need review."
+            ? "This question only. No attachments, web or previous answers. Edits still need review."
             : "Selected sources plus automatic retrieval and enabled tools."}
       </p>
       <div className="ask-source-actions">
