@@ -77,3 +77,15 @@ test("canonical WebKit includes malformed chat navigation recovery", () => {
     dashboard.grep.test("malformed chat links stay blocked after Back"),
   );
 });
+
+test("canonical WebKit retains the paused-clock regression and dirty refresh journey", () => {
+  const dashboard = qualification.projects?.find(
+    (project) => project.name === "dashboard",
+  );
+  assert.ok(dashboard?.grep instanceof RegExp);
+  for (const title of [
+    "paused test clocks tolerate 50ms browser delivery without advancing autosave",
+    "held background revalidation keeps content and dirty conflict bases intact",
+  ])
+    assert.ok(dashboard.grep.test(title), title);
+});
