@@ -14,6 +14,15 @@ The message box and source scope lead the empty conversation. **Try a question**
 reveals optional examples; choosing one only fills the draft and never sends it.
 See the [reviewed question examples](design/screenshots/ask-tools/README.md#draft-only-question-examples--27-november-2026).
 
+Full-page Ask keeps a separate conversation scroller for reading and **Latest reply**.
+It fills roomy windows, but keeps at least 15rem of reading space when a draft,
+selected sources or file warnings make the console taller. The page scrolls between
+reading, scope and composer rather than hiding controls inside the console.
+While you edit, growth or viewport resize reveals Send when it can fit without
+hiding the input. Passive reading and restored drafts do not trigger that reveal.
+Embedded Ask keeps its existing layout. No API or database change is needed; see
+the [expanded-composer evidence](design/screenshots/ask-tools/README.md#reading-with-an-expanded-composer).
+
 Open **Tools** in the message box:
 
 - **Web search** — find current information online.
@@ -333,6 +342,13 @@ held/failed saves, old-chat independence, draft ownership, paging, explicit dele
 and keyboard/accessibility at 1440/390/320px. Wait for history dismissal/focus before
 typing; a held open can replace the background draft. Check Latest reply preserves
 older reading position. Use synthetic content and the actual components.
+
+For layout, include populated replies at 768×700, 390×700, 320×480 and 844×390,
+long drafts, selected notes, failed files and resized viewports. Verify both scope
+and Send remain reachable with no internal console scroll; the conversation keeps
+its reading position on growth and source return. Active editing may scroll the
+page to Send, never the conversation. Passive reader resize must not jump to the
+composer. Emulated resize does not qualify a physical mobile keyboard.
 `durable-ask.spec.ts` covers queued/offline/status-only recovery, committed Stop,
 uncertain outcomes and mounted draft/position preservation at 1440/768/390/320px.
 Backend fixtures additionally exercise atomic acceptance rollback, lost leases,

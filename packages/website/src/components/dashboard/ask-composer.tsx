@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { Markdown } from "./markdown";
 import { ASK_QUERY_MAX } from "@lib/shared/limits";
+import { useAskComposerVisibility } from "./use-ask-composer-visibility";
 
 export function AskComposer({
   value,
@@ -55,6 +56,7 @@ export function AskComposer({
 }) {
   const id = useId();
   const input = useRef<HTMLTextAreaElement>(null);
+  useAskComposerVisibility(input);
   const selection = useRef({ start: value.length, end: value.length });
   const [formatted, setFormatted] = useState(false);
   const [preview, setPreview] = useState(false);

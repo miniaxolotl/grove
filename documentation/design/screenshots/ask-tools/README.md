@@ -1,5 +1,50 @@
 # Ask Grove tools — visual verification
 
+## Reading with an expanded composer
+
+Actual components on #392 source `3671933b` plus the reading/composer repair,
+production website build `FZUJxa3MLdyMCrCdgDvbz`. Stylesheet SHA-256:
+`d4ad0a6cac936ed27d524fae479df372f1d57f38a071116ba7aaba985465cb8f`.
+Synthetic garden notes, drafts and HTTP replies only; no provider calls or live data.
+
+The full-page console now grows with its controls rather than scrolling them out of
+its clipped surface. The conversation remains its own scroller, filling spare room
+and retaining at least 240px in these fixtures. At 768×700 and 390×700, the expanded-
+draft reading budget rises from zero usable body lines to seven/eight. Reading and
+composing are separate scroll positions, not a promise that everything fits at once.
+
+| Expanded reading at 768×700                                                                | Selected-source composer at 390×700                                                  | Reading at 320×480                                                                   | Active edit resized to 320×700                                               |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
+| ![Answer remains readable with a selected-source draft below it](reading-expanded-768.png) | ![Selected source, restriction and Send remain reachable](composer-expanded-390.png) | ![Short-window answer retains its separate reading area](reading-integrated-320.png) | ![Send remains visible while editing after resize](composer-resized-320.png) |
+
+Existing Chromium cases cover durable queued/working/offline/cancelled/uncertain/
+completed replies, tools, documents, history, Apply/Undo and composer editing. The
+selected canonical WebKit cases cover retained Ask/history/source-return behavior;
+separate actual-component checks exercise active and passive composer resize in both
+browsers. Geometry checks include console scrollTop, body lines excluding Latest
+reply overlap, overflow, source focus/draft retention and scoped Axe. Stress fixtures
+include twelve turns/pins and ready/failed files. The visibility helper never moves
+focus or the conversation; it reveals the footer only after typing while that input
+is active, and stops when it blurs. Very small viewports still require page scrolling.
+
+This does not qualify physical keyboards, screen readers, live-provider execution,
+deployment or the concurrent effort-control follow-up. Evidence/history polish and
+persistent drafts are not established by these layout captures.
+
+## Short-window reading
+
+Preserved first-slice evidence on development `bf23a244` plus the original scoped
+short-window CSS fallback, build `MGcI-JnNfBYbMmZgT-0sw`, stylesheet SHA-256
+`a885abd5a4406764c8a18710b1bedfd7e838495f7cb71c6d7d3a145727910ae0`.
+These historical captures use actual components and synthetic responses, not the
+current #392 build. The original <=600px-height fallback expanded the 320×480 reader
+from 32px to 240px. The current implementation above also handles taller expanded
+drafts; these images retain the earlier verification rather than replace it.
+
+| Reading at 320×480                                 | Composer at 320×480                                   | Failed file at 320×480                                                   | Landscape at 844×390                                        |
+| -------------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| ![First-slice cited answer](reading-short-320.png) | ![First-slice reachable Send](composer-short-320.png) | ![First-slice failed attachment and retained draft](files-short-320.png) | ![First-slice landscape reading](reading-landscape-844.png) |
+
 ## Durable reply observation
 
 Actual workspace components with synthetic questions and HTTP replies, based on
