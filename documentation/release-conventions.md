@@ -100,6 +100,24 @@ Production publishes and deploys one coordinated release; selective and held
 publication are not normal release modes. Historical recovery contracts remain
 separate from this pipeline.
 
+### npm publication and interrupted releases
+
+Grove preflights all five package versions and archive integrities before publishing
+any package. Immediately before **each** new npm publication, the common mutation
+fence rechecks the repository, protected production context and current production
+SHA. Supersession or unavailable authority stops further writes; it does not undo
+already accepted packages. This check is not an atomic lock on the remote branch
+or an in-flight npm request.
+
+A retry first compares every package with its exact expected bytes, reuses matching
+versions and publishes only missing ones. Lost acknowledgements require readback,
+not overwrites or changed bytes under an existing version. Dry-run and verify-only
+modes perform no publication and do not require a mutation fence. The isolated
+`scripts/release/publish-cli.test.mjs` fixture exercises the actual publisher/packer
+and guard with synthetic executables, including supersession between packages,
+unavailable authority, conflicting bytes and lost-response replay; it never publishes
+to a real registry.
+
 ### Release downloads
 
 Protected production Deploy attaches the admitted source's Chrome, Edge and Firefox
