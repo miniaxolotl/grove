@@ -7,7 +7,8 @@ settings:
 overrides:
   '@huggingface/transformers@3.0.2>sharp': 0.35.5
   minimatch@>=7.0.0 <11.0.1: 11.0.4
-  glob@>=9.0.0 <14.0.2: 14.0.3
+  glob@>=9.0.0 <14.0.6: 14.0.6
+  cross-spawn@>=7.0.0 <7.1.0: 7.1.0
   brace-expansion@>=4.0.0 <5.0.12: 5.0.12
   protobufjs@<7.6.5: 7.6.5
   '@protobufjs/utf8@<1.1.1': 1.1.2
@@ -88,7 +89,7 @@ importers:
         specifier: 1.32.1
         version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: 4.6.7
+        specifier: ~4.6.7
         version: 4.6.7
 
   lib/config: {}
@@ -111,7 +112,7 @@ importers:
         specifier: workspace:*
         version: link:../shared
       zod:
-        specifier: 4.6.7
+        specifier: ~4.6.7
         version: 4.6.7
 
   lib/eslint-config:
@@ -135,7 +136,7 @@ importers:
         specifier: 1.32.1
         version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: 4.6.7
+        specifier: ~4.6.7
         version: 4.6.7
 
   lib/memory:
@@ -177,7 +178,7 @@ importers:
         specifier: 3.0.0
         version: 3.0.0
       zod:
-        specifier: 4.6.7
+        specifier: ~4.6.7
         version: 4.6.7
     devDependencies:
       '@lib/eslint-config':
@@ -264,7 +265,7 @@ importers:
         specifier: ^1.80.0
         version: 1.99.1
       zod:
-        specifier: 4.6.7
+        specifier: ~4.6.7
         version: 4.6.7
     devDependencies:
       '@lib/ai':
@@ -304,7 +305,7 @@ importers:
         specifier: 1.32.1
         version: 1.32.1(zod@4.6.7)
       zod:
-        specifier: 4.6.7
+        specifier: ~4.6.7
         version: 4.6.7
 
   packages/grove-claude-plugin: {}
@@ -317,7 +318,7 @@ importers:
         specifier: 2.0.32
         version: 2.0.32(@opentelemetry/semantic-conventions@1.43.0)(redis@6.3.0(@opentelemetry/api@1.9.0))
       zod:
-        specifier: 4.6.7
+        specifier: ~4.6.7
         version: 4.6.7
     devDependencies:
       '@lib/integration-core':
@@ -345,7 +346,7 @@ importers:
         specifier: ^3.3.1
         version: 3.3.1
       zod:
-        specifier: 4.6.7
+        specifier: ~4.6.7
         version: 4.6.7
     devDependencies:
       '@lib/eslint-config':
@@ -554,7 +555,7 @@ importers:
         specifier: workspace:*
         version: link:../../lib/shared
       zod:
-        specifier: 4.6.7
+        specifier: ~4.6.7
         version: 4.6.7
 
   scripts/setup:
@@ -1466,6 +1467,9 @@ packages:
 
   '@isaacs/nonrecursive-glob-match@1.0.3':
     resolution: {integrity: sha512-SI7kyKHq4XXDRozw+r9GlRZkia1ZkFrpLW98r2IC2Bpr8YkFGE3fvjzmxCG0x78A++69HmDNrDvSMYBZmHGpKA==}
+
+  '@isaacs/nonrecursive-glob-match@1.1.0':
+    resolution: {integrity: sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw==}
 
   '@isaacs/string-locale-compare@1.1.0':
     resolution: {integrity: sha512-SQ7Kzhh9+D+ZW9MA0zkYv3VXhIDNx+LzM6EJ+/65I3QY+enU6Itte7E5XX7EWrqLW2FN4n06GWzBnPoC3th2aQ==}
@@ -3671,8 +3675,8 @@ packages:
   crelt@1.0.7:
     resolution: {integrity: sha512-aK6BbWfhf4U/wCcLHKPJl/xa6VkVstRaPywWtMKGwuOLc/wZTyQYuoxgvZnNsBvv7Kg3YTBQYYBCggcviQczuA==}
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.0:
+    resolution: {integrity: sha512-/PHUIV1x/hZLpJN8KmyV2aYkT8pll4RjQ59TmhwkL/9B4HdOtlBQ2pos6iB2cfVRzpGHk3HXlRa8sdVYrPjIYw==}
     engines: {node: '>= 8'}
 
   css-select@5.2.2:
@@ -4349,8 +4353,8 @@ packages:
   glob-to-regexp@0.4.1:
     resolution: {integrity: sha512-lkX1HJXwyMcprw/5YUZc2s7DrpAiHB21/V+E1rHUrVNokkvB6bqMzT0VfV6/86ZNabt1k14YOIaT7nDvOX3Iiw==}
 
-  glob@14.0.3:
-    resolution: {integrity: sha512-A1vjIwC3qpdCso45Iw127gnp7sPhqgY8lUQhDrArIs+GbmfaaVPFuoyy7WyLT9EPZCRZ7j7aLdwUhQmHWesEow==}
+  glob@14.0.6:
+    resolution: {integrity: sha512-OwXjVP2svY5EyLY75Vek96C8qK43gqrt4xsZ+qSILdnaEiJPXkd62mcfUSNx/TQErQRdu5uM5kF67sfONragKw==}
     engines: {node: 18 || 20 || >=22}
 
   glob@7.2.3:
@@ -5210,6 +5214,10 @@ packages:
   min-indent@1.0.1:
     resolution: {integrity: sha512-I9jwMn07Sy/IwOj3zVkVik2JTvgpaykDZEigL6Rx6N9LbMywwUSMtxET+7lVoDLLd3O3IXwJwvuuns8UB/HeAg==}
     engines: {node: '>=4'}
+
+  minimatch@11.0.10:
+    resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
+    engines: {node: 20 || >=22}
 
   minimatch@11.0.4:
     resolution: {integrity: sha512-/UJ1dEoVQTjPNDh6SGlUo+ueLMmoHTas4q+8yaAR/5t6nLAIiBDJtoYUh20IYleix7ehiQkgczb84PE3uzHkxg==}
@@ -7637,6 +7645,8 @@ snapshots:
 
   '@isaacs/nonrecursive-glob-match@1.0.3': {}
 
+  '@isaacs/nonrecursive-glob-match@1.1.0': {}
+
   '@isaacs/string-locale-compare@1.1.0': {}
 
   '@jridgewell/gen-mapping@0.3.13':
@@ -7708,7 +7718,7 @@ snapshots:
       ajv-formats: 3.0.1(ajv@8.20.0)
       content-type: 1.0.5
       cors: 2.8.6
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.0
       eventsource: 3.0.7
       eventsource-parser: 3.0.8
       express: 5.2.1
@@ -7915,7 +7925,7 @@ snapshots:
     dependencies:
       '@npmcli/name-from-folder': 4.0.0
       '@npmcli/package-json': 7.0.5
-      glob: 14.0.3
+      glob: 14.0.6
       minimatch: 11.0.4
 
   '@npmcli/metavuln-calculator@9.0.3':
@@ -7935,7 +7945,7 @@ snapshots:
   '@npmcli/package-json@7.0.5':
     dependencies:
       '@npmcli/git': 7.0.2
-      glob: 14.0.3
+      glob: 14.0.6
       hosted-git-info: 9.0.3
       json-parse-even-better-errors: 5.0.0
       proc-log: 6.1.0
@@ -8085,9 +8095,9 @@ snapshots:
       '@opentelemetry/sdk-metrics': 2.8.0(@opentelemetry/api@1.9.0)
       '@opentelemetry/sdk-trace-base': 2.8.0(@opentelemetry/api@1.9.0)
       '@opentelemetry/sdk-trace-node': 2.8.0(@opentelemetry/api@1.9.0)
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.0
       effect: 4.0.1
-      glob: 14.0.3
+      glob: 14.0.6
       mime-types: 3.0.2
       minimatch: 11.0.4
       npm-package-arg: 13.0.2
@@ -8626,7 +8636,7 @@ snapshots:
     dependencies:
       '@sentry/core': 11.8.0
       dotenv: 17.4.2
-      glob: 14.0.3
+      glob: 14.0.6
       magic-string: 0.30.21
       oxc-parser: 0.152.0
       sentry: 0.45.0
@@ -9557,7 +9567,7 @@ snapshots:
     dependencies:
       '@npmcli/fs': 5.0.0
       fs-minipass: 3.0.3
-      glob: 14.0.3
+      glob: 14.0.6
       lru-cache: 11.5.3
       minipass: 7.1.3
       minipass-collect: 2.0.1
@@ -9705,7 +9715,7 @@ snapshots:
 
   crelt@1.0.7: {}
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.0:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -10238,7 +10248,7 @@ snapshots:
       '@humanwhocodes/retry': 0.4.3
       '@types/estree': 1.0.8
       ajv: 6.15.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.0
       debug: 4.4.3
       escape-string-regexp: 4.0.0
       eslint-scope: 9.1.2
@@ -10298,7 +10308,7 @@ snapshots:
 
   execa@5.1.1:
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.0
       get-stream: 6.0.1
       human-signals: 2.1.0
       is-stream: 2.0.1
@@ -10565,9 +10575,9 @@ snapshots:
 
   glob-to-regexp@0.4.1: {}
 
-  glob@14.0.3:
+  glob@14.0.6:
     dependencies:
-      minimatch: 11.0.4
+      minimatch: 11.0.10
       minipass: 7.1.3
       path-scurry: 3.0.0
 
@@ -11586,6 +11596,11 @@ snapshots:
 
   min-indent@1.0.1: {}
 
+  minimatch@11.0.10:
+    dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.0
+      brace-expansion: 5.0.12
+
   minimatch@11.0.4:
     dependencies:
       '@isaacs/nonrecursive-glob-match': 1.0.3
@@ -12424,7 +12439,7 @@ snapshots:
 
   rimraf@5.0.10:
     dependencies:
-      glob: 14.0.3
+      glob: 14.0.6
 
   rollup@4.64.12:
     dependencies:
