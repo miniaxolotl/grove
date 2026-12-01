@@ -19,12 +19,18 @@ done
 prefix="grove-runtime-fixture-$$"
 images=()
 cleanup() {
-  local status=$? failed=0 image
+  local status=$? failed=0 image existing
   for image in "${images[@]}"; do
     # A failed build can already have exported its tag. Earlier failures may
-    # leave no image, so remove only tags that actually exist, one at a time.
-    if docker image inspect "$image" >/dev/null 2>&1; then
-      docker image rm "$image" >/dev/null || failed=1
+    # leave no image. A successful empty listing means absent; a Docker error
+    # does not prove absence and must not silently pass cleanup.
+    if existing=$(docker image ls --quiet --filter "reference=$image"); then
+      if [[ -n "$existing" ]]; then
+        docker image rm "$image" >/dev/null || failed=1
+      fi
+    else
+      echo 'Unable to verify fixture image cleanup' >&2
+      failed=1
     fi
   done
   if (( status != 0 )); then return "$status"; fi

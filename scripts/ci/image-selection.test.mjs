@@ -314,8 +314,13 @@ if(name === "docker") {
     fs.writeFileSync(process.env.FIXTURE_IMAGES, JSON.stringify(images));
     if(fails) process.exit(42);
   }
+  if(args[0] === "image" && ["inspect", "ls"].includes(args[1]) && args.some(arg => arg.includes("-" + process.env.FAIL_INSPECT + ":"))) process.exit(44);
   if(args[0] === "image" && args[1] === "inspect")
     process.exit(images.includes(args[2]) ? 0 : 1);
+  if(args[0] === "image" && args[1] === "ls") {
+    const reference = args[args.indexOf("--filter") + 1].slice("reference=".length);
+    if(images.includes(reference)) console.log("fixture-image-id");
+  }
   if(args[0] === "image" && args[1] === "rm") {
     if(args.slice(2).some(image => image.includes("-" + process.env.FAIL_CLEANUP + ":"))) process.exit(43);
     images = images.filter(image => !args.slice(2).includes(image));
@@ -342,6 +347,7 @@ if(name === "docker") {
           FAIL_BUILD: failure.build ?? "",
           EXPORT_BEFORE_FAILURE: String(failure.exported ?? false),
           FAIL_CLEANUP: failure.cleanup ?? "",
+          FAIL_INSPECT: failure.inspect ?? "",
         },
       },
     );
@@ -451,6 +457,21 @@ test("runtime cleanup attempts every image after a removal fails without masking
         assert.match(remaining[0], /-website:local$/);
       },
       { build, exported: true, cleanup: "website" },
+    );
+});
+
+test("runtime cleanup fails when image discovery fails and still attempts later images", () => {
+  for (const build of ["", "mcp"])
+    shellFixture(
+      ["website", "api", "mcp"],
+      (result, calls, remaining) => {
+        assert.equal(result.status, build ? 42 : 1, result.stderr);
+        assert.match(result.stderr, /Unable to verify fixture image cleanup/);
+        assert.equal(calls.filter(({ args }) => args[1] === "rm").length, 2);
+        assert.equal(remaining.length, 1);
+        assert.match(remaining[0], /-website:local$/);
+      },
+      { build, exported: true, inspect: "website" },
     );
 });
 
