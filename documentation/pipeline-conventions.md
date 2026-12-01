@@ -157,7 +157,9 @@ and release-identity probes. Without arguments, the harness still qualifies API,
 MCP and website; LanguageTool has its separate rehearsal. Invalid or duplicate
 targets fail before Docker effects, and fixture images are removed after checks.
 Cleanup includes tags exported by failed builds, attempts each image independently
-and preserves the original build or probe failure if removal also fails.
+and preserves the original build or probe failure if discovery or removal also
+fails. An image is considered absent only after a successful empty Docker listing;
+failed discovery fails qualification rather than silently skipping cleanup.
 `scripts/ci/image-selection.test.mjs` verifies selection, real diff handling,
 workflow wiring and shell dispatch/cleanup. Synthetic dispatch tests do not replace
 actual container runtime qualification or establish production readiness.
