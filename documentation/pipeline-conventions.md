@@ -40,7 +40,7 @@ After exact-source admission, `preflight` must succeed before the migration job
 starts. It checks the existing backend topology, npm identity and all five packed
 artifacts, website project/configuration, built browser downloads and immutable
 image destinations. Provider tokens are step-scoped; this job has read-only GitHub
-permissions and no database credentials. It uploads no diagnostics or release assets.
+permissions and no database credentials. It uploads no release assets or raw provider data.
 The migration owner URL remains scoped to the single migration step.
 
 `node scripts/release/container-images.mjs qualify` checks every component's
@@ -74,6 +74,59 @@ revision label, rejecting stale or development identities in release images.
 boundaries. Image and download tests include actual CLI runs against synthetic
 executables for failures, retries, conflicts, supersession and cleanup. These do
 not establish live provider permissions or production rollout acceptance.
+
+### Pending release operations
+
+Grove uses GitHub's [native pending-run queue](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)
+with `queue: max` and `cancel-in-progress: false`. Source Release has its own group;
+Deploy and both manual held continuations share `production-release`. One workflow
+owns production mutations at a time. Up to **100 pending runs per group** are retained
+instead of replacing the previous pending run. Additional runs at capacity are
+canceled by GitHub; this is bounded retention, not an unlimited queue.
+
+Waiting-entry order is not guaranteed dispatch order. No release request is
+intentionally coalesced. Source Release rejects superseded source runs before
+Release Please, and production operations retain their current-ref and exact-source
+fences. A retained or retried run is not permission to publish an obsolete source.
+Inspect canceled, failed and stale runs before dispatching a replacement from the
+appropriate protected ref; reconcile uncertain provider effects before retrying.
+Do not cancel an active mutation to make space or bypass admission.
+
+The checksum-pinned actionlint 1.7.12 binary predates `queue`. Its launcher validates
+only the complete literal workflow-level queue blocks used here, then blanks that
+one validated line for linting. All remaining input and line numbers are preserved.
+Unknown groups, values, aliases, duplicate fields and cancellation combinations are
+passed through unchanged and rejected. No diagnostic category is suppressed. Remove
+the adapter when a reviewed pinned upstream release supports the field. Local
+contracts cover that boundary; hosted sandbox bursts and retries qualify GitHub's
+retention/serialization, not production effects or the 100-run overflow boundary.
+
+### Failure evidence and credential boundaries
+
+Migration receipts are uploaded on success or failure. A failed migration receipt
+contains only validated source/tag, a fixed stage, safe code and attempt count, with
+`status: unverified`. It never claims rollback or completion: an interrupted commit
+still needs read-only reconciliation. Success receipts retain their existing applied
+migration inventory and 90-day retention.
+Publication also retains any already-written source/digest manifests on failure;
+their presence alone never certifies complete publication or authorizes a retry.
+
+Preflight, migration, publication, backend and website failures retain a 14-day
+`failure-receipt.json` with run/attempt, source, job and bounded step conclusions.
+Contract failures also capture only the three disposable services' names, state,
+health and exit codes **before teardown**. Unavailable service evidence is `null`,
+not healthy. No raw service logs, SQL, environment, provider responses, app specs or
+step outputs are uploaded. A terminated runner or failed checkout can prevent a
+receipt; artifacts supplement GitHub's job history, not guarantee recovery evidence.
+
+Provider/publication tokens and GitHub CLI tokens are scoped to consuming steps,
+not install, artifact-test or job environments. Production builds receive only their
+required public telemetry inputs. Backend, npm, website and asset rechecks stay
+separate so each receives only its own credentials. Held recorders receive Vercel
+credentials only for the website phase; all held admission jobs have a 50-minute
+deadline, and record jobs retain their 40-minute limit. Manual entry, actor, phase
+and source fences are unchanged. Workflow scoping reduces accidental exposure; it
+does not sandbox trusted code or remove the job's GitHub token permissions.
 
 ### Exact-source CI waits and retries
 
@@ -160,7 +213,8 @@ the intended workflow identity, not an operator's CLI token:
   are enforced by `scripts/ci` contracts shared across the four repositories.
 - CI cancels superseded PR runs only. Release/selection/deployment operations
   serialize without cancellation. Every job has a timeout.
-- The same checksum-verified actionlint **1.7.12** launcher validates workflows.
+- The checksum-verified actionlint **1.7.12** launcher validates workflows, with
+  Grove's narrowly validated native-queue compatibility adapter described above.
 - Artifact preflight → publication → service rollout; immutable digest reuse,
   strict registry integrity, retained source/tag/digest evidence, readiness checks.
 - Protected PRs, strict `CI Gate`, resolved conversations and frozen refs.

@@ -230,7 +230,8 @@ jobs:
         run: docker compose --file docker-compose.ci.yml up --detach --wait
       - run: pnpm build
       - run: pnpm test:db:setup
-      - run: pnpm test
+      - id: tests
+        run: pnpm test
       - run: pnpm test:artifacts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -241,6 +242,19 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - run: pnpm test:agents
+      - name: Record sanitized disposable-service failure evidence
+        if: ${{ failure() || cancelled() }}
+        env:
+          DIAGNOSTIC_RESULTS: ${{ toJSON(steps.*.conclusion) }}
+        run: node scripts/ci/failure-receipt.mjs
+      - name: Preserve sanitized contract diagnostics
+        if: ${{ failure() || cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: contracts-failure-${{ github.sha }}-${{ github.run_attempt }}
+          path: failure-receipt.json
+          retention-days: 14
+          if-no-files-found: warn
       - name: Tear down disposable CI test services
         if: ${{ always() }}
         run: docker compose --file docker-compose.ci.yml down --volumes

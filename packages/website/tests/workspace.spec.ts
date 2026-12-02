@@ -34,6 +34,7 @@ import {
 } from "@lib/shared/sharing";
 import { fixture, handoff, note, project } from "./fixtures/workspace-fixture";
 import { galleryDirectory } from "./fixtures/gallery";
+import { pauseClock } from "./fixtures/clock";
 
 const base = `http://127.0.0.1:${process.env.DASHBOARD_TEST_PORT || 3101}`;
 const moreNoteActions = (page: Page) =>
@@ -1599,8 +1600,7 @@ test("viewer checkbox saves start immediately and drain newer toggles without a 
   const task = page.getByRole("checkbox", { name: "Ship the note" });
   await expect(task).toBeVisible();
   // No app timer can elapse: task writes must bypass the typing debounce.
-  await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  await pauseClock(page);
   await task.click();
   await expect.poll(() => requests).toBe(1);
   await started.promise;
@@ -1631,8 +1631,7 @@ test("first autosave keeps the document, focus, scroll and undo history through 
   });
   await expect(editor).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  await pauseClock(page);
   const original = await editor.elementHandle();
   const content = `# A continuous document\n\n${"A paragraph to keep the page scrolling.\n\n".repeat(45)}`;
   await editor.fill(content);
@@ -4909,8 +4908,7 @@ for (const width of [1440, 390]) {
     await history.getByRole("button", { name: "Close dialog" }).click();
     // Isolate the explicit keyboard save from the 450ms autosave timer: WebKit
     // may spend longer than that delivering a multi-key chord under load.
-    await page.clock.install();
-    await page.clock.pauseAt(new Date());
+    await pauseClock(page);
     await editor.fill(second.replace("specific", "precise"));
     await editor.press("Control+s");
     await page.clock.resume();
