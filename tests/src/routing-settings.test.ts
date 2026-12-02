@@ -277,3 +277,43 @@ test("the API publishes routing admission and worker replicas only consume it", 
     { code: "routing_policy_revoked" },
   );
 });
+
+for (const change of ["policy", "credentials"] as const)
+  test(`stale worker admission honors newly published ${change}`, async () => {
+    const original = {
+      ...manifest,
+      policy: { ...manifest.policy, enabled: true },
+    };
+    const configured = env({
+      GROVE_EDITION: "cloud",
+      GENERATION_ROUTING_MANIFEST: JSON.stringify(original),
+    });
+    const publisher = new ModelRegistry(db, configured, service);
+    await publisher.publishRouting();
+    const replicaService = new MemoryService(
+      worker,
+      "routing-settings-cursor-secret-32-characters",
+    );
+    const replica = new ModelRegistry(worker, configured, replicaService);
+    await replica.refresh();
+    await replicaService.providers.generation!.routingAdmission!();
+    const updated = new ModelRegistry(
+      db,
+      env({
+        GROVE_EDITION: "cloud",
+        GENERATION_ROUTING_MANIFEST: JSON.stringify({
+          ...original,
+          ...(change === "policy" ? { revokedPolicyRevisions: [1] } : {}),
+        }),
+        ...(change === "credentials"
+          ? { DEEPINFRA_API_KEY: "PRIVATE_ROTATED_KEY" }
+          : {}),
+      }),
+      service,
+    );
+    await updated.publishRouting();
+    await assert.rejects(
+      replicaService.providers.generation!.routingAdmission!(),
+      { code: "routing_policy_revoked" },
+    );
+  });
