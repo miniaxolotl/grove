@@ -304,13 +304,23 @@ jobs:
           node-version: "24.21.0"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - id: images
+        env:
+          SELECTION_JSON: ${{ needs.changes.outputs.selection }}
+        run: node scripts/ci/selection.mjs image-scope
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        if: steps.images.outputs.scope == 'full'
         with:
           context: .
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Rehearse private LanguageTool readiness, overload and restart
+        if: steps.images.outputs.scope == 'full'
         run: bash ops/languagetool/verify.sh
       - name: Build and exercise API, MCP and standalone Website runtimes
+        if: steps.images.outputs.scope == 'full'
         run: bash scripts/testing/verify-images.sh
+      - name: Build and exercise standalone Website runtime
+        if: steps.images.outputs.scope == 'website'
+        run: bash scripts/testing/verify-images.sh website
