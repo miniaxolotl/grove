@@ -101,6 +101,12 @@ Fixtures use actual components with synthetic HTTP responses, not production aut
 bypasses. Real API/parser/worker journeys are separate evidence. Expected error-path
 server logs do not imply failure; inspect the final exit code and test counts.
 
+For a fresh paused browser clock, use `tests/fixtures/clock.ts`'s `pauseClock(page)`
+before editing. `pauseAt` installs the clock itself; installing a running clock
+first can let it pass the host-sampled pause target during command delivery. Advance
+only the time the assertion needs with `runFor`, and resume before awaiting timers
+that should run normally. Do not replace timer isolation with sleeps or larger retries.
+
 Review relevant desktop, 390px and 320px states, short windows, keyboard/focus,
 accessibility, overflow and errors. Run the canonical iPhone/WebKit qualification
 once rather than stacking overlapping task configs:

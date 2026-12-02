@@ -33,8 +33,9 @@ test("production qualifies exact-source inputs before migrations without publica
     assert(preflight.includes(command), command);
   assert.doesNotMatch(
     preflight,
-    /container-images.mjs (prepare|promote)|telemetry-release|upload-artifact/,
+    /container-images.mjs (prepare|promote)|telemetry-release/,
   );
+  assert.match(preflight, /path: failure-receipt.json/);
   assert.match(job(workflow, "migrate"), /needs: \[candidate, preflight\]/);
   const publish = job(workflow, "publish");
   for (const command of [

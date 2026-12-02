@@ -1,5 +1,6 @@
 import { fixturePath, catalogResponse } from "./fixtures/notebook-catalog";
 import { openWorkspaceNavigation } from "./fixtures/workspace-navigation";
+import { pauseClock } from "./fixtures/clock";
 import { test, expect, type Page } from "@playwright/test";
 import type { Memory } from "@lib/shared/contracts";
 import { applySourceEdits } from "@lib/shared/document-edits";
@@ -327,8 +328,7 @@ test("held background revalidation keeps content and dirty conflict bases intact
   await expect(editor).toBeVisible();
   // Keep the draft dirty while transport is held. This test exercises refresh
   // conflicts, not a race against the independent 450ms autosave timer.
-  await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  await pauseClock(page);
   await editor.fill("Local draft remains mine");
   const release = Promise.withResolvers<void>(),
     started = Promise.withResolvers<void>();
