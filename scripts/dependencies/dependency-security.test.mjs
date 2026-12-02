@@ -1,14 +1,24 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { createRequire } from "node:module";
 import { URL } from "node:url";
 import test from "node:test";
+
+// Quality installs dependencies; reuse the pinned release tooling's parsers.
+const require = createRequire(import.meta.url);
+const releaseRequire = createRequire(require.resolve("release-please"));
+const { parse } = releaseRequire("yaml");
+const { gte: atLeast, valid } = releaseRequire("semver");
 
 const lock = readFileSync(
   new URL("../../pnpm-lock.yaml", import.meta.url),
   "utf8",
 );
-const atLeast = (version, minimum) =>
-  version.localeCompare(minimum, "en", { numeric: true }) >= 0;
+// pnpm package keys may be quoted or contain prerelease/build metadata. Inspect
+// all relevant records so a patched sibling cannot hide an unsafe version.
+const { packages } = parse(lock);
+assert.ok(packages, "Missing lockfile package records");
+const packageKeys = Object.keys(packages);
 const safe = {
   minimatch: (v) => Number(v.split(".")[0]) < 7 || atLeast(v, "11.0.1"),
   glob: (v) => Number(v.split(".")[0]) < 9 || atLeast(v, "14.0.6"),
@@ -27,11 +37,14 @@ const safe = {
 for (const [name, accepts] of Object.entries(safe)) {
   test(`locked ${name} versions exclude affected security ranges`, () => {
     const versions = new Set(
-      [
-        ...lock.matchAll(new RegExp(`^  ${name}@(\\d+\\.\\d+\\.\\d+):`, "gm")),
-      ].map((match) => match[1]),
+      packageKeys
+        .filter((key) => key.startsWith(`${name}@`))
+        .map((key) => key.slice(name.length + 1)),
     );
     assert.ok(versions.size, `No ${name} package records found`);
+    for (const version of versions) {
+      assert.ok(valid(version), `Invalid ${name} package version: ${version}`);
+    }
     assert.deepEqual(
       [...versions].filter((version) => !accepts(version)),
       [],

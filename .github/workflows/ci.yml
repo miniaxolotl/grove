@@ -275,6 +275,7 @@ jobs:
           test "${#operator_tests[@]}" -gt 0
           node --test --test-concurrency=1 "${operator_tests[@]}"
       - run: node --test tests/digitalocean.test.mjs
+      - run: node --test scripts/dependencies/*.test.mjs
       - name: Verify release helpers owned by Quality
         run: |
           shopt -s nullglob
