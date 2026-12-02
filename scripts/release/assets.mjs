@@ -219,6 +219,7 @@ export async function publishAssets({
     await assertCurrent();
     let existing = existingAsset(await readRelease(), asset.name);
     if (!existing) {
+      await assertCurrent();
       let failure;
       try {
         await upload(asset);
@@ -403,6 +404,7 @@ async function main() {
           expectedBody,
           "Release notes changed concurrently; retry without overwriting owner edits",
         );
+        guard();
         command(
           [
             "api",

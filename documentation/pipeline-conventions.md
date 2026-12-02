@@ -59,6 +59,9 @@ bytes/owned-note markers without uploading files or changing notes. Missing asse
 remain pending. It rechecks the current production ref after remote reads before
 reporting success. Publication repeats those checks, preserves owner notes and keeps
 its existing uncertain-upload reconciliation and immutable-byte contract.
+Each missing-asset upload and release-notes patch rechecks production after its last
+remote conflict read, immediately before the write. These fences are not atomic
+provider locks; uncertain writes still require reconciliation.
 
 Preflight is not a lock or proof of later write permissions. Production publication
 still rebuilds/rechecks artifacts, verifies the migrated schema and rechecks
@@ -86,7 +89,9 @@ canceled by GitHub; this is bounded retention, not an unlimited queue.
 
 Waiting-entry order is not guaranteed dispatch order. No release request is
 intentionally coalesced. Source Release rejects superseded source runs before
-Release Please, and production operations retain their current-ref and exact-source
+Release Please using the explicit `current-ref.mjs source-release` mode, restricted
+to its protected development workflow. The default mutation guard still rejects
+development. Production operations retain their current-ref and exact-source
 fences. A retained or retried run is not permission to publish an obsolete source.
 Inspect canceled, failed and stale runs before dispatching a replacement from the
 appropriate protected ref; reconcile uncertain provider effects before retrying.

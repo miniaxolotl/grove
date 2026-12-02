@@ -343,6 +343,40 @@ test("unconfirmed uploads and superseded operations stop without repeated writes
   assert.equal(uploads, 0);
 });
 
+test("an asset inventory read cannot carry stale production authority into an upload", async () => {
+  const { publishAssets } = await helper();
+  const asset = { name: "grove-chrome.zip", bytes: Buffer.from("zip") };
+  let current = true,
+    reads = 0,
+    uploads = 0;
+  const existing = [];
+  await assert.rejects(
+    publishAssets({
+      version,
+      assets: [asset],
+      assertCurrent: () => assert(current, "superseded"),
+      readRelease: async () => {
+        if (++reads === 2) current = false;
+        return { body: "Owner notes", assets: existing };
+      },
+      upload: async () => {
+        uploads++;
+        existing.push({
+          name: asset.name,
+          digest: `sha256:${digest(asset.bytes)}`,
+        });
+      },
+      updateBody: () => assert.fail("superseded notes write"),
+    }),
+    /superseded/,
+  );
+  assert.equal(
+    uploads,
+    0,
+    "the last remote read must precede the mutation fence",
+  );
+});
+
 test("a confirmed notes write is reconciled after transport failure and existing user assets remain untouched", async () => {
   const { publishAssets } = await helper();
   const asset = { name: "grove-chrome.zip", bytes: Buffer.from("zip") };
