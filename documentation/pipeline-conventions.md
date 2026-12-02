@@ -264,14 +264,34 @@ actual container runtime qualification or establish production readiness.
 
 ## Dependency security resolution
 
-Scoped pnpm overrides select `minimatch` 11.0.4 for affected 7–11.0.0 consumers,
-`glob` 14.0.3 for affected 9–14.0.1 consumers, and `brace-expansion` 5.0.12 for
+Scoped pnpm overrides select `minimatch` 11.0.10 for affected 7–11.0.7 consumers,
+`glob` 14.0.6 for affected 9–14.0.5 consumers, `cross-spawn` 7.1.0 for affected
+7.x consumers, and `brace-expansion` 5.0.12 for
 affected 4.x/5.x consumers. Safe legacy majors keep their existing API. Parent
 ranges currently prevent Dependabot from resolving these fixes on its own.
 Builds use esbuild 0.28.2; TypeScript runners use tsx 4.23.15 and esbuild 0.28.x.
 
-The existing CI contract lane runs `scripts/ci/dependency-security.test.mjs` over
-all locked copies. This gate covers the named advisory ranges, not a clean bill
+`ws` 8.x consumers resolve to 8.23.1, including bounded automatic pong responses.
+`tar` resolves to 7.5.24 for its non-finite PAX-size backport only. Other tar
+advisories remain unresolved: their v8 fixes remove Node stream APIs used by the
+installed ONNX, pacote and node-gyp consumers. Do not force v8, suppress advisories
+or treat the scoped gate as a clean audit. A full repair needs compatible upstream
+consumer migrations and fresh install, native-runtime and archive qualification.
+
+Workspace overrides apply to this repository's installs and bundled code, not to
+dependencies installed separately from a published package. In particular, the
+OpenCode plugin keeps `@opencode/plugin` external: its pinned 2.0.32 SDK still
+declares older vulnerable glob, cross-spawn and minimatch versions. A successful
+workspace audit or native-host behavior check does not certify that external graph.
+Audit a fresh installed tarball separately before publication; repairing that SDK
+graph needs an explicit upstream or distribution change, not a clean-audit claim.
+
+TypeScript Quality runs `scripts/dependencies/*.test.mjs` after frozen dependency
+installation. The security gate parses YAML and SemVer for every locked copy,
+including quoted keys, prereleases and siblings; unverifiable versions fail.
+Regression fixtures execute the actual gate, while runtime cases resolve the
+installed consumers rather than independent test copies. Promotion Admission
+remains dependency-free. This gate covers the named advisory ranges, not a clean bill
 of health for every dependency: continue running `pnpm audit` and reviewing its
 separate findings. Remove overrides only after upstream ranges resolve safely
 and frozen installation, builds, packed artifacts and agent-host tests pass.
