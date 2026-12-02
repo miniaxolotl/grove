@@ -9,6 +9,7 @@ import {
 } from "react";
 import { Search } from "lucide-react";
 import type { ConversationTurn } from "@lib/shared/conversations";
+import type { AskEffort } from "@lib/shared/ask-effort";
 import type { SourceSelection } from "./ask-sources";
 import { deferredFeature } from "./deferred-feature";
 import { Shortcut } from "./ui/shortcut";
@@ -28,6 +29,7 @@ export type AskSession = {
     string,
     {
       draft: string;
+      effort?: AskEffort;
       unconfirmed?: ConversationTurn;
       scope?: string;
       includePersonal?: boolean;
@@ -38,6 +40,7 @@ export type AskSession = {
   scope: string;
   includePersonal: boolean;
   draft: string;
+  effort?: AskEffort;
   sources?: SourceSelection;
   rejected?: { question: string; sources: SourceSelection };
   conversationId?: string;

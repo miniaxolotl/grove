@@ -32,6 +32,10 @@ export default defineConfig({
   ],
   projects: [
     {
+      name: "ask-reuse",
+      testMatch: "ask-reuse.spec.ts",
+    },
+    {
       name: "workspace",
       testMatch: "workspace.spec.ts",
       grep: union(...dashboard, ask, relationships, sharing),
@@ -45,6 +49,7 @@ export default defineConfig({
         "**/hosted-chat.spec.ts",
         "**/sharing.spec.ts",
         "**/shared-reader.spec.ts",
+        "**/ask-reuse.spec.ts",
       ],
       grep: union(...dashboard),
     },

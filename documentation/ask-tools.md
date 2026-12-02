@@ -14,6 +14,56 @@ The message box and source scope lead the empty conversation. **Try a question**
 reveals optional examples; choosing one only fills the draft and never sends it.
 See the [reviewed question examples](design/screenshots/ask-tools/README.md#draft-only-question-examples--27-november-2026).
 
+Choose **Quick**, **Balanced** or **Thorough** beside your question. Balanced is the
+default; Quick favors a direct answer and Thorough asks for more careful evidence
+coverage. The choice stays with that question through retry and source refresh.
+It does not change tools, permissions or response limits. These choices belong in
+Ask Grove, not Settings. Both Ask APIs accept optional `effort` values `quick`,
+`balanced` and `thorough`; older requests retain their configured behavior. See
+[bounded effort and rollout](models.md#routing-policy-and-admission-foundation).
+
+Full-page Ask keeps a separate conversation scroller for reading and **Latest reply**.
+Latest reply has its own reserved strip and never covers answer text or controls.
+It fills roomy windows, but keeps at least 15rem of reading space when a draft,
+selected sources or file warnings make the console taller. The page scrolls between
+reading, scope and composer rather than hiding controls inside the console.
+While you edit, growth or viewport resize reveals Send when it can fit without
+hiding the input. Passive reading and restored drafts do not trigger that reveal.
+Embedded Ask keeps its existing layout. This reading behavior needs no API or database change; see
+the [expanded-composer evidence](design/screenshots/ask-tools/README.md#reading-with-an-expanded-composer).
+
+Send explains blocked tool saves, missing source choices, attachments and conversation
+limits beside the composer. **Review attachments** returns to the owning file
+status/recovery controls rather than repeating its error. A retryable reading
+failure offers Retry or removal. Passive recovery does not open a phone keyboard.
+
+### Reading and reusing answers
+
+Inline **Note**, **Document** and **Web** citations match their evidence rows.
+Note citations retain the cited revision; document rows open the exact extracted
+passage and page range. History leads with the title, followed by one preview line
+and notebook/date metadata; deletion stays a separate confirmed action.
+
+**Copy answer** rechecks conversation access before copying plain answer text and
+cited source labels. It excludes evidence bodies, uncited sources, proposals and
+source/download URLs, including signed links. Partial-coverage and incomplete-research
+warnings travel with the answer. Copying moves private text outside Grove; clipboard
+contents are controlled by the device. Clipboard denial opens selectable text for
+manual copying. Failed access checks never offer the retained answer as a fallback.
+
+**Revise question** fills an empty composer for a new question; it never overwrites
+a newer draft or reuses the old request ID. **Refresh sources** works on earlier
+answers too and confirms a new reply using that question, its original note
+selection, current tool choices and attachments. Fresh work uses one Ask action;
+the old answer and current draft remain unchanged.
+
+Replies can use the last eight completed answers, not unlimited history. Near the
+100-question limit, **Continue in a new conversation** asks about notebook scope and
+keeps the unsent question and effort. Earlier answers, selected sources and
+attachments do not move. An existing new-conversation draft is opened rather than
+overwritten; the old conversation keeps its draft in memory. This adds no
+browser-persistent draft storage and does not extend note device-copy consent.
+
 Open **Tools** in the message box:
 
 - **Web search** — find current information online.
@@ -39,6 +89,14 @@ for timely/external context and research-backed note creation. Ordinary note-onl
 retrieval and greetings should not trigger research. Both providers disabled means
 no external research, including retries. Changing tools during a reply stops that
 reply; server-side revisions reject late results even after disable/re-enable.
+
+Sending accepts the question for background preparation; it does not confirm an
+answer. You may leave and reopen the chat. Queued, working, waiting and interrupted
+recovery states come from saved work. **Check status** reads that work without
+sending another AI request. **Stop answer** commits cancellation, including when
+it reaches Grove before a delayed send. It cannot recall data already sent.
+Unconfirmed results are not sent again automatically; asking a new question is an
+explicit new AI request. The next-message draft remains editable during preparation.
 
 **Use only these sources** overrides enabled web tools for that one question,
 without changing their saved settings. It also excludes earlier answers and
@@ -127,7 +185,7 @@ notes even when the other tab is offline.
 
 ## Operator setup
 
-Configure on the API server only:
+Configure on the API and enrichment worker:
 
 | Variable                      | Default / purpose                                                          |
 | ----------------------------- | -------------------------------------------------------------------------- |
@@ -147,8 +205,9 @@ Crawl, map and provider deep-research/agent tools are not exposed. Each turn pla
 at most two research operations, each extraction at most three URLs. Across retries
 a turn admits at most six recorded operations. Responses are capped at 512 KiB and
 evidence at 2,400 characters per source, five results per search/three per extraction.
-Provider calls have a 20-second deadline within the existing interactive request
-deadline. The browser polls actual progress only while a reply is pending.
+Provider calls have a 20-second deadline within the bounded worker attempt.
+The browser observes actual progress only while a reply is pending; it does not
+execute the work.
 
 Spending is reserved transactionally across API replicas before dispatch. Current
 conservative reservations are $0.004 per Exa Lite search, $0.003 per Exa extraction
@@ -194,6 +253,40 @@ the matching API before the website.
 - Organization adds optional `notebookMoves`; lifecycle contains the action, exact
   note/notebook refs and server-calculated subtree previews. Existing turn Apply/Undo
   endpoints handle these actions; deletion rejects Undo with `not_undoable`.
+- `POST /v1/conversations/:id/turns` returns HTTP 202 and the conversation with its
+  pending turn after atomic turn, action, command/task and configured routing
+  admission. Replaying the same ID/input observes existing work and never allocates
+  another position. A changed payload conflicts. `GET /v1/conversations/:id`
+  includes optional per-turn `work: {id,status,expiresAt}`; its statuses are queued,
+  processing, backoff, recovering, uncertain, completed, failed, cancelled and expired.
+- `POST /v1/conversations/:id/turns/:turnId/cancel` accepts `{}` and returns the
+  current conversation. A scoped cancellation tombstone also prevents a delayed
+  POST from accepting that ID. Cancellation is not Undo of a published reply.
+
+Current source requires forward migration **059 `20261201_059_conversation_commands`**
+through the [owner procedure](operations/schema.md), not the online allowlist.
+Deploy matching API/enrichment workers before the website. Workers now need the
+authorized research credentials if those tools are enabled; browser credentials
+remain unnecessary. No migration, provider activation or deployment is implied by
+source verification.
+
+Conversation commands retain bounded IDs, versions, profile, epoch, session identity
+and expiry only. Questions/context stay in the existing authorized turn rows;
+broker/task payloads contain only `commandId`. Every worker send and result commit
+rechecks current account/session, source and document revisions/expiry, preferences,
+tool settings, profile, restore epoch and exact live task lease. Session checks use
+the existing boolean revocation function with a hardened search path; temporary
+tables cannot hide a revocation, and workers gain no session-table access.
+Planner and answer share `turn:<id>` routing bounds with separate planner/answer
+or write-preview qualifications and policy-aware cache identity. Apply/Undo remain
+separate explicit synchronous atomic writes.
+
+Legacy transports are marked as dispatched too. Reclaimed dispatched work stops as
+uncertain rather than repeating paid calls. Request/session expiry is at most 15
+minutes; maintenance erases retained session identity. Account erasure removes
+command/cancellation metadata in existing bounded cleanup stages, without deleting
+retained turn history or resetting installation spend. Cancellation tombstones contain
+only IDs and creation time and remain until account erasure.
 
 Account export includes conversation choices, web citations, authoritative batch
 results and an `ask_settings` record. Private evidence follows conversation ownership
@@ -215,7 +308,65 @@ Generation schemas are narrowed by intent and available evidence. Omitted empty
 batch arrays normalize to empty; a notebook without a parent is a root notebook.
 Incomplete writes and invented citations are rejected. Batch status/descriptions
 come from Grove's validated operations, so model wording cannot claim unapplied
-notebook changes already happened. Invalid model responses remain retryable errors.
+notebook changes already happened. Invalid model responses cannot publish; any
+qualified in-operation quality escalation remains within the shared routing bounds.
+
+## Stateless answer API
+
+`POST /v1/ask` keeps `mode: "search"` synchronous (HTTP 200 and the existing source
+result). Answer mode accepts a durable command and returns **HTTP 202**, with
+`{id,status,result:null,expiresAt}` inside the normal success envelope. It does not
+perform model inference in the request process. This is a response-contract change
+for generated-answer callers: migrate them to acceptance and status observation
+before rollout. The website uses this endpoint only for source search; its chats
+use conversation turns instead. No new MCP tool is introduced.
+
+Supply a UUID `operationId`, or the existing `Idempotency-Key` header, to retry a lost
+acceptance response safely. Reuse the same ID and input; changed input conflicts.
+Omitting it still accepts the existing request body and returns a generated ID,
+but cannot deduplicate a retry after that response is lost.
+`GET /v1/ask/:id` returns `{id,status,result,expiresAt}`; completed `result` is the
+existing cited `AskResult`, including usage/source-search diagnostics. Statuses
+match turn work. `POST /v1/ask/:id/cancel` with `{}` commits cancellation, including
+before a delayed POST. Cancel and status reads never generate. Unlike saved chat
+history, temporary completed answers can be erased by cancellation or expiry.
+
+Forward migration **060 `20261201_060_ask_commands`** and a dedicated 32-byte hex
+`ASK_STAGING_KEY` on both API and enrichment workers are required. A missing key
+returns `ask_unavailable` without synchronous fallback; search remains usable.
+The key must differ from cursor, sharing, model-settings, writing and deletion keys.
+Apply the migration only through the [owner procedure](operations/schema.md).
+Provider qualification, funded evaluation, activation and deployment remain
+separate gates; this source change does not establish live acceptance.
+
+Requests and staged results use authenticated AES-256-GCM bound to account,
+operation, actor, provider profile and input/output direction. Staging is bounded
+to 32 KiB input and 256 KiB result, with at most ten pending commands per account.
+It expires within 15 minutes, sooner for an accepted session/connection deadline.
+Input staging is erased on completion; expiry/Stop/authorization changes erase
+both directions. Metadata retains only bounded identities, authorization ceilings,
+versions and hashes, never bearer credentials. Maintenance erases temporary
+identity/staging; account cleanup removes command/tombstone metadata while keeping
+retained source history. These rules do not extend the separate existing
+[exact-result cache](ai-caching.md#reusable-work), which still uses tenant-isolated
+validated outputs, input digests and its shorter answer TTL.
+
+Workers reconstruct the accepted principal's capability ceiling and recheck the
+current account, session revocation, connection scope/OAuth issuance, source
+versions/expiry, settings, profile, restore epoch and exact task lease before sends
+and publication. Observation rechecks those guards and source expiry before
+exposing a result. Connection changes scrub staging immediately;
+narrowing and restoring access cannot revive it. Accepted OAuth commands are tied
+to the current Grove connection, not a retained bearer token or a new issuer-token
+verification on every worker send. Revoke the connection to cancel its accepted
+commands. No token is retained for remote re-verification.
+
+`ask:<id>` shares the existing action/request limits and pinned routing budget;
+candidate citations are validated before routed settlement. Policy-aware caches
+can reduce a distinct answer to the existing cached-action rate; replay/observation
+does not charge again. Paid/uncertain provider accounting remains independent.
+Reclaimed dispatched work becomes uncertain and is never automatically sent again.
+The worker attempt is bounded to three minutes; no transaction spans provider I/O.
 
 ## Verification
 
@@ -233,7 +384,21 @@ and keyboard/accessibility at 1440/390/320px. Wait for history dismissal/focus b
 typing; a held open can replace the background draft. Check Latest reply preserves
 older reading position. Use synthetic content and the actual components.
 
-Research keys remain API-only. Deploy API/worker before website, keep additive 020
+For layout, include populated replies at 768×700, 390×700, 320×480 and 844×390,
+long drafts, selected notes, failed files and resized viewports. Verify both scope
+and Send remain reachable with no internal console scroll; the conversation keeps
+its reading position on growth and source return. Active editing may scroll the
+page to Send, never the conversation. Passive reader resize must not jump to the
+composer. Emulated resize does not qualify a physical mobile keyboard.
+`durable-ask.spec.ts` covers queued/offline/status-only recovery, committed Stop,
+uncertain outcomes and mounted draft/position preservation at 1440/768/390/320px.
+Backend fixtures additionally exercise atomic acceptance rollback, lost leases,
+session revocation, natural evidence expiry, retained history and metadata erasure.
+`ask-jobs.test.ts` covers stateless encryption/authentication, replay/HTTP search
+compatibility, routing/action admission rollback, current OAuth/key scope, erasure,
+uncertain recovery and discounted exact-cache reuse under disposable API/worker roles.
+
+Research keys remain server/worker-only. Deploy API/worker before website, keep additive 020
 schema on rollback, and never automatically rerun external calls after restore.
 Recheck configured provider modes/rates and approve explicit request/token/spend
 bounds before live tests; local schema success is not a paid-provider acceptance.

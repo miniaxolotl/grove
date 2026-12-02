@@ -72,6 +72,29 @@ import {
   applyLifecycle,
   type LifecycleUndo,
 } from "./conversation-lifecycle.ts";
+import { conversationWork } from "./conversation-jobs.ts";
+
+export type TurnExecution =
+  | {
+      kind: "accept";
+      expiresAt: Date;
+      commit: (
+        trx: Knex.Transaction,
+        snapshot: {
+          contentVersion: number;
+          askVersion: number;
+          conversationVersion: number;
+          toolsVersion: number;
+          documentsVersion: number;
+        },
+      ) => Promise<void>;
+    }
+  | {
+      kind: "execute";
+      leaseId: string;
+      beforeAttempt: () => Promise<void>;
+      published: (trx: Knex.Transaction) => Promise<void>;
+    };
 
 type StoredReply = Omit<ConversationReply, "sources"> & {
   sources: SourceRef[];
@@ -79,6 +102,7 @@ type StoredReply = Omit<ConversationReply, "sources"> & {
 type Undo = NoteUndo | OrganizationUndo | LifecycleUndo;
 type TurnRow = {
   refreshSources?: boolean;
+  effort?: import("@lib/shared/models").AskEffort | null;
   id: string;
   conversationId: string;
   position: number;
@@ -317,6 +341,10 @@ export class Conversations {
     const turns = await trx<TurnRow>("conversation_turns")
       .where({ conversationId: row.id })
       .orderBy("position");
+    const work = await conversationWork(
+      trx,
+      turns.map((turn) => turn.id),
+    );
     const sources = await this.sourcesFor(
       trx,
       turns.flatMap((turn) => turn.result?.sources ?? []),
@@ -370,10 +398,12 @@ export class Conversations {
           ...(turn.refreshSources ? { refreshSources: true } : {}),
           question: turn.question,
           format: turn.format,
+          ...(turn.effort ? { effort: turn.effort } : {}),
           expectedVersion: turn.position - 1,
           documentsVersion: turn.documentsVersion,
           status: turn.status,
           error: turn.error,
+          ...work.get(turn.id),
           createdAt: new Date(turn.createdAt).toISOString(),
           toolRuns: (turn.toolRuns ?? []).map((run) => ({
             ...run,
@@ -498,6 +528,7 @@ export class Conversations {
     id: string,
     input: ConversationTurnRequest,
     signal?: AbortSignal,
+    work?: TurnExecution,
   ): Promise<Conversation> {
     if (input.context)
       input = {
@@ -514,7 +545,7 @@ export class Conversations {
         ),
       )
       .digest("hex");
-    const leaseId = randomUUID();
+    const leaseId = work?.kind === "execute" ? work.leaseId : randomUUID();
     const reserved = await this.service.access(
       principal,
       "admin",
@@ -529,10 +560,18 @@ export class Conversations {
         if (old) {
           if (old.conversationId !== id || old.fingerprint !== fingerprint)
             throw conflict();
+          if (
+            work?.kind === "accept" &&
+            (await trx("conversation_commands")
+              .where({ id: input.id })
+              .first("id"))
+          )
+            return { complete: await this.read(trx, conversation) };
           if (old.status === "ready")
             return { complete: await this.read(trx, conversation) };
           if (old.position !== conversation.version) throw conflict();
           if (
+            work?.kind !== "execute" &&
             old.status === "pending" &&
             old.leaseUntil &&
             new Date(old.leaseUntil) > new Date()
@@ -623,7 +662,10 @@ export class Conversations {
           error: null,
           leaseId,
           refreshSources: input.refreshSources === true,
-          leaseUntil: trx.raw("now() + interval '5 minutes'"),
+          leaseUntil:
+            work?.kind === "accept"
+              ? work.expiresAt
+              : trx.raw("now() + interval '5 minutes'"),
         };
         if (old)
           await trx("conversation_turns")
@@ -638,9 +680,20 @@ export class Conversations {
             position: conversation.version,
             question: input.query,
             format: input.format,
+            effort: input.effort ?? null,
             context: input.context ? JSON.stringify(input.context) : null,
             fingerprint,
           });
+        if (work?.kind === "accept") {
+          await work.commit(trx, {
+            contentVersion: account.contentVersion,
+            askVersion: account.askVersion,
+            conversationVersion: conversation.version,
+            toolsVersion: conversation.toolsVersion,
+            documentsVersion: documents.version,
+          });
+          return { complete: await this.read(trx, conversation) };
+        }
         const history = await trx<TurnRow>("conversation_turns")
           .where({ conversationId: id, status: "ready" })
           .orderBy("position", "desc")
@@ -667,7 +720,59 @@ export class Conversations {
     if (reserved.complete) return reserved.complete;
     const { conversation, history, enabled, documents } = reserved;
     const generation = enabled ? this.service.providers.generation : undefined;
+    const beforeAttempt = async () => {
+      await this.service.access(
+        principal,
+        "admin",
+        async ({ trx, account }) => {
+          signal?.throwIfAborted();
+          const current = await trx<ConversationRow>("conversations")
+            .where({ id })
+            .first();
+          const turn = await trx("conversation_turns")
+            .where({ id: input.id, leaseId, status: "pending" })
+            .where("leaseUntil", ">", trx.raw("clock_timestamp()"))
+            .first();
+          const profiles = await this.service.jobProfiles?.(trx);
+          if (
+            !turn ||
+            !current ||
+            current.version !== conversation.version ||
+            current.toolsVersion !== conversation.toolsVersion ||
+            account.contentVersion !== reserved.contentVersion ||
+            account.askVersion !== reserved.askVersion ||
+            (generation &&
+              (!account.askEnabled ||
+                this.service.providers.generation?.profile !==
+                  generation.profile ||
+                (profiles && profiles.generation !== generation.profile)))
+          )
+            throw stale();
+          await validateDocumentSnapshot(
+            trx,
+            id,
+            documents.version,
+            documents.documents,
+          );
+          await resolveConversationContext(
+            trx,
+            conversation.scope,
+            input.context,
+            input.query,
+          );
+        },
+      );
+      if (work?.kind === "execute") await work.beforeAttempt();
+    };
     try {
+      const routingIdentity = generation?.cacheIdentity
+        ? await generation.cacheIdentity(
+            principal.accountId,
+            `turn:${input.id}`,
+            "interactive",
+            input.effort,
+          )
+        : generation?.profile;
       return await withActionCacheWork(
         () =>
           this.service.access(principal, "admin", ({ trx, account }) => {
@@ -740,6 +845,26 @@ export class Conversations {
               ]),
             ),
           };
+          const validatePlan = (value: unknown) => {
+            const plan = conversationPlanSchema.parse(value);
+            if (
+              !only &&
+              plan.references.some((reference) => !known.has(reference))
+            )
+              throw new InferenceError("generation_invalid_reference", false);
+            if (
+              !input.context &&
+              plan.organizeAfter &&
+              (plan.intent !== "organize" ||
+                !history.some(
+                  (turn) =>
+                    turn.result?.organization?.coverage.nextCursor ===
+                    plan.organizeAfter,
+                ))
+            )
+              throw new InferenceError("generation_invalid_cursor", false);
+            return plan;
+          };
           const plan = generation
             ? (
                 await cachedWork(
@@ -748,7 +873,8 @@ export class Conversations {
                   "planning",
                   [
                     "conversation-plan-context-documents-v3",
-                    generation.profile,
+                    routingIdentity,
+                    ...(input.effort ? [{ effort: input.effort }] : []),
                     input.query,
                     context,
                     conversation.scope,
@@ -760,42 +886,16 @@ export class Conversations {
                     ttlMs: 30 * 60_000,
                     providerProfile: generation.profile,
                     signal,
-                    validate: (value) => {
-                      const plan = conversationPlanSchema.parse(value);
-                      if (
-                        !only &&
-                        plan.references.some(
-                          (reference) => !known.has(reference),
-                        )
-                      )
-                        throw new InferenceError(
-                          "generation_invalid_reference",
-                          false,
-                        );
-                      if (
-                        !input.context &&
-                        plan.organizeAfter &&
-                        (plan.intent !== "organize" ||
-                          !history.some(
-                            (turn) =>
-                              turn.result?.organization?.coverage.nextCursor ===
-                              plan.organizeAfter,
-                          ))
-                      )
-                        throw new InferenceError(
-                          "generation_invalid_cursor",
-                          false,
-                        );
-                      return plan;
-                    },
+                    validate: validatePlan,
                     run: () =>
                       budgetedInference(
                         this.service.db,
                         principal.accountId,
                         "generation",
                         this.service.dailyRequestLimit,
-                        (options) =>
-                          generation.generate(
+                        async (options) => {
+                          await beforeAttempt();
+                          return generation.generate(
                             conversationPlanSchema,
                             (only
                               ? "This question uses ONLY selected sources. No earlier conversation is evidence. Only explicit content edits/merges can be previewed in this mode. Classify other requested actions accurately so Grove can explain the restriction; do not reinterpret them as authorized edits. Never request external research. Selected IDs identify sources, not permission to change them. "
@@ -806,13 +906,29 @@ export class Conversations {
                             [],
                             {
                               ...options,
+                              effort: input.effort,
+                              routing: {
+                                accountId: principal.accountId,
+                                operationId: `turn:${input.id}`,
+                                task: "ask_planner",
+                                effort: input.effort,
+                                complexity:
+                                  documents.documents.length ||
+                                  reserved.selected.sources.length > 6 ||
+                                  history.length > 4
+                                    ? "complex"
+                                    : "standard",
+                              },
+                              beforeAttempt,
+                              validateGeneration: validatePlan,
                               signal:
                                 options.signal && signal
                                   ? AbortSignal.any([options.signal, signal])
                                   : (options.signal ?? signal),
                               context,
                             },
-                          ),
+                          );
+                        },
                       ),
                   },
                 )
@@ -860,6 +976,7 @@ export class Conversations {
             documents.documents.length ? [] : plan.research,
             signal,
             input.refreshSources ? input.id : undefined,
+            beforeAttempt,
           );
           const recalled =
             only || restrictedAction
@@ -1038,20 +1155,133 @@ export class Conversations {
           const partialMerge =
             plan.intent === "merge" &&
             evidence.some((note) => note.contentRange);
+          const beforeAnswerAttempt = async () => {
+            await this.service.access(principal, "admin", async ({ trx }) => {
+              const rows = await MemoryModel.query(trx)
+                .whereIn(
+                  "id",
+                  snapshot.sources.map((source) => source.id),
+                )
+                .modify((q) => {
+                  if (!lifecycle || plan.intent === "archive")
+                    q.where({ status: "active" }).where((q) =>
+                      q
+                        .whereNull("expiresAt")
+                        .orWhere(
+                          "expiresAt",
+                          ">",
+                          trx.raw("clock_timestamp()"),
+                        ),
+                    );
+                });
+              if (
+                snapshot.sources.some(
+                  (source) =>
+                    !rows.some(
+                      (row) =>
+                        same(row, source) && row.projectId === source.projectId,
+                    ),
+                )
+              )
+                throw stale();
+              if (snapshot.selectedNotebooks.length) {
+                const books = await trx("projects")
+                  .whereIn(
+                    "id",
+                    snapshot.selectedNotebooks.map((book) => book.id),
+                  )
+                  .where({ status: "active" })
+                  .select("id", "version");
+                if (
+                  snapshot.selectedNotebooks.some(
+                    (book) => !books.some((current) => same(book, current)),
+                  )
+                )
+                  throw stale();
+              }
+            });
+            await beforeAttempt();
+          };
+          const responseSchema = conversationResponseSchema(
+            plan.intent,
+            snapshot.sources.length > 0,
+            research.sources.length > 0,
+            conversation.tools.organize,
+          );
+          const validateResponse = (value: unknown) => {
+            const reply = responseSchema.parse(value);
+            const validRef = (reference: SourceRef) =>
+              snapshot.sources.some((source) => same(source, reference));
+            validateDocumentStatements(
+              reply.documentStatements,
+              documents.sources,
+            );
+            if (
+              reply.statements.some((statement) =>
+                statement.sources.some((reference) => !validRef(reference)),
+              )
+            )
+              throw new InferenceError("generation_invalid_citation", false);
+            if (
+              reply.webStatements.some((statement) =>
+                statement.urls.some(
+                  (url) =>
+                    !research.sources.some((source) => source.url === url),
+                ),
+              )
+            )
+              throw new InferenceError(
+                "generation_invalid_web_citation",
+                false,
+              );
+            const proposal = reply.proposals[0];
+            if (
+              proposal &&
+              (proposal.kind !== plan.intent ||
+                new Set(proposal.sources.map((s) => s.id)).size !==
+                  proposal.sources.length ||
+                proposal.sources.some((s) => !validRef(s)) ||
+                (proposal.kind === "create"
+                  ? proposal.target.length !== 0 ||
+                    proposal.sources.length !== 0
+                  : proposal.target.length !== 1 ||
+                    !proposal.sources.some((s) =>
+                      same(s, proposal.target[0]),
+                    ) ||
+                    (proposal.kind === "edit"
+                      ? proposal.sources.length !== 1
+                      : proposal.sources.length < 2)))
+            )
+              throw new InferenceError("generation_invalid_proposal", false);
+            if (reply.organization[0])
+              organizationPreview(
+                reply.organization[0],
+                snapshot.sources,
+                snapshot.notebooks,
+                snapshot.coverage,
+                conversation.scope,
+              );
+            if (
+              documents.documents.length &&
+              (proposal || reply.organization.length) &&
+              !reply.documentStatements.length
+            )
+              throw new InferenceError(
+                "generation_missing_document_evidence",
+                false,
+              );
+            return reply;
+          };
           const generate = () =>
             budgetedInference(
               this.service.db,
               principal.accountId,
               "generation",
               this.service.dailyRequestLimit,
-              (options) =>
-                generation!.generate(
-                  conversationResponseSchema(
-                    plan.intent,
-                    snapshot.sources.length > 0,
-                    research.sources.length > 0,
-                    conversation.tools.organize,
-                  ),
+              async (options) => {
+                await beforeAnswerAttempt();
+                return generation!.generate(
+                  responseSchema,
                   (only
                     ? "Use ONLY the supplied selected sources as evidence. No other library, history or web evidence is available. If sources are empty or insufficient, say what is missing and ask for more sources; do not infer missing facts. Preserve conflicting or superseded decisions explicitly. contextCoverage reports bounded retrieval, not exhaustive notebook reading; if partial=true make that limitation clear and do not claim whole-notebook coverage. Only explicit edit/merge requests can propose changes to supplied note revisions; other mutations require a different scope/mode. "
                     : "") +
@@ -1090,6 +1320,22 @@ export class Conversations {
                   ),
                   {
                     ...options,
+                    effort: input.effort,
+                    routing: {
+                      accountId: principal.accountId,
+                      operationId: `turn:${input.id}`,
+                      effort: input.effort,
+                      task: ["answer", "find"].includes(plan.intent)
+                        ? "ask_answer"
+                        : "write_preview",
+                      complexity:
+                        documents.documents.length ||
+                        snapshot.sources.length > 6
+                          ? "complex"
+                          : "standard",
+                    },
+                    beforeAttempt: beforeAnswerAttempt,
+                    validateGeneration: validateResponse,
                     signal:
                       options.signal && signal
                         ? AbortSignal.any([options.signal, signal])
@@ -1104,7 +1350,8 @@ export class Conversations {
                       contextCoverage: snapshot.contextCoverage,
                     },
                   },
-                ),
+                );
+              },
             );
           const readOnly =
             ["answer", "find"].includes(plan.intent) && !research.incomplete;
@@ -1122,7 +1369,8 @@ export class Conversations {
                         "answer",
                         [
                           "conversation-answer-context-documents-v3",
-                          generation.profile,
+                          routingIdentity,
+                          ...(input.effort ? [{ effort: input.effort }] : []),
                           context,
                           plan.intent,
                           conversation.scope,
@@ -1375,7 +1623,11 @@ export class Conversations {
                     q.where({ status: "active" }).where((q) =>
                       q
                         .whereNull("expiresAt")
-                        .orWhere("expiresAt", ">", trx.fn.now()),
+                        .orWhere(
+                          "expiresAt",
+                          ">",
+                          trx.raw("clock_timestamp()"),
+                        ),
                     );
                 });
               if (
@@ -1477,6 +1729,7 @@ export class Conversations {
                 actionCacheStatus() === "cached" ? 1 : 5,
               );
               await settleAction(trx, reserved.action, "completed");
+              if (work?.kind === "execute") await work.published(trx);
               await trx("conversation_turns")
                 .where({ id: input.id, leaseId })
                 .update({
@@ -1537,6 +1790,7 @@ export class Conversations {
     requests: ResearchRequest[],
     signal?: AbortSignal,
     refreshId?: string,
+    beforeAttempt?: () => Promise<void>,
   ): Promise<{ sources: WebSource[]; incomplete: boolean }> {
     const sources: WebSource[] = [];
     let incomplete = false;
@@ -1607,6 +1861,7 @@ export class Conversations {
                 leaseId,
                 [request],
                 signal,
+                beforeAttempt,
               );
               if (result.incomplete)
                 throw new IncompleteResearch(
@@ -1642,6 +1897,7 @@ export class Conversations {
     leaseId: string,
     requests: ResearchRequest[],
     signal?: AbortSignal,
+    beforeAttempt?: () => Promise<void>,
   ): Promise<{
     sources: WebSource[];
     incomplete: boolean;
@@ -1745,6 +2001,7 @@ export class Conversations {
       }
       let evidence: WebSource[] = [],
         failed = false;
+      await beforeAttempt?.();
       try {
         evidence =
           operation === "search"

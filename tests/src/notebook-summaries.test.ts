@@ -5,7 +5,7 @@ import { createDatabase, type Knex } from "@lib/database";
 import { MemoryService, sessionPrincipal } from "@lib/memory";
 import { rememberSchema } from "@lib/shared/contracts";
 import { notebookSummarySchema } from "@lib/shared/summaries";
-import type { Providers, Source } from "@lib/ai";
+import type { Providers, Source, InferenceOptions } from "@lib/ai";
 
 const authorityUrl = process.env.TEST_MIGRATION_DATABASE_URL!;
 if (!authorityUrl || !new URL(authorityUrl).pathname.endsWith("_test"))
@@ -184,6 +184,93 @@ test("summaries examine older notes beyond the old cap, resume after restart, an
   assert(
     (await f.brief()).content?.sections.some((s) =>
       s.statements.some((s) => s.text.includes("daytime")),
+    ),
+  );
+});
+
+test("routed summaries share one worker identity across checkpoints and separate refreshed policy caches", async () => {
+  const f = await fixture();
+  const seen: InferenceOptions[] = [];
+  let identity = "policy-one";
+  const provider = f.providers.generation!;
+  const original = provider.generate;
+  provider.cacheIdentity = async () => identity;
+  provider.generate = async (schema, instructions, sources, options) => {
+    seen.push(options!);
+    assert.equal(typeof options?.beforeAttempt, "function");
+    await options!.beforeAttempt!();
+    return original(schema, instructions, sources, options);
+  };
+  const notes = [];
+  for (let i = 0; i < 20; i++)
+    notes.push(await f.save(`Train booking ${i} needs confirmation.`));
+  await f.drain();
+  assert.equal((await f.brief()).status, "ready");
+  assert(seen.length > 4);
+  assert(
+    seen.every(
+      (options) =>
+        options.routing?.accountId === f.principal.accountId &&
+        options.routing?.task === "summary" &&
+        options.routing?.operationKind === "notebook_summary",
+    ),
+  );
+  assert.equal(
+    new Set(seen.map((options) => options.routing?.operationId)).size,
+    1,
+  );
+  assert.equal(
+    new Set(seen.map((options) => options.routing?.stageKey)).size,
+    seen.length,
+  );
+  const first = seen.length;
+  await f.service.brief(f.principal, { projectId: f.project.id }, true);
+  await f.drain();
+  assert.equal(
+    seen.length,
+    first,
+    "same-policy refresh must reuse the valid root",
+  );
+  await f.save("Train booking changed to an evening departure.", {
+    id: notes[0].id,
+    expectedVersion: notes[0].version,
+  });
+  await f.drain();
+  assert(seen.length > first);
+  assert(
+    seen.length - first < first,
+    "a same-policy edit rebuilds only the changed branch",
+  );
+  const beforePolicyChange = seen.length;
+  identity = "policy-two";
+  await f.service.brief(f.principal, { projectId: f.project.id }, true);
+  await f.drain();
+  assert.equal((await f.brief()).status, "ready");
+  assert(
+    seen.length > beforePolicyChange,
+    "new-policy refresh cannot reuse old-policy summary nodes",
+  );
+});
+
+test("source changes during routing cache admission resume the current summary without waiting for an expired lease", async () => {
+  const f = await fixture();
+  const note = await f.save("Book the morning train.");
+  let changed = false;
+  f.providers.generation!.cacheIdentity = async () => {
+    if (!changed) {
+      changed = true;
+      await f.save("Book the evening train.", {
+        id: note.id,
+        expectedVersion: note.version,
+      });
+    }
+    return "policy-race";
+  };
+  await f.drain();
+  assert.equal((await f.brief()).status, "ready");
+  assert(
+    f.calls.every((call) =>
+      call.sources.every((source) => !source.content.includes("morning")),
     ),
   );
 });

@@ -1,21 +1,36 @@
-import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+} from "node:crypto";
 import {
   createRemoteEmbedder,
   createDecisionProvider,
   createGenerationProvider,
+  InferenceError,
   type Providers,
 } from "@lib/ai";
 import {
   modelConfigSchema,
+  generationRoutingPolicySchema,
   type ModelConfig,
   type ModelRole,
   type ModelSettings,
+  type GenerationRoutingManifest,
 } from "@lib/shared/models";
 import { GroveError, type Principal } from "@lib/shared/contracts";
 import { policy } from "@lib/config";
 import type { ServerEnvironment } from "@lib/environment";
 import type { Knex } from "@lib/database";
-import { budgetedInference, type MemoryService } from "@lib/memory";
+import {
+  budgetedInference,
+  createRoutedGenerationProvider,
+  generationRoutingProfile,
+  generationRoutingManifestKey,
+  generationRoutingCredentialKey,
+  type MemoryService,
+} from "@lib/memory";
 import { createLocalEmbedder } from "./embedding.ts";
 
 const roles = ["embedding", "decision", "generation"] as const;
@@ -84,10 +99,15 @@ export function environmentModels(env: ServerEnvironment): ModelConfig {
       reasoningEffort: env.GENERATION_REASONING_EFFORT,
       maxOutputTokens: env.GENERATION_MAX_OUTPUT_TOKENS,
       timeoutMs: 60000,
+      ...(env.GENERATION_ROUTING_MANIFEST
+        ? { routing: env.GENERATION_ROUTING_MANIFEST.policy }
+        : {}),
     },
   });
 }
 export function remoteProviders(config: ModelConfig): Providers {
+  if (config.generation.routing?.enabled)
+    throw new InferenceError("routing_admission_required", false);
   return {
     embedding:
       config.embedding.provider === "openai-compatible"
@@ -103,15 +123,31 @@ export function remoteProviders(config: ModelConfig): Providers {
         : undefined,
   };
 }
-export function modelProfiles(config: ModelConfig) {
-  const providers = remoteProviders(config);
+const legacyConfig = (config: ModelConfig): ModelConfig => ({
+  ...config,
+  generation: {
+    ...config.generation,
+    routing: undefined,
+    provider: "disabled",
+  },
+});
+export function modelProfiles(
+  config: ModelConfig,
+  manifest?: GenerationRoutingManifest,
+) {
+  const routed = config.generation.routing?.enabled;
+  if (routed && !manifest)
+    throw new InferenceError("routing_qualification_required", false);
+  const providers = remoteProviders(routed ? legacyConfig(config) : config);
   return {
     embedding:
       config.embedding.provider === "local"
         ? policy.embeddingProfile
         : (providers.embedding?.profile ?? null),
     decision: providers.decision?.profile ?? null,
-    generation: providers.generation?.profile ?? null,
+    generation: routed
+      ? generationRoutingProfile(config.generation.routing!, manifest!)
+      : (providers.generation?.profile ?? null),
   };
 }
 function encrypt(config: ModelConfig, key: string) {
@@ -156,7 +192,10 @@ export class ModelRegistry {
   ) {
     this.config = environmentModels(env);
     this.service.jobProfiles = async (trx) =>
-      modelProfiles((await this.load(trx)).config);
+      modelProfiles(
+        (await this.load(trx)).config,
+        this.env.GENERATION_ROUTING_MANIFEST,
+      );
   }
   canEdit(principal: Principal) {
     return (
@@ -199,6 +238,46 @@ export class ModelRegistry {
     });
     return this.refreshing;
   }
+  private async writeRoutingControl(
+    trx: Knex.Transaction,
+    config: ModelConfig,
+  ) {
+    const manifest = this.env.GENERATION_ROUTING_MANIFEST;
+    const routing = config.generation.routing;
+    await trx("routing_control")
+      .where({ singleton: true })
+      .update({
+        enabled: !!routing?.enabled && !!manifest,
+        dailyMicros: manifest?.limits.maxInstallationDailyMicros ?? 0,
+        accountDailyMicros: manifest?.limits.maxAccountDailyMicros ?? 0,
+        manifestKey: manifest
+          ? generationRoutingManifestKey(manifest)
+          : "0".repeat(64),
+        revokedPolicyRevisions: JSON.stringify(
+          manifest?.revokedPolicyRevisions ?? [],
+        ),
+        providerKeys: JSON.stringify(
+          Object.fromEntries(
+            (["deepinfra", "minimax"] as const).flatMap((provider) => {
+              const key =
+                provider === "deepinfra"
+                  ? this.env.DEEPINFRA_API_KEY
+                  : this.env.MINIMAX_API_KEY;
+              return key?.trim()
+                ? [[provider, generationRoutingCredentialKey(provider, key)]]
+                : [];
+            }),
+          ),
+        ),
+      });
+  }
+  /** API owner publication only. Worker refresh never overwrites desired control. */
+  async publishRouting() {
+    await this.db.transaction(async (trx) => {
+      await trx.raw("SELECT pg_advisory_xact_lock(68142019)");
+      await this.writeRoutingControl(trx, (await this.load(trx)).config);
+    });
+  }
   private async apply() {
     const { config, version } = await this.load();
     const fingerprint = JSON.stringify(config);
@@ -206,7 +285,34 @@ export class ModelRegistry {
       this.version = version;
       return;
     }
-    const providers = remoteProviders(config);
+    const routed = config.generation.routing?.enabled;
+    const providers = remoteProviders(routed ? legacyConfig(config) : config);
+    if (routed) {
+      const manifest = this.env.GENERATION_ROUTING_MANIFEST;
+      if (!manifest)
+        throw new InferenceError("routing_qualification_required", false);
+      providers.generation = createRoutedGenerationProvider(this.db, {
+        policy: config.generation.routing!,
+        manifest,
+        credentials: {
+          deepinfra: this.env.DEEPINFRA_API_KEY,
+          minimax: this.env.MINIMAX_API_KEY,
+        },
+        current: async () => {
+          const desired = (await this.load()).config.generation.routing;
+          const control = await this.db("routing_control")
+            .where({ singleton: true })
+            .first();
+          if (
+            !desired ||
+            !control?.enabled ||
+            control.manifestKey !== generationRoutingManifestKey(manifest)
+          )
+            throw new InferenceError("routing_policy_revoked", false);
+          return { policy: desired, manifest };
+        },
+      });
+    }
     if (config.embedding.provider === "local") {
       this.local ??= createLocalEmbedder(this.env.EMBEDDING_CACHE).catch(
         (error) => {
@@ -247,7 +353,7 @@ export class ModelRegistry {
       version: this.version,
       config,
       credentials,
-      profiles: modelProfiles(config),
+      profiles: modelProfiles(config, this.env.GENERATION_ROUTING_MANIFEST),
     };
   }
   async save(
@@ -270,7 +376,41 @@ export class ModelRegistry {
             "Model settings changed; reload before saving",
             409,
           );
-        const config = structuredClone(input.config);
+        const config = modelConfigSchema.parse(input.config);
+        // Older clients omitting the new field cannot silently disable routing.
+        config.generation.routing ??= previous.config.generation.routing;
+        const priorPolicy =
+          previous.config.generation.routing ??
+          generationRoutingPolicySchema.parse({});
+        const requestedPolicy = config.generation.routing;
+        const routingChanged =
+          requestedPolicy !== undefined &&
+          JSON.stringify({ ...requestedPolicy, revision: 0 }) !==
+            JSON.stringify({ ...priorPolicy, revision: 0 });
+        if (requestedPolicy) {
+          config.generation.routing = {
+            ...requestedPolicy,
+            revision: priorPolicy.revision + (routingChanged ? 1 : 0),
+          };
+          const policy = config.generation.routing;
+          const manifest = this.env.GENERATION_ROUTING_MANIFEST;
+          if (
+            policy.enabled &&
+            (!manifest ||
+              manifest.revokedPolicyRevisions.includes(policy.revision) ||
+              !manifest.qualifications.some(
+                (entry) =>
+                  entry.approved &&
+                  entry.qualified &&
+                  entry.policyRevision === policy.revision,
+              ))
+          )
+            throw new GroveError(
+              "routing_qualification_required",
+              "Qualify the routing policy before enabling it",
+              422,
+            );
+        }
         for (const role of roles) {
           if (input.clearKeys.includes(role)) config[role].apiKey = "";
           else if (!config[role].apiKey) {
@@ -285,7 +425,10 @@ export class ModelRegistry {
             config[role].apiKey = previous.config[role].apiKey;
           }
         }
-        const profiles = modelProfiles(config);
+        const profiles = modelProfiles(
+          config,
+          this.env.GENERATION_ROUTING_MANIFEST,
+        );
         if (profiles.embedding)
           await trx("embedding_profiles")
             .insert({
@@ -305,14 +448,30 @@ export class ModelRegistry {
           .onConflict("singleton")
           .merge(["version", "encrypted", "updatedAt"]);
         if (
-          JSON.stringify(modelProfiles(previous.config)) !==
-          JSON.stringify(profiles)
+          config.generation.routing &&
+          (routingChanged || !previous.config.generation.routing)
+        )
+          await trx("routing_policy_revisions").insert({
+            configurationVersion: previous.version + 1,
+            actorFingerprint: createHash("sha256")
+              .update(principal.subject)
+              .digest("hex"),
+            policy: JSON.stringify(config.generation.routing),
+          });
+        if (
+          JSON.stringify(
+            modelProfiles(
+              previous.config,
+              this.env.GENERATION_ROUTING_MANIFEST,
+            ),
+          ) !== JSON.stringify(profiles)
         )
           await trx.raw("SELECT grove_reprocess(?, ?, ?)", [
             profiles.embedding,
             profiles.decision,
             profiles.generation,
           ]);
+        await this.writeRoutingControl(trx, config);
       },
       true,
     );

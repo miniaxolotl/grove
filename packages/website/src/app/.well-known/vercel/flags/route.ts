@@ -4,7 +4,7 @@ import {
   billingEnabled,
   billingMonthlyUsd,
   billingYearlyUsd,
-  miniMaxTtsEnabled,
+  miMoTtsEnabled,
 } from "@/lib/flags";
 
 export const GET = createFlagsDiscoveryEndpoint(() =>
@@ -12,6 +12,6 @@ export const GET = createFlagsDiscoveryEndpoint(() =>
     billingEnabled,
     billingMonthlyUsd,
     billingYearlyUsd,
-    miniMaxTtsEnabled,
+    miMoTtsEnabled,
   }),
 );

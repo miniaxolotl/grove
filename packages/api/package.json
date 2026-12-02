@@ -42,7 +42,7 @@
     "sharp": "0.35.5",
     "stripe": "23.0.1",
     "svix": "^1.80.0",
-    "zod": "~4.1.8"
+    "zod": "~4.6.7"
   },
   "devDependencies": {
     "@lib/ai": "workspace:*",

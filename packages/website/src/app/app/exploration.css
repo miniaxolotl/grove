@@ -705,17 +705,17 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 24px;
-  min-height: 24px;
+  min-width: 32px;
+  min-height: 32px;
   margin-left: 5px;
   padding: 0 5px;
   background: var(--color-paper);
   border: 1px solid var(--color-line);
   border-radius: 4px;
   color: var(--color-forest);
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 600;
-  vertical-align: 2px;
+  vertical-align: baseline;
 }
 .ask-citation:hover {
   background: var(--color-sage);
@@ -728,6 +728,16 @@
 .ask-answer-note {
   margin-top: 16px;
 }
+.ask-work-status {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 8px;
+  min-height: 72px;
+}
+.ask-work-status > button {
+  flex-shrink: 0;
+}
 .ask-error {
   color: #833323;
   font-size: 13px;
@@ -735,13 +745,16 @@
 .ask-sources {
   margin-top: 20px;
 }
+.ask-sources + .ask-sources {
+  margin-top: 2px;
+}
 .ask-sources summary {
   display: flex;
   gap: 7px;
   align-items: center;
   min-height: 36px;
   width: fit-content;
-  font-size: 11px;
+  font-size: 12px;
   cursor: pointer;
   color: var(--color-muted);
 }
@@ -758,7 +771,8 @@
 .ask-source-list li + li {
   border-top: 1px solid var(--color-line);
 }
-.ask-source-list li > button {
+.ask-source-list li > button,
+.ask-source-list li > a {
   display: flex;
   text-align: left;
   align-items: start;
@@ -768,19 +782,24 @@
   border-radius: 6px;
   overflow-wrap: anywhere;
 }
-.ask-source-list li > button:hover {
+.ask-source-list li > button:hover,
+.ask-source-list li > a:hover {
   background: var(--color-paper);
 }
-.ask-source-list li > button:focus-visible {
+.ask-source-list li > button:focus-visible,
+.ask-source-list li > a:focus-visible {
   outline-offset: -2px;
 }
 .source-number {
-  font-size: 10px;
+  font-size: 11px;
   color: var(--color-muted);
   margin-top: 3px;
-  min-width: 12px;
+  min-width: 40px;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
-.ask-source-list button > span:nth-child(2) {
+.ask-source-list button > span:nth-child(2),
+.ask-source-list a > span:nth-child(2) {
   flex: 1;
   min-width: 0;
 }
@@ -795,11 +814,17 @@
   font-size: 12px;
   line-height: 1.8;
 }
+.ask-sources .ask-source-list p {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
 .ask-source-list small {
   display: block;
   margin-top: 8px;
   color: var(--color-muted);
-  font-size: 10px;
+  font-size: 11px;
 }
 .ask-source-list svg {
   flex-shrink: 0;

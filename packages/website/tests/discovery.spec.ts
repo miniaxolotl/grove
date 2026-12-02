@@ -10,6 +10,34 @@ const references = [
   ["hosted-chat", "ChatGPT", "OAuth"],
 ] as const;
 
+for (const width of [1440, 320])
+  test(`Ask retention disclosure stays readable at ${width}px`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    expect((await page.goto("/privacy"))?.status()).toBe(200);
+    const disclosure = page
+      .getByRole("listitem")
+      .filter({ hasText: "saved chats keep their questions" });
+    await disclosure.scrollIntoViewIfNeeded();
+    await expect(disclosure).toBeVisible();
+    await expect(disclosure).toContainText(
+      "Requests expire within 15 minutes.",
+    );
+    await expect(disclosure).toContainText("expiry schedules cleanup");
+    await expect(disclosure).toContainText(
+      "Stopping a request cannot recall text already sent to a provider.",
+    );
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({
+      path: info.outputPath(`ask-retention-${width}.png`),
+    });
+  });
+
 test.describe("public reference documents", () => {
   test.use({ javaScriptEnabled: false });
   for (const [slug, heading, content] of references) {

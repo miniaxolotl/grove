@@ -53,6 +53,7 @@
     "./jobs": "./src/jobs.ts",
     "./conversations": "./src/conversations.ts",
     "./ask-tools": "./src/ask-tools.ts",
+    "./ask-effort": "./src/ask-effort.ts",
     "./agent-media": "./src/agent-media.ts",
     "./conversation-history": "./src/conversation-history.ts",
     "./relationships": "./src/relationships.ts",
@@ -71,7 +72,7 @@
     "micromark-extension-gfm": "3.0.0",
     "harper.js": "3.2.0",
     "hunspell-asm": "4.0.2",
-    "zod": "~4.1.8"
+    "zod": "~4.6.7"
   },
   "devDependencies": {
     "@lib/eslint-config": "workspace:*",

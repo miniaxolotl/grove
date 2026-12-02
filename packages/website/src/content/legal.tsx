@@ -63,6 +63,15 @@ export const privacy: LegalDocument = {
               and numerical embeddings.
             </li>
             <li>
+              <strong>Ask Grove:</strong> saved chats keep their questions and
+              replies as conversation history. Answers requested outside a saved
+              chat use encrypted temporary storage for the question and result.
+              Requests expire within 15 minutes. The question clears when work
+              finishes; cancellation clears both, and expiry schedules cleanup.
+              Exact generated answers may also be cached for up to five minutes.
+              Stopping a request cannot recall text already sent to a provider.
+            </li>
+            <li>
               <strong>Connections:</strong> agent/client names, approved scopes,
               access grants, API-key records and protected credential material,
               revocations, and connection activity needed to operate and secure

@@ -1,4 +1,9 @@
 import { z } from "zod";
+import { generationRoutingPolicySchema } from "./model-routing.ts";
+import { askEffortSchema } from "./ask-effort.ts";
+export * from "./ask-effort.ts";
+export * from "./model-routing.ts";
+export * from "./routing-ledger.ts";
 
 export const topics = [
   "architecture",
@@ -118,10 +123,12 @@ export type Enrichment = {
 
 export const askSchema = z
   .object({
+    operationId: z.uuid().optional(),
     query: z.string().trim().min(1).max(1000),
     projectId: z.uuid().nullable().optional(),
     includePersonal: z.boolean().default(true),
     mode: z.enum(["answer", "search"]).default("answer"),
+    effort: askEffortSchema.optional(),
     previousQuestions: z
       .array(z.string().trim().min(1).max(1000))
       .max(4)
@@ -144,6 +151,21 @@ export const answerSchema = z
   })
   .strict();
 export type AskRequest = z.infer<typeof askSchema>;
+export type AskWork = {
+  id: string;
+  status:
+    | "queued"
+    | "processing"
+    | "backoff"
+    | "recovering"
+    | "uncertain"
+    | "completed"
+    | "failed"
+    | "cancelled"
+    | "expired";
+  result: AskResult | null;
+  expiresAt: string;
+};
 export type AskResult = {
   retrieval?: import("./contracts.ts").RetrievalDiagnostic;
   usage?: import("./billing.ts").ActionUsageReceipt;
@@ -198,6 +220,7 @@ export const generationConfigSchema = z
     outputFormat: z.enum(["tool", "json-schema", "json"]).default("tool"),
     reasoningEffort: z.enum(["low", "medium", "high", "omit"]).default("low"),
     maxOutputTokens: z.number().int().min(256).max(16384).default(4096),
+    routing: generationRoutingPolicySchema.optional(),
   })
   .strict();
 export const modelConfigSchema = z
@@ -233,7 +256,11 @@ export type ModelSettings = {
   credentials: Record<ModelRole, boolean>;
   profiles: Record<ModelRole, string | null>;
 };
-export type Usage = { inputTokens: number; outputTokens: number };
+export type Usage = {
+  inputTokens: number;
+  outputTokens: number;
+  reasoningTokens?: number;
+};
 export const modelUpdateSchema = z
   .object({
     expectedVersion: z.number().int().min(0),

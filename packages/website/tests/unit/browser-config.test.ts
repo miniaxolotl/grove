@@ -49,8 +49,21 @@ test("browser routes use named fixture roles, unique readiness and separate unit
   assert.equal(qualification.use?.browserName, "webkit");
   assert.deepEqual(
     qualification.projects?.map((project) => project.name),
-    ["workspace", "dashboard", "connections", "public-sharing"],
+    ["ask-reuse", "workspace", "dashboard", "connections", "public-sharing"],
   );
+});
+
+test("canonical WebKit runs every Ask reuse case once without broadening other dashboard selectors", () => {
+  const reuse = qualification.projects?.find(
+    (project) => project.name === "ask-reuse",
+  );
+  assert.equal(reuse?.testMatch, "ask-reuse.spec.ts");
+  assert.equal(reuse.grep, undefined);
+  const dashboard = qualification.projects?.find(
+    (project) => project.name === "dashboard",
+  );
+  assert.ok(Array.isArray(dashboard?.testIgnore));
+  assert.ok(dashboard.testIgnore.includes("**/ask-reuse.spec.ts"));
 });
 
 test("canonical WebKit retains the complete public-reader qualification without dashboard duplication", () => {

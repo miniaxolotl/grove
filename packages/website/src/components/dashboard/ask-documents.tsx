@@ -11,11 +11,13 @@ import { ImportNotesPanel } from "./import-notes-button";
 import "./ask-documents.css";
 
 export function AskDocuments({
+  regionId,
   conversationId,
   ensureChat,
   disabled,
   onState,
 }: {
+  regionId?: string;
   conversationId?: string;
   ensureChat: () => Promise<string>;
   disabled: boolean;
@@ -48,9 +50,13 @@ export function AskDocuments({
     (!!conversationId && (!query.data || !!query.error)) ||
     uploadPending ||
     list.some((d) => d.status !== "ready");
+  const preparing =
+    busy ||
+    (!!conversationId && query.isPending) ||
+    list.some((d) => d.status === "pending");
   useEffect(() => {
-    onState({ busy, blocked, count: list.length });
-  }, [onState, busy, blocked, list.length]);
+    onState({ busy: preparing, blocked, count: list.length });
+  }, [onState, preparing, blocked, list.length]);
   useEffect(() => () => controller.current?.abort(), []);
   const previousChat = useRef(conversationId);
   useEffect(() => {
@@ -200,6 +206,9 @@ export function AskDocuments({
   return (
     <div
       className="ask-documents"
+      id={regionId}
+      tabIndex={-1}
+      aria-label="Documents and upload status"
       onDragOver={(e) => {
         if (!disabled) e.preventDefault();
       }}
@@ -264,7 +273,9 @@ export function AskDocuments({
                   {doc.status === "pending"
                     ? "Reading…"
                     : doc.status === "failed"
-                      ? "Could not read this file. Remove it to continue."
+                      ? doc.retryable
+                        ? "Could not read this file. Retry or remove it to continue."
+                        : "Could not read this file. Remove it to continue."
                       : doc.pages && /\.pdf$/i.test(doc.filename)
                         ? `${doc.pages} page${doc.pages === 1 ? "" : "s"}`
                         : "Ready"}

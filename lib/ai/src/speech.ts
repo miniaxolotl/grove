@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { speechLimits } from "@lib/shared/speech";
-import { InferenceError } from "./index.ts";
+import { httpFailure, InferenceError } from "./failures.ts";
 import type { SpeechVoiceId } from "@lib/shared/speech-voices";
 
 export interface SpeechSynthesis {
   profile: string;
+  maximumTextLength?: number;
   sampleId?: string;
   available?(): Promise<boolean>;
   synthesize(text: string, signal: AbortSignal): Promise<Buffer>;
@@ -42,17 +43,7 @@ async function requestSpeech(
         "content-type": contentType,
       },
     });
-    if (!response.ok) {
-      await response.body?.cancel();
-      throw new InferenceError(
-        response.status === 429
-          ? "provider_rate_limited"
-          : response.status === 401 || response.status === 403
-            ? "provider_authentication"
-            : "provider_unavailable",
-        response.status === 429 || response.status >= 500,
-      );
-    }
+    if (!response.ok) throw await httpFailure(response);
     const reader = response.body?.getReader();
     if (!reader) throw new InferenceError("provider_empty_response");
     const bytes = Buffer.allocUnsafe(maximum);
@@ -81,6 +72,78 @@ async function requestSpeech(
       signal.aborted ? "provider_timeout" : "provider_invalid_response",
     );
   }
+}
+
+// A distinct voice identity, never a replacement for a saved MiniMax voice.
+// Public endpoint schema: GET /models/XiaomiMiMo/MiMo-V2.5-tts-voicedesign.
+export const miMoNarrationDescription =
+  "An adult narrator with a warm, clear, even voice. Read at a steady conversational pace without dramatic delivery.";
+export function createMiMoSpeech(
+  config: Transport & { baseUrl?: string },
+): SpeechSynthesis {
+  const base = (config.baseUrl ?? "https://api.deepinfra.com").replace(
+    /\/+$/,
+    "",
+  );
+  const settings = {
+    voice: miMoNarrationDescription,
+    output_format: "mp3",
+    stream: false,
+    service_tier: "default",
+    fail_fast: true,
+  };
+  return {
+    maximumTextLength: 1000,
+    profile: createHash("sha256")
+      .update(
+        JSON.stringify([
+          base,
+          "XiaomiMiMo/MiMo-V2.5-tts-voicedesign",
+          settings,
+          config.apiKey,
+          "mimo-speech-v1",
+        ]),
+      )
+      .digest("hex"),
+    async synthesize(text, signal) {
+      signal.throwIfAborted();
+      if (!text.trim() || Array.from(text).length > 1000)
+        throw new InferenceError("speech_text_limit", false);
+      const { bytes, mime } = await requestSpeech(
+        config,
+        `${base}/v1/inference/XiaomiMiMo/MiMo-V2.5-tts-voicedesign`,
+        JSON.stringify({ text, ...settings }),
+        signal,
+        Math.ceil((speechLimits.audioBytes * 4) / 3) + 65536,
+      );
+      try {
+        const result = JSON.parse(bytes.toString("utf8"));
+        if (
+          mime !== "application/json" ||
+          result.output_format !== "mp3" ||
+          result.inference_status?.status !== "succeeded" ||
+          typeof result.audio !== "string"
+        )
+          throw new Error();
+        // The native API returns base64/data URLs, never fetch a remote audio URL.
+        const encoded = result.audio.replace(
+          /^data:audio\/(mpeg|mp3);base64,/,
+          "",
+        );
+        if (
+          !encoded ||
+          encoded.length % 4 !== 0 ||
+          !/^[A-Za-z0-9+/]*={0,2}$/.test(encoded)
+        )
+          throw new Error();
+        const audio = Buffer.from(encoded, "base64");
+        if (audio.toString("base64") !== encoded) throw new Error();
+        return validateMp3(audio);
+      } catch {
+        throw new InferenceError("provider_invalid_audio", false);
+      }
+    },
+  };
 }
 function validateMp3(bytes: Buffer) {
   if (

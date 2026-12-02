@@ -35,13 +35,19 @@ export const notebookSummaryPrompt = `Summarize the notebook's actual subject in
 
 type Frame = { path: string; reduce?: boolean };
 type Node = {
+  routingIdentity?: string | null;
   fingerprint: string;
   content: NotebookSummary;
   evidence: SummaryEvidence[];
   examined: number;
   expiresAt: Date | null;
 };
-type Work = { contentVersion: number; stack: Frame[]; expiresAt: Date | null };
+type Work = {
+  contentVersion: number;
+  stack: Frame[];
+  expiresAt: Date | null;
+  routingIdentity?: string | null;
+};
 export type SummaryJob = {
   id: string;
   accountId: string;
@@ -160,6 +166,7 @@ async function owned(
   }
   if (
     !account?.notebookSummariesEnabled ||
+    account.adminSuspended ||
     !project ||
     !committed ||
     committed !== providers.generation?.profile ||
@@ -229,6 +236,17 @@ export async function runNotebookSummary(
           .min("expiresAt as expiresAt")
           .first()) as unknown as { expiresAt: Date | null };
         work = {
+          routingIdentity:
+            work?.routingIdentity ??
+            (providers.generation?.cacheIdentity
+              ? (
+                  await trx("notebook_summary_nodes")
+                    .where(key(job))
+                    .whereNotNull("routingIdentity")
+                    .first("routingIdentity")
+                )?.routingIdentity
+              : null) ??
+            null,
           contentVersion: state.project.contentVersion,
           stack: [{ path: "" }],
           expiresAt: expiry.expiresAt,
@@ -236,7 +254,7 @@ export async function runNotebookSummary(
         await trx("notebook_summary_work")
           .insert({ ...key(job), ...work, stack: JSON.stringify(work.stack) })
           .onConflict(["accountId", "projectId", "profile"])
-          .merge(["contentVersion", "stack", "expiresAt"]);
+          .merge(["contentVersion", "stack", "expiresAt", "routingIdentity"]);
       }
       const frame = work.stack.at(-1)!;
       const cached = await trx<Node>("notebook_summary_nodes")
@@ -323,6 +341,54 @@ export async function runNotebookSummary(
       return { work, frame, sources, examined, fingerprint, expiresAt, cached };
     });
     if (!input) return true;
+    const operationId = `summary:${job.id}:${input.work.contentVersion}`;
+    const identity = await providers.generation!.cacheIdentity?.(
+      job.accountId,
+      operationId,
+      "notebook_summary",
+    );
+    if (identity && identity !== input.work.routingIdentity) {
+      await tenant(db, job.accountId, async (trx) => {
+        const state = await owned(trx, job, providers, resolveProfiles);
+        if (
+          !state ||
+          state.project.contentVersion !== input.work.contentVersion
+        )
+          return;
+        await trx("notebook_summary_nodes").where(key(job)).delete();
+        await trx("notebook_summary_work")
+          .where(key(job))
+          .update({
+            routingIdentity: identity,
+            stack: JSON.stringify([{ path: "" }]),
+          });
+        await resume(trx, job);
+      });
+      return true;
+    }
+    const guard = async () => {
+      const valid = await tenant(db, job.accountId, async (trx) => {
+        signal?.throwIfAborted();
+        const state = await owned(trx, job, providers, resolveProfiles);
+        if (
+          !state ||
+          state.project.contentVersion !== input.work.contentVersion ||
+          (input.work.expiresAt && new Date(input.work.expiresAt) <= new Date())
+        )
+          return false;
+        const originals = await active(trx, job.scope.projectId!).whereIn(
+          "id",
+          input.sources.map((source) => source.id),
+        );
+        return input.sources.every((source) =>
+          originals.some(
+            (original) =>
+              original.id === source.id && original.version === source.version,
+          ),
+        );
+      });
+      if (!valid) throw new InferenceError("summary_source_changed", false);
+    };
     const content =
       input.cached?.content ??
       (input.sources.length
@@ -337,7 +403,28 @@ export async function runNotebookSummary(
                   notebookSummarySchema,
                   notebookSummaryPrompt,
                   input.sources,
-                  { ...options, signal },
+                  {
+                    ...options,
+                    signal,
+                    routing: {
+                      accountId: job.accountId,
+                      operationId,
+                      operationKind: "notebook_summary",
+                      task: "summary",
+                      complexity:
+                        input.frame.reduce || input.sources.length > 1
+                          ? "complex"
+                          : "standard",
+                      stageKey: `${input.frame.reduce ? "reduce" : "leaf"}:${hash(input.frame.path)}`,
+                    },
+                    beforeAttempt: guard,
+                    validateGeneration: (value) => {
+                      evidenceOf(
+                        notebookSummarySchema.parse(value),
+                        input.sources,
+                      );
+                    },
+                  },
                 ),
             ),
           )
@@ -361,6 +448,7 @@ export async function runNotebookSummary(
       ]);
       evidenceOf(content, originals);
       const node: Node = {
+        routingIdentity: identity ?? null,
         content,
         evidence,
         fingerprint: input.fingerprint,

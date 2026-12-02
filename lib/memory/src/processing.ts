@@ -481,16 +481,20 @@ export async function budgetedInference<T>(
   limit: number,
   run: (options: InferenceOptions) => Promise<T>,
 ) {
-  const invoke = async () => {
+  const admitAttempt = async () => {
     await beforePaidWork();
     const allowed = await tenant(db, accountId, (trx) =>
       reserve(db, trx, accountId, role, limit),
     );
     if (!allowed) throw new InferenceError("inference_budget");
+  };
+  const invoke = async () => {
+    await admitAttempt();
     let usage: Usage = { inputTokens: 0, outputTokens: 0 };
     try {
       return await run({
         signal: databaseSignal(),
+        onAdditionalAttempt: admitAttempt,
         onUsage: (value) => {
           usage = value;
         },
@@ -734,7 +738,9 @@ export async function runProcessingJob(
       },
     };
     const sources = input.rows.map(source);
+    const operationId = `processing:${job.id}:${job.version ?? input.contentVersion}`;
     const guard = async (trx: Knex.Transaction) => {
+      await trx.raw("SELECT pg_advisory_xact_lock_shared(68142019)");
       const account = await trx("accounts")
         .where({ id: job.accountId, status: "active" })
         .forShare()
@@ -747,18 +753,32 @@ export async function runProcessingJob(
         )
         .forShare()
         .first("id");
-      const memory = await eligible(trx)
-        .findById(job.memoryId!)
-        .where({ version: job.version! })
-        .select("id")
-        .forShare();
+      const memory = job.memoryId
+        ? await eligible(trx)
+            .findById(job.memoryId)
+            .where({ version: job.version! })
+            .select("id")
+            .forShare()
+        : true;
+      const profiles = await resolveProfiles?.(trx);
+      const providerProfile =
+        role === "generation"
+          ? providers.generation?.profile
+          : role === "embedding"
+            ? providers.embedding?.profile
+            : providers.decision?.profile;
       if (
         !account ||
+        account.adminSuspended ||
         !owned ||
         !memory ||
-        !processingEnabled(account, job.kind, job.scope)
+        !processingEnabled(account, job.kind, job.scope) ||
+        (profiles && profiles[role] !== providerProfile) ||
+        (job.kind === "brief" &&
+          (account.contentVersion !== input.contentVersion ||
+            !(await validSources(trx, sources, job.scope!))))
       )
-        throw new InferenceError("processing_stale");
+        throw new InferenceError("processing_stale", false);
     };
     const noteWork = async <T>(
       feature: "document_embedding" | "classification" | "organization",
@@ -920,6 +940,10 @@ export async function runProcessingJob(
         "organization",
         [
           job.profile,
+          (await providers.generation!.cacheIdentity?.(
+            job.accountId,
+            operationId,
+          )) ?? job.profile,
           instructions,
           {
             content: sources[0].content,
@@ -933,7 +957,16 @@ export async function runProcessingJob(
             organizationSchema,
             instructions,
             sources,
-            options,
+            {
+              ...options,
+              routing: {
+                accountId: job.accountId,
+                operationId,
+                task: "title_tags",
+                complexity: "simple",
+              },
+              beforeAttempt: () => tenant(db, job.accountId, guard),
+            },
           ),
       );
     } else {
@@ -946,7 +979,31 @@ export async function runProcessingJob(
                 briefContentSchema,
                 `${job.scope!.taskId ? "Create a task handoff with Goal, Completed work, Verification, Blockers, Next steps." : job.scope!.projectId ? "Create a project brief covering purpose, architecture, decisions, conventions and recorded open work." : "Create a compact personal profile of explicitly stated preferences and stable facts."} Omit sections lacking evidence. Each statement must cite supplied source IDs and exact versions. Keep the entire brief under 3000 characters.`,
                 sources,
-                { ...options, signal },
+                {
+                  ...options,
+                  signal,
+                  routing: {
+                    accountId: job.accountId,
+                    operationId,
+                    task: "summary",
+                    complexity: "standard",
+                  },
+                  beforeAttempt: () => tenant(db, job.accountId, guard),
+                  onAdditionalAttempt: async () => {
+                    if (
+                      !(await tenant(db, job.accountId, (trx) =>
+                        reserve(
+                          db,
+                          trx,
+                          job.accountId,
+                          "generation",
+                          dailyLimit,
+                        ),
+                      ))
+                    )
+                      throw new InferenceError("inference_budget", false);
+                  },
+                },
               ),
             lease.signal,
           )

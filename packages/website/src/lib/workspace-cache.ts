@@ -507,6 +507,18 @@ export class WorkspaceCache {
   fetch<T>(path: string, body?: unknown, signal?: AbortSignal): Promise<T> {
     return this.observe(this.resource<T>(path, body), signal);
   }
+  /** Explicit access checks bypass snapshots without cancelling other readers. */
+  readFresh<T>(path: string, signal?: AbortSignal): Promise<T> {
+    return this.read<T>(
+      path,
+      undefined,
+      AbortSignal.any([
+        this.lifetime.signal,
+        AbortSignal.timeout(15_000),
+        ...(signal ? [signal] : []),
+      ]),
+    );
+  }
   fetchNote(id: string, signal?: AbortSignal) {
     return this.observe(this.note(id), signal);
   }

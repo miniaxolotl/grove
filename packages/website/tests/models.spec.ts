@@ -1,7 +1,11 @@
 import { fixturePath, catalogResponse } from "./fixtures/notebook-catalog";
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "@playwright/test";
-import { modelConfigSchema, type ModelSettings } from "@lib/shared/models";
+import {
+  modelConfigSchema,
+  generationRoutingPolicySchema,
+  type ModelSettings,
+} from "@lib/shared/models";
 import { preferencesFor } from "@lib/shared/preferences";
 
 const base = `http://127.0.0.1:${process.env.DASHBOARD_TEST_PORT || 3101}`;
@@ -613,6 +617,15 @@ for (const editable of [true, false])
     };
     let saved = false;
     let attempts = 0;
+    const routing = generationRoutingPolicySchema.parse({});
+    routing.candidates[1] = {
+      ...routing.candidates[1],
+      defaultEffort: "medium",
+      maximumEffort: "high",
+      allowEffortIncrease: true,
+      overrides: [{ task: "ask_answer", effort: "low" }],
+    };
+    settings.config.generation.routing = routing;
     await page.route("**/api/grove/**", async (route) => {
       const path = fixturePath(route.request().url());
       let data: unknown = settings;
@@ -635,6 +648,7 @@ for (const editable of [true, false])
         const body = route.request().postDataJSON();
         expect(body.expectedVersion).toBe(1);
         expect(body.config.embedding.apiKey).toBe("new-secret-fixture");
+        expect(body.config.generation.routing).toEqual(routing);
         if (++attempts === 1) {
           await route.fulfill({
             status: 503,
@@ -677,6 +691,9 @@ for (const editable of [true, false])
       await expect(
         page.getByRole("heading", { name: "Model providers" }),
       ).toBeVisible();
+      await expect(
+        page.getByRole("combobox", { name: /effort|reasoning/i }),
+      ).toHaveCount(0);
       await expect(page.getByLabel("Dimensions", { exact: true })).toBeHidden();
       await page
         .locator("summary")
@@ -750,6 +767,24 @@ for (const editable of [true, false])
       await expect(
         page.getByText(/Qwen|MiniMax|embedding|dimensions/i),
       ).toHaveCount(0);
+      await page.goto(`${base}/app/settings/models/providers`);
+      await expect(
+        page.getByRole("heading", { name: "AI & search", exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Model providers", exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByText(
+          /Qwen|MiniMax|Llama|HY4|Inkling|routing|reasoning|tokens|installation administrators/i,
+        ),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("checkbox", {
+          name: "Answers and writing",
+          exact: true,
+        }),
+      ).toBeVisible();
     }
     for (const width of [1440, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });

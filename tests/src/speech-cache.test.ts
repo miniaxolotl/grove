@@ -43,8 +43,8 @@ const providers = {
         return bytes;
       },
     },
-    willow: {
-      profile: "speech-cache-willow",
+    mimo: {
+      profile: "speech-cache-mimo",
       async available() {
         return alternateEnabled;
       },
@@ -401,7 +401,7 @@ test("alternate flag controls discovery, cached reads and new requests independe
   const first = await jobs.enqueue(principal, note.id, {
     id: randomUUID(),
     version: note.version,
-    voiceId: "willow",
+    voiceId: "mimo",
   });
   await runTask(
     worker,
@@ -414,8 +414,7 @@ test("alternate flag controls discovery, cached reads and new requests independe
   try {
     const description = await jobs.describe();
     assert.equal(
-      description.speechVoices.find((voice) => voice.id === "willow")
-        ?.available,
+      description.speechVoices.find((voice) => voice.id === "mimo")?.available,
       false,
     );
     assert.equal(
@@ -427,7 +426,7 @@ test("alternate flag controls discovery, cached reads and new requests independe
       jobs.enqueue(principal, note.id, {
         id: randomUUID(),
         version: note.version,
-        voiceId: "willow",
+        voiceId: "mimo",
       }),
     );
     assert.equal((await jobs.get(principal, first.id)).playable, false);
@@ -438,7 +437,7 @@ test("alternate flag controls discovery, cached reads and new requests independe
   const reused = await jobs.enqueue(principal, note.id, {
     id: randomUUID(),
     version: note.version,
-    voiceId: "willow",
+    voiceId: "mimo",
   });
   assert.equal(reused.status, "succeeded");
   assert.equal((await jobs.audio(principal, reused.id)).key, audio.key);
@@ -451,15 +450,15 @@ test("worker rechecks alternate flag before dispatch and after held inference", 
     const task = await jobs.enqueue(principal, note.id, {
       id: randomUUID(),
       version: note.version,
-      voiceId: "willow",
+      voiceId: "mimo",
     });
     const before = calls;
     const gated = {
       ...providers,
       synthesis: {
         ...providers.synthesis,
-        willow: {
-          ...providers.synthesis.willow,
+        mimo: {
+          ...providers.synthesis.mimo,
           async synthesize() {
             calls++;
             alternateEnabled = false;
@@ -493,8 +492,8 @@ test("flag evaluation failures deny alternates without affecting Reed or disclos
     ...providers,
     synthesis: {
       ...providers.synthesis,
-      willow: {
-        ...providers.synthesis.willow,
+      mimo: {
+        ...providers.synthesis.mimo,
         async available(): Promise<boolean> {
           throw new Error("private_flag_diagnostic");
         },
@@ -504,7 +503,7 @@ test("flag evaluation failures deny alternates without affecting Reed or disclos
   const failed = new SpeechJobs(service, unavailable, store);
   const description = await failed.describe();
   assert.equal(
-    description.speechVoices.find((voice) => voice.id === "willow")?.available,
+    description.speechVoices.find((voice) => voice.id === "mimo")?.available,
     false,
   );
   assert.equal(
@@ -515,7 +514,7 @@ test("flag evaluation failures deny alternates without affecting Reed or disclos
     failed.enqueue(principal, note.id, {
       id: randomUUID(),
       version: note.version,
-      voiceId: "willow",
+      voiceId: "mimo",
     }),
     (error) =>
       error instanceof Error && error.message === "Speech is not configured",

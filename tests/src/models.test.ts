@@ -258,6 +258,59 @@ test("long-note embeddings use bounded passages and reuse unchanged chunks after
   );
 });
 
+test("organization workers pass durable routing metadata, authorization and policy-aware cache identity", async () => {
+  const f = await fixture({ generationOnly: true });
+  await f.service.settings(f.principal, {
+    summariesEnabled: false,
+    classificationEnabled: false,
+    noteConnectionsEnabled: false,
+    notebookConnectionsEnabled: false,
+  });
+  let identity = "policy-one",
+    calls = 0;
+  f.providers.generation!.cacheIdentity = async () => identity;
+  f.providers.generation!.generate = async (
+    schema,
+    _instructions,
+    _sources,
+    options,
+  ) => {
+    calls++;
+    assert.equal(options?.routing?.accountId, f.principal.accountId);
+    assert.equal(options?.routing?.task, "title_tags");
+    assert(options?.routing?.operationId.startsWith("processing:"));
+    assert.equal(typeof options?.beforeAttempt, "function");
+    assert.equal(typeof options?.onAdditionalAttempt, "function");
+    await options!.beforeAttempt!();
+    return schema.parse({ title: identity, tags: [] });
+  };
+  const first = await f.service.remember(
+    f.principal,
+    input("Use concise explanations."),
+  );
+  await f.drain();
+  assert.equal(calls, 1);
+  identity = "policy-two";
+  const second = await f.service.remember(
+    f.principal,
+    input("Use concise explanations."),
+  );
+  await f.drain();
+  assert.equal(
+    calls,
+    2,
+    "new policy results must not reuse an old-policy organization cache",
+  );
+  assert.equal(
+    (await f.service.get(f.principal, first.id)).enrichment?.title,
+    "policy-one",
+  );
+  assert.equal(
+    (await f.service.get(f.principal, second.id)).enrichment?.title,
+    "policy-two",
+  );
+});
+
 test("semantic search and recall find a long note through its final passage", async () => {
   const f = await fixture();
   await f.service.settings(f.principal, {
