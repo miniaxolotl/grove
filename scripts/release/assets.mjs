@@ -249,6 +249,7 @@ export async function publishAssets({
       "Release notes update not confirmed",
     );
   }
+  await assertCurrent();
 }
 
 export function assertCoordinatedBrowserSource(previous, candidate) {

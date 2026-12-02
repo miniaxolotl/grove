@@ -377,6 +377,82 @@ test("an asset inventory read cannot carry stale production authority into an up
   );
 });
 
+for (const during of ["inventory", "download", "final notes read"])
+  test(`publication replay rejects supersession during its ${during}`, async () => {
+    const { publishAssets, downloadsSection } = await helper();
+    const asset = { name: "grove-chrome.zip", bytes: Buffer.from("zip") };
+    const body = `Owner notes\n\n${downloadsSection({ version, assets: [asset] })}\n`;
+    let current = true,
+      reads = 0,
+      downloads = 0;
+    await assert.rejects(
+      publishAssets({
+        version,
+        assets: [asset],
+        assertCurrent: () => assert(current, "superseded"),
+        readRelease: async () => {
+          reads++;
+          if (
+            (during === "inventory" && reads === 2) ||
+            (during === "final notes read" && reads === 3)
+          )
+            current = false;
+          return {
+            body,
+            assets: [
+              {
+                name: asset.name,
+                digest:
+                  during === "download"
+                    ? null
+                    : `sha256:${digest(asset.bytes)}`,
+              },
+            ],
+          };
+        },
+        downloadExisting: async () => {
+          if (++downloads === 2) current = false;
+          return asset.bytes;
+        },
+        upload: () => assert.fail("replay must not upload"),
+        updateBody: () => assert.fail("replay must not edit notes"),
+      }),
+      /superseded/,
+    );
+  });
+
+test("publication rejects supersession during confirmation of an accepted notes write", async () => {
+  const { publishAssets } = await helper();
+  const asset = { name: "grove-chrome.zip", bytes: Buffer.from("zip") };
+  let body = "Owner notes",
+    current = true,
+    edits = 0;
+  await assert.rejects(
+    publishAssets({
+      version,
+      assets: [asset],
+      assertCurrent: () => assert(current, "superseded"),
+      readRelease: async () => {
+        if (edits) current = false;
+        return {
+          body,
+          assets: [
+            { name: asset.name, digest: `sha256:${digest(asset.bytes)}` },
+          ],
+        };
+      },
+      upload: () => assert.fail("verified asset must not upload"),
+      updateBody: async (next) => {
+        edits++;
+        body = next;
+        throw new Error("accepted before disconnect");
+      },
+    }),
+    /superseded/,
+  );
+  assert.equal(edits, 1, "accepted writes must not be blindly repeated");
+});
+
 test("a confirmed notes write is reconciled after transport failure and existing user assets remain untouched", async () => {
   const { publishAssets } = await helper();
   const asset = { name: "grove-chrome.zip", bytes: Buffer.from("zip") };

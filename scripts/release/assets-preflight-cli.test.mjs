@@ -119,7 +119,15 @@ function fixture(options, check) {
           TMPDIR: cwd,
         },
       });
-    check({ execute, state: () => JSON.parse(readFileSync(stateFile)) });
+    check({
+      execute,
+      state: () => JSON.parse(readFileSync(stateFile)),
+      configure: (patch) =>
+        writeFileSync(
+          stateFile,
+          JSON.stringify({ ...JSON.parse(readFileSync(stateFile)), ...patch }),
+        ),
+    });
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }
@@ -207,5 +215,23 @@ test("actual downloads publisher retains exact-byte replay and owner notes", () 
     assert.equal(state().staleWrites ?? 0, 0);
     assert.match(state().body, /^Owner notes/);
     assert.equal((state().body.match(/## Downloads/g) ?? []).length, 1);
+  });
+});
+
+test("actual downloads replay rejects supersession during its final notes read", () => {
+  fixture({}, ({ execute, state, configure }) => {
+    const first = execute([]);
+    assert.equal(first.status, 0, first.stderr);
+    const before = state();
+    configure({
+      // Replay reads preflight, each existing asset, then the final notes.
+      supersedeAtReleaseRead: before.releaseReads + before.assets.length + 2,
+    });
+    const replay = execute([]);
+    assert.equal(replay.status, 1, replay.stderr);
+    assert.match(replay.stderr, /superseded/);
+    assert.equal(state().uploads, before.uploads);
+    assert.equal(state().edits, before.edits);
+    assert.equal(state().staleWrites ?? 0, 0);
   });
 });

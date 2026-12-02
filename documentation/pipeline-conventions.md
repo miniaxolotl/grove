@@ -60,8 +60,9 @@ remain pending. It rechecks the current production ref after remote reads before
 reporting success. Publication repeats those checks, preserves owner notes and keeps
 its existing uncertain-upload reconciliation and immutable-byte contract.
 Each missing-asset upload and release-notes patch rechecks production after its last
-remote conflict read, immediately before the write. These fences are not atomic
-provider locks; uncertain writes still require reconciliation.
+remote conflict read, immediately before the write. Publication also rechecks after
+final verification before reporting success, including no-op replays. These fences
+are not atomic provider locks; uncertain writes still require reconciliation.
 
 Preflight is not a lock or proof of later write permissions. Production publication
 still rebuilds/rechecks artifacts, verifies the migrated schema and rechecks
