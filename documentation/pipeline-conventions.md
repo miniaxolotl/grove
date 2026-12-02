@@ -278,6 +278,14 @@ installed ONNX, pacote and node-gyp consumers. Do not force v8, suppress advisor
 or treat the scoped gate as a clean audit. A full repair needs compatible upstream
 consumer migrations and fresh install, native-runtime and archive qualification.
 
+Workspace overrides apply to this repository's installs and bundled code, not to
+dependencies installed separately from a published package. In particular, the
+OpenCode plugin keeps `@opencode/plugin` external: its pinned 2.0.32 SDK still
+declares older vulnerable glob, cross-spawn and minimatch versions. A successful
+workspace audit or native-host behavior check does not certify that external graph.
+Audit a fresh installed tarball separately before publication; repairing that SDK
+graph needs an explicit upstream or distribution change, not a clean-audit claim.
+
 TypeScript Quality runs `scripts/dependencies/*.test.mjs` after frozen dependency
 installation. The security gate parses YAML and SemVer for every locked copy,
 including quoted keys, prereleases and siblings; unverifiable versions fail.
