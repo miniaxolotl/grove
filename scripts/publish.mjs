@@ -5,6 +5,7 @@ import { createHash } from "node:crypto";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import process from "node:process";
+import { assertCurrentRef, workflowContext } from "./ci/current-ref.mjs";
 import { packArtifact } from "./release/pack.mjs";
 import {
   assertRepository,
@@ -85,6 +86,7 @@ try {
   for (const pkg of pending) {
     if (dryRun) process.stdout.write(`Would publish ${pkg.name}\n`);
     else {
+      assertCurrentRef(workflowContext());
       execFileSync(
         "npm",
         [

@@ -50,5 +50,8 @@ central backlog. Documentation alone authorizes no deployment/provider/data acti
 5. Record what was checked and what remains unverified in the PR. Do not claim
    automated link checks prove there are no semantic gaps.
 
-The documentation workflow validates links on documentation PRs independently of
-the main CI dependency selection. It adds no deployment or publication authority.
+Every main CI run calls the reusable documentation workflow, and `CI Gate` requires
+its success independently of runtime dependency selection. A docs-only PR cannot
+pass the gate while link validation is missing or failed. Standalone workflow events
+retain relevant stacked-PR and manual coverage without duplicating ordinary CI.
+Documentation validation adds no deployment or publication authority.
