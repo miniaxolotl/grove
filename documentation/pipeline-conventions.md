@@ -5,11 +5,11 @@ The standalone website uses npm; the products use their pinned pnpm versions.
 Keep common action pins and workflow
 contracts synchronized when updating them.
 
-| File          | Name           | Responsibility                                                                       |
-| ------------- | -------------- | ------------------------------------------------------------------------------------ |
-| `ci.yml`      | CI             | Validate source or admit a frozen promotion; finish with `CI Gate`                   |
-| `release.yml` | Source Release | Release Please on development; Grove automatically prepares the frozen production PR |
-| `deploy.yml`  | Deploy         | Grove production: `candidate` → `migrate` → `publish` → `deploy` → `website`         |
+| File          | Name           | Responsibility                                                                             |
+| ------------- | -------------- | ------------------------------------------------------------------------------------------ |
+| `ci.yml`      | CI             | Validate source or admit a frozen promotion; finish with `CI Gate`                         |
+| `release.yml` | Source Release | Release Please on development; Grove automatically prepares the frozen production PR       |
+| `deploy.yml`  | Deploy         | Grove production: `candidate` → `preflight` → `migrate` → `publish` → `deploy` → `website` |
 
 Fern delivers through `stage-release.yml` (images and production services), Xcode
 Cloud (eligible TestFlight), and `store-release.yml` (prepare the accepted build).
@@ -33,6 +33,47 @@ Release to finish if needed; Source Release never waits on production-PR CI.
 Legacy selection evidence remains readable for existing production history.
 Held continuation workflows remain manual, isolated recovery tools, not release
 stages. Offline impact/selection tools do not gate or select normal releases.
+
+### Before production migrations
+
+After exact-source admission, `preflight` must succeed before the migration job
+starts. It checks the existing backend topology, npm identity and all five packed
+artifacts, website project/configuration, built browser downloads and immutable
+image destinations. Provider tokens are step-scoped; this job has read-only GitHub
+permissions and no database credentials. It uploads no diagnostics or release assets.
+The migration owner URL remains scoped to the single migration step.
+
+`node scripts/release/container-images.mjs qualify` checks every component's
+registry conflicts first. It verifies existing immutable images by digest; missing
+manifests require an explicit absence response for the inspected reference (including
+Docker Hub's `docker.io/` normalization). Missing credential helpers, proxy failures
+and ambiguous registry errors stop qualification, not trigger local builds. Missing
+images build locally with the same source, labels, targets and public build inputs
+used by publication. Each local image runs the existing isolated runtime probes
+and is removed, including tags exported by a failed build. Build/probe failure
+remains the primary error if cleanup also fails; cleanup-only failure rejects the
+job. No source, release or latest tag is pushed or mirrored by qualification.
+
+Download preflight verifies built ZIP inventories/checksums and existing release
+bytes/owned-note markers without uploading files or changing notes. Missing assets
+remain pending. It rechecks the current production ref after remote reads before
+reporting success. Publication repeats those checks, preserves owner notes and keeps
+its existing uncertain-upload reconciliation and immutable-byte contract.
+
+Preflight is not a lock or proof of later write permissions. Production publication
+still rebuilds/rechecks artifacts, verifies the migrated schema and rechecks
+provider configuration, registry conflicts and current production before effects.
+The local image exporter omits registry attestations; it does not qualify the later
+push, SBOM/provenance export, diagnostics upload or Vercel deployment. No image or
+package bytes cross jobs as trusted preflight output. Duplicate builds are intentional
+until same-source artifact/cache reuse is separately qualified; no speedup is claimed.
+Website runtime qualification compares the served release source with the image's
+revision label, rejecting stale or development identities in release images.
+
+`scripts/release/early-preflight.test.mjs` checks the dependency and credential
+boundaries. Image and download tests include actual CLI runs against synthetic
+executables for failures, retries, conflicts, supersession and cleanup. These do
+not establish live provider permissions or production rollout acceptance.
 
 ### Exact-source CI waits and retries
 
