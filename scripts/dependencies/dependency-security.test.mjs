@@ -20,7 +20,7 @@ const { packages } = parse(lock);
 assert.ok(packages, "Missing lockfile package records");
 const packageKeys = Object.keys(packages);
 const safe = {
-  minimatch: (v) => Number(v.split(".")[0]) < 7 || atLeast(v, "11.0.1"),
+  minimatch: (v) => Number(v.split(".")[0]) < 7 || atLeast(v, "11.0.8"),
   glob: (v) => Number(v.split(".")[0]) < 9 || atLeast(v, "14.0.6"),
   "cross-spawn": (v) =>
     Number(v.split(".")[0]) === 6 ? atLeast(v, "6.0.7") : atLeast(v, "7.1.0"),
@@ -32,10 +32,15 @@ const safe = {
     ),
   esbuild: (v) => atLeast(v, "0.28.1"),
   hono: (v) => atLeast(v, "4.13.16"),
+  ws: (v) => atLeast(v, "8.23.0"),
+  // GHSA-ph3c-p786-j4rp has a compatible v7 backport. Other tar advisories
+  // require v8's incompatible stream API migration and remain audit findings.
+  tar: (v) => atLeast(v, "7.5.24"),
 };
 
 for (const [name, accepts] of Object.entries(safe)) {
-  test(`locked ${name} versions exclude affected security ranges`, () => {
+  const scope = name === "tar" ? " for GHSA-ph3c-p786-j4rp only" : "";
+  test(`locked ${name} versions exclude affected security ranges${scope}`, () => {
     const versions = new Set(
       packageKeys
         .filter((key) => key.startsWith(`${name}@`))

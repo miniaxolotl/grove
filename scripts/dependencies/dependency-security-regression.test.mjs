@@ -16,7 +16,9 @@ import test from "node:test";
 
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const patched = {
-  minimatch: "11.0.4",
+  minimatch: "11.0.10",
+  ws: "8.23.1",
+  tar: "7.5.24",
   glob: "14.0.6",
   "cross-spawn": "7.1.0",
   zod: "4.6.7",
@@ -69,7 +71,7 @@ function gate(t, keys = []) {
 test("actual security gate accepts the patched fixture", (t) => {
   const result = gate(t);
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.match(result.stdout, /# tests 8/);
+  assert.match(result.stdout, /# tests 10\b/);
 });
 
 test("actual security gate accepts quoted patched keys and build metadata", (t) => {
@@ -79,10 +81,16 @@ test("actual security gate accepts quoted patched keys and build metadata", (t) 
     '"z\\u006fd@4.6.6+fixture"',
   ]);
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.match(result.stdout, /# tests 8/);
+  assert.match(result.stdout, /# tests 10\b/);
 });
 
 for (const key of [
+  '"minimatch@11.0.7"',
+  "minimatch@11.0.8-rc.0",
+  '"ws@8.22.0"',
+  "ws@8.23.0-rc.0",
+  '"tar@7.5.23"',
+  "tar@7.5.24-rc.0",
   "'cross-spawn@7.0.6'",
   '"cross-spawn@6.0.6"',
   "'glob@14.0.5'",

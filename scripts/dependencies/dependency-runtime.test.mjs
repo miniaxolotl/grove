@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -15,6 +16,79 @@ const sdkRequire = createRequire(
 );
 const { globSync } = releaseRequire("glob");
 const spawn = sdkRequire("cross-spawn");
+const apiRequire = createRequire(
+  new URL("../../packages/api/package.json", import.meta.url),
+);
+const flagsRequire = createRequire(apiRequire.resolve("@vercel/flags-core"));
+const functionsRequire = createRequire(
+  flagsRequire.resolve("@vercel/functions"),
+);
+const { WebSocket, WebSocketServer } = functionsRequire("ws");
+const transformersRequire = createRequire(
+  apiRequire.resolve("@huggingface/transformers"),
+);
+const onnxRequire = createRequire(
+  transformersRequire.resolve("onnxruntime-node"),
+);
+
+test("ONNX installer's installed tar rejects non-finite and unsafe PAX sizes", () => {
+  const { Pax } = onnxRequire("tar");
+  for (const size of ["Infinity", "1e400", "9007199254740993", "NaN", "1.5"]) {
+    const payload = ` size=${size}\n`;
+    let length = payload.length + 1;
+    while (String(length).length + payload.length !== length)
+      length = String(length).length + payload.length;
+    assert.equal(Pax.parse(`${length}${payload}`).size, undefined, size);
+  }
+  assert.equal(Pax.parse("13 size=1000\n").size, 1000);
+});
+
+test("installed minimatch escaping preserves literal names rather than negation or comments", () => {
+  const filesRequire = createRequire(
+    releaseRequire.resolve("@google-automations/git-file-utils"),
+  );
+  const { minimatch, escape } = filesRequire("minimatch");
+  for (const options of [
+    { magicalBraces: true },
+    { magicalBraces: true, windowsPathsNoEscape: true },
+  ]) {
+    for (const name of ["!secret.txt", "#notes.md", "x{a,b}"]) {
+      const pattern = escape(name, options);
+      assert.equal(minimatch(name, pattern, options), true, name);
+      assert.equal(minimatch("unrelated.txt", pattern, options), false, name);
+    }
+  }
+});
+
+test(
+  "installed flag client's WebSocket terminates bounded pending automatic pongs",
+  { timeout: 10000 },
+  async (t) => {
+    const server = new WebSocketServer({ host: "127.0.0.1", port: 0 });
+    t.after(() => {
+      for (const socket of server.clients) socket.terminate();
+      return new Promise((resolve) => server.close(resolve));
+    });
+    await once(server, "listening");
+    const connection = once(server, "connection");
+    const client = new WebSocket(`ws://127.0.0.1:${server.address().port}`);
+    t.after(() => client.terminate());
+    const [peer] = await connection;
+    t.after(() => peer.terminate());
+    await once(client, "open");
+    // Hold writes, not memory growth: 61 real ping frames exceed the default 60.
+    peer._socket.cork();
+    const received = new Promise((resolve) => {
+      let count = 0;
+      peer.on("ping", () => {
+        if (++count === 61) resolve();
+      });
+    });
+    for (let i = 0; i < 61; i++) client.ping("bounded-fixture");
+    await received;
+    assert.notEqual(peer.readyState, WebSocket.OPEN);
+  },
+);
 
 test("installed glob caps ignore brace expansion at the same bound as primary patterns", (t) => {
   const cwd = mkdtempSync(join(tmpdir(), "grove-glob-bound-"));
