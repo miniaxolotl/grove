@@ -27,7 +27,12 @@ globalThis.fetch = async (url, options) => {
   calls.push({ method: options.method, path });
   if (options.method === "GET" && path === "/v2/apps/" + apps[0].id)
     return Response.json({
-      app: applied ?? apps[Math.min(reads++, apps.length - 1)],
+      app: applied
+        ? {
+            ...applied,
+            ...JSON.parse(process.env.FIXTURE_APPLIED_STATE ?? "{}"),
+          }
+        : apps[Math.min(reads++, apps.length - 1)],
     });
   if (options.method === "POST" && path === "/v2/apps/propose")
     return Response.json({ app_cost: 15 });
