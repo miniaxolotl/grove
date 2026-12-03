@@ -9,12 +9,12 @@ const branches = {
   "miniaxolotl/burrow": ["production"],
   "miniaxolotl/grove": ["production"],
 };
-export function assertCurrentRef(context, read = readGitHubJson) {
+function assertRef(context, read, admittedBranches) {
   const branch = context.ref?.replace(/^refs\/heads\//, "");
   if (
     context.protected !== "true" ||
     !context.ref?.startsWith("refs/heads/") ||
-    !branches[context.repository]?.includes(branch) ||
+    !admittedBranches[context.repository]?.includes(branch) ||
     !/^[a-f0-9]{40}$/.test(context.sha ?? "")
   )
     throw new Error("A protected admitted release context is required");
@@ -24,6 +24,18 @@ export function assertCurrentRef(context, read = readGitHubJson) {
       "Release operation was superseded or its identity is unavailable",
     );
   return context.sha;
+}
+export function assertCurrentRef(context, read = readGitHubJson) {
+  return assertRef(context, read, branches);
+}
+export function assertSourceReleaseRef(context, read = readGitHubJson) {
+  if (
+    context.actions !== "true" ||
+    context.workflowRef !==
+      "miniaxolotl/grove/.github/workflows/release.yml@refs/heads/development"
+  )
+    throw new Error("A protected Source Release context is required");
+  return assertRef(context, read, { "miniaxolotl/grove": ["development"] });
 }
 export function workflowContext() {
   return {
@@ -38,7 +50,16 @@ if (
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
   try {
-    assertCurrentRef(workflowContext());
+    const [mode, ...extra] = process.argv.slice(2);
+    if (extra.length || (mode !== undefined && mode !== "source-release"))
+      throw new Error("Unsupported release fence mode");
+    if (mode === "source-release")
+      assertSourceReleaseRef({
+        ...workflowContext(),
+        actions: process.env.GITHUB_ACTIONS,
+        workflowRef: process.env.GITHUB_WORKFLOW_REF,
+      });
+    else assertCurrentRef(workflowContext());
   } catch {
     console.error("Release mutation fence failed; no write is authorised");
     process.exitCode = 1;
