@@ -355,6 +355,8 @@ test("rollout pre-write readback rejects changed configuration and deployment id
     { id: "other" },
     { spec: { envs: [{ value: "new-private-fixture" }] } },
     { active_deployment: { id: "newer" } },
+    { active_deployment: { id: "previous", phase: "ERROR" } },
+    { pending_deployment: { id: "newer" } },
     { in_progress_deployment: { id: "newer" } },
   ])
     assert.throws(
@@ -858,6 +860,59 @@ test("protected checker retries are no-ops and reject stale source, races, inval
   );
 });
 
+test("release pre-write readback rejects queued deployments and same-ID phase changes", () => {
+  for (const mutate of [
+    (app) => {
+      app.pending_deployment = { id: "queued", phase: "PENDING_BUILD" };
+    },
+    (app) => {
+      app.active_deployment.phase = "ERROR";
+    },
+  ]) {
+    const before = savedTaggedChecker(),
+      changed = structuredClone(before);
+    mutate(changed);
+    const result = runProvider(
+      [before, changed],
+      ["--release-checker", ltDigest, "--wait"],
+      digest,
+      false,
+      releaseEnv(),
+    );
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.deepEqual(
+      result.calls.map((c) => c.method),
+      ["GET", "POST", "GET"],
+    );
+  }
+});
+
+test("waited rollouts reject a queued successor even while the requested generation is active", () => {
+  for (const checker of [false, true]) {
+    const result = runProvider(
+      [checker ? savedTaggedChecker() : settledApp()],
+      [...(checker ? ["--release-checker", ltDigest] : []), "--wait"],
+      digest,
+      false,
+      {
+        ...releaseEnv(),
+        FIXTURE_APPLIED_STATE: JSON.stringify({
+          pending_deployment: {
+            id: "queued-successor",
+            phase: "PENDING_BUILD",
+          },
+        }),
+      },
+    );
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(
+      result.stderr,
+      /no longer the active verified provider generation/,
+    );
+    assert.equal(result.calls.filter((c) => c.method === "PUT").length, 1);
+  }
+});
+
 test("provider selection and active readback require the expected LT topology and digest", () => {
   const initial = updateImageSpec(createAppSpec(env), digest);
   const spec = updateImageSpec(initial, digest, ltDigest);
@@ -917,6 +972,13 @@ test("rollout completion requires the provider's actual active generation and bo
   assert.throws(() =>
     assertActiveDeployment(
       { ...app, in_progress_deployment: { id: "newer" } },
+      deployment.id,
+      digest,
+    ),
+  );
+  assert.throws(() =>
+    assertActiveDeployment(
+      { ...app, pending_deployment: { id: "newer" } },
       deployment.id,
       digest,
     ),

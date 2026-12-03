@@ -87,9 +87,15 @@ export function assertUnchangedApp(previous, current) {
     previous?.id &&
       current?.id === previous.id &&
       isDeepStrictEqual(previous.spec, current.spec) &&
-      previous.active_deployment?.id === current.active_deployment?.id &&
-      previous.in_progress_deployment?.id ===
-        current.in_progress_deployment?.id,
+      [
+        "active_deployment",
+        "pending_deployment",
+        "in_progress_deployment",
+      ].every(
+        (key) =>
+          previous[key]?.id === current[key]?.id &&
+          previous[key]?.phase === current[key]?.phase,
+      ),
     "App configuration or deployment changed during rollout preflight; revalidate before writing",
   );
 }
@@ -99,6 +105,7 @@ export function assertActiveDeployment(app, deploymentId, digest, ltDigest) {
     app?.active_deployment?.phase === "ACTIVE" &&
       findDeployment([app.active_deployment], digest, [], ltDigest)?.id ===
         deploymentId &&
+      !app.pending_deployment &&
       (!app.in_progress_deployment?.id ||
         app.in_progress_deployment.id === deploymentId),
     "Rollout is no longer the active verified provider generation",
