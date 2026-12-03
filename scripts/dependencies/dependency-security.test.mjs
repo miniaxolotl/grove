@@ -69,8 +69,11 @@ test("direct Zod manifests declare the patched floor without relying on workspac
           const pkg = JSON.parse(
             readFileSync(new URL(`../../${path}`, import.meta.url), "utf8"),
           );
-          const range = pkg.dependencies?.zod;
-          return range ? [{ path, range }] : [];
+          // Bundled integrations declare build-only Zod too; moving a dependency
+          // out of the consumer graph must not drop its build-time security floor.
+          return [pkg.dependencies?.zod, pkg.devDependencies?.zod]
+            .filter(Boolean)
+            .map((range) => ({ path, range }));
         } catch (error) {
           if (error.code === "ENOENT") return [];
           throw error;

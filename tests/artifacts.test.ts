@@ -198,6 +198,97 @@ test("packed skills share the current runtime note-writing guidance", async () =
   }
 });
 
+test("packed OpenCode plugin installs offline without the SDK dependency graph and retains its hooks", async () => {
+  const packed = paths.get("grove-opencode-plugin")!;
+  const manifest = JSON.parse(
+    await readFile(join(packed, "package.json"), "utf8"),
+  );
+  assert.deepEqual(
+    manifest.dependencies ?? {},
+    {},
+    "Bundled plugins must not reinstall the SDK's unpatched external graph",
+  );
+  const notices = await readFile(join(packed, "SDK-LICENSES.txt"), "utf8");
+  assert.match(notices, /Copyright \(c\) 2025 opencode/);
+  assert.match(notices, /Copyright \(c\) 2023 Effectful Technologies Inc/);
+  assert.match(notices, /Permission is hereby granted/);
+  const consumer = join(directory, "opencode-consumer");
+  await mkdir(consumer);
+  await writeFile(
+    join(consumer, "package.json"),
+    JSON.stringify({ private: true, type: "module" }),
+  );
+  const archive = (
+    await readdir(join(directory, "grove-opencode-plugin"))
+  ).find((name) => name.endsWith(".tgz"))!;
+  await exec(
+    "npm",
+    [
+      "install",
+      "--offline",
+      "--ignore-scripts",
+      "--no-audit",
+      "--no-fund",
+      "--cache",
+      join(consumer, "empty-cache"),
+      join(directory, "grove-opencode-plugin", archive),
+    ],
+    { cwd: consumer, timeout: 30000 },
+  );
+  const lock = JSON.parse(
+    await readFile(join(consumer, "package-lock.json"), "utf8"),
+  );
+  assert.deepEqual(Object.keys(lock.packages).sort(), [
+    "",
+    "node_modules/@miniaxolotl/grove-opencode-plugin",
+  ]);
+  await exec(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `
+        import assert from "node:assert/strict";
+        import plugin from "@miniaxolotl/grove-opencode-plugin";
+        const hooks = new Map(), servers = new Map(), skills = [];
+        assert.equal(plugin.id, "grove");
+        await plugin.setup({
+          options: { private: true },
+          mcp: { transform: async (edit) => edit(servers) },
+          skill: { transform: async (edit) => edit({ add: (skill) => skills.push(skill) }) },
+          tool: { hook: async (name, hook) => hooks.set("tool:" + name, hook) },
+          session: {
+            get: async () => ({ metadata: {} }),
+            hook: async (name, hook) => hooks.set("session:" + name, hook),
+          },
+        });
+        assert.equal(servers.get("grove").command[0], process.execPath);
+        assert.equal(skills[0].id, "grove-memory");
+        assert.match(skills[0].content, /human-readable/);
+        const before = hooks.get("tool:execute.before");
+        await assert.rejects(
+          before({ tool: "grove_remember", input: { capture: "automatic" }, sessionID: "fixture" }),
+          /Automatic memory is paused/,
+        );
+        await before({ tool: "grove_remember", input: { capture: "explicit" }, sessionID: "fixture" });
+        const event = { system: [] };
+        await hooks.get("session:context")(event);
+        assert.deepEqual(event.system, []);
+      `,
+    ],
+    {
+      cwd: consumer,
+      timeout: 30000,
+      env: {
+        PATH: process.env.PATH,
+        HOME: consumer,
+        GROVE_CONFIG_HOME: join(consumer, "config"),
+        GROVE_TELEMETRY: "0",
+      },
+    },
+  );
+});
+
 test("packed stdio MCP authenticates explicit saves, records provenance and blocks private automatic saves", async () => {
   for (const name of [
     "mcp",

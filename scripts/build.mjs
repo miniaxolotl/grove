@@ -35,12 +35,9 @@ for (const name of selected) {
   const pkg = JSON.parse(
     await readFile(`${target.directory}/package.json`, "utf8"),
   );
-  const externals =
-    name === "api"
-      ? Object.keys(pkg.dependencies)
-      : name === "opencode"
-        ? ["@opencode/plugin"]
-        : [];
+  // Installable integrations carry their used runtime code. Leaving the SDK
+  // external would reinstall its unpatched transitive graph in consumer homes.
+  const externals = name === "api" ? Object.keys(pkg.dependencies) : [];
   const component =
     name === "api" ? "api" : name === "opencode" ? "opencode" : "cli";
   const telemetry = telemetryBuild(process.env, pkg.version, component);

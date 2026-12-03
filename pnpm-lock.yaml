@@ -314,13 +314,6 @@ importers:
   packages/grove-codex-plugin: {}
 
   packages/grove-opencode-plugin:
-    dependencies:
-      '@opencode/plugin':
-        specifier: 2.0.32
-        version: 2.0.32(@opentelemetry/semantic-conventions@1.43.0)(redis@6.3.0(@opentelemetry/api@1.9.0))
-      zod:
-        specifier: ~4.6.7
-        version: 4.6.7
     devDependencies:
       '@lib/integration-core':
         specifier: workspace:*
@@ -328,6 +321,9 @@ importers:
       '@lib/shared':
         specifier: workspace:*
         version: link:../../lib/shared
+      '@opencode/plugin':
+        specifier: 2.0.32
+        version: 2.0.32(@opentelemetry/semantic-conventions@1.43.0)(redis@6.3.0(@opentelemetry/api@1.9.0))
       '@tsconfig/node22':
         specifier: ~22.0.2
         version: 22.0.5
@@ -337,6 +333,9 @@ importers:
       typescript:
         specifier: ~5.8.2
         version: 5.8.3
+      zod:
+        specifier: ~4.6.7
+        version: 4.6.7
 
   packages/mcp:
     dependencies:
