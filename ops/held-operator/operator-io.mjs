@@ -16,13 +16,21 @@ export async function runProcess(
   command,
   args,
   input,
-  { timeoutMs = 120000, maxBytes = 256 * 1024 * 1024, secretFd, cwd } = {},
+  {
+    timeoutMs = 120000,
+    maxBytes = 256 * 1024 * 1024,
+    secretFd,
+    cwd,
+    env: environment,
+    sealedStdout = false,
+    maxStderrBytes,
+  } = {},
 ) {
   return new Promise((resolve, reject) => {
     let code = null,
       size = 0;
     const chunks = [];
-    const env = { ...process.env };
+    const env = { ...(environment ?? process.env) };
     delete env.NODE_TEST_CONTEXT;
     const p = spawn(
       pythonExecutable,
@@ -71,6 +79,8 @@ export async function runProcess(
         env,
         timeoutMs,
         maxBytes,
+        sealedStdout,
+        maxStderrBytes,
         input: Buffer.from(input ?? "").toString("base64"),
         secretFd:
           secretFd === undefined

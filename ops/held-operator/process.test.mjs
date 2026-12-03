@@ -49,39 +49,51 @@ test("fixture symmetric encryption round-trips and leaves no detached agent for 
 test("timeout and successful parent exit reap owned descendants even when they create a new session", async () => {
   const base = await mkdtemp(process.cwd() + "/.process-");
   try {
-    for (const timeout of [true, false]) {
-      const path = base + "/" + timeout + ".pid";
-      let pid;
-      const script = `const {spawn}=require('node:child_process');const fs=require('node:fs');const child=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore',detached:true});fs.writeFileSync(${JSON.stringify(path)},String(child.pid));${timeout ? "setInterval(()=>{},1000)" : "child.unref()"}`;
-      try {
-        if (timeout)
-          await assert.rejects(
-            runProcess(process.execPath, ["-e", script], undefined, {
-              timeoutMs: 500,
-            }),
-          );
-        else await runProcess(process.execPath, ["-e", script]);
-        pid = Number(await readFile(path, "utf8"));
-        let alive = true;
-        for (let i = 0; i < 30; i++) {
-          try {
-            alive = !/\) Z /.test(
-              await readFile("/proc/" + pid + "/stat", "utf8"),
+    for (const sealedStdout of [false, true]) {
+      for (const timeout of [true, false]) {
+        const options = {
+          timeoutMs: 500,
+          sealedStdout,
+          maxBytes: 1024 * 1024,
+          maxStderrBytes: 1024 * 1024,
+        };
+        const path = base + "/" + sealedStdout + "-" + timeout + ".pid";
+        let pid;
+        const script = `const {spawn}=require('node:child_process');const fs=require('node:fs');const child=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore',detached:true});fs.writeFileSync(${JSON.stringify(path)},String(child.pid));${timeout ? "setInterval(()=>{},1000)" : "child.unref()"}`;
+        try {
+          if (timeout)
+            await assert.rejects(
+              runProcess(process.execPath, ["-e", script], undefined, options),
             );
-          } catch {
-            alive = false;
+          else
+            await runProcess(
+              process.execPath,
+              ["-e", script],
+              undefined,
+              options,
+            );
+          pid = Number(await readFile(path, "utf8"));
+          let alive = true;
+          for (let i = 0; i < 30; i++) {
+            try {
+              alive = !/\) Z /.test(
+                await readFile("/proc/" + pid + "/stat", "utf8"),
+              );
+            } catch {
+              alive = false;
+            }
+            if (!alive) break;
+            await wait(20);
           }
-          if (!alive) break;
-          await wait(20);
+          assert.equal(alive, false, "owned descendant survived");
+        } finally {
+          if (pid)
+            try {
+              process.kill(pid, "SIGKILL");
+            } catch {
+              /* own fixture already dead */
+            }
         }
-        assert.equal(alive, false, "owned descendant survived");
-      } finally {
-        if (pid)
-          try {
-            process.kill(pid, "SIGKILL");
-          } catch {
-            /* own fixture already dead */
-          }
       }
     }
   } finally {
