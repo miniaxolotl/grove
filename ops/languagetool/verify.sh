@@ -15,7 +15,8 @@ if [[ -n ${GROVE_LT_TEST_NETWORK_FILE:-} ]]; then
 fi
 # Drain the roster: grep -q can close the pipe before Compose finishes writing,
 # making a present service look missing under pipefail.
-if "${compose[@]}" config --services | grep -x languagetool >/dev/null; then exit 1; fi
+default_services=$("${compose[@]}" config --services)
+if grep -x languagetool <<<"$default_services" >/dev/null; then exit 1; fi
 "${compose[@]}" --profile proofing config --services | grep -x languagetool >/dev/null || { echo 'Missing optional proofing service' >&2; exit 1; }
 compose+=(--profile proofing)
 "${compose[@]}" config --format json | node -e '

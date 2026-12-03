@@ -25,6 +25,7 @@ const patched = {
   "brace-expansion": "5.0.12",
   esbuild: "0.28.2",
   hono: "4.13.16",
+  dompurify: "3.5.1",
 };
 
 function gate(t, keys = [], buildZod = "~4.6.7") {
@@ -78,7 +79,7 @@ function gate(t, keys = [], buildZod = "~4.6.7") {
 test("actual security gate accepts the patched fixture", (t) => {
   const result = gate(t);
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.match(result.stdout, /# tests 10\b/);
+  assert.match(result.stdout, /# tests 11\b/);
 });
 
 test("actual security gate accepts quoted patched keys and build metadata", (t) => {
@@ -88,7 +89,7 @@ test("actual security gate accepts quoted patched keys and build metadata", (t) 
     '"z\\u006fd@4.6.6+fixture"',
   ]);
   assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.match(result.stdout, /# tests 10\b/);
+  assert.match(result.stdout, /# tests 11\b/);
 });
 
 test("actual security gate rejects an unsafe build-only Zod floor", (t) => {
@@ -113,6 +114,9 @@ for (const key of [
   "glob@14.0.6-beta.0",
   "zod@4.6.6-rc.0",
   "zod@not-a-version",
+  '"dompurify@3.4.17"',
+  '"dompurify@3.4.18"',
+  "dompurify@3.5.1-rc.0",
 ])
   test(`actual security gate rejects ${key} even with patched sibling records`, (t) => {
     const result = gate(t, [key]);

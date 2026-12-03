@@ -278,6 +278,12 @@ ranges currently prevent Dependabot from resolving these fixes on its own.
 Builds use esbuild 0.28.2; TypeScript runners use tsx 4.23.15 and esbuild 0.28.x.
 
 `ws` 8.x consumers resolve to 8.23.1, including bounded automatic pong responses.
+PostHog's declared DOMPurify dependency resolves to 3.5.1. The 3.4.18 advisory
+backport still reconstructs a nested-form expression; use the complete upstream
+string-input fix. The template-safety
+regression uses the installed sanitizer in real Chromium/WebKit DOMs and checks
+that reparsing cannot reconstruct removed template expressions. It does not execute
+a template engine or claim this advisory was reachable in Grove.
 `tar` resolves to 7.5.24 for its non-finite PAX-size backport only. Other tar
 advisories remain unresolved: their v8 fixes remove Node stream APIs used by the
 installed ONNX, pacote and node-gyp consumers. Do not force v8, suppress advisories
