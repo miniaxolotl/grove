@@ -68,7 +68,7 @@ test("checker startup recovery is included in the actual image rehearsal", () =>
   assert.match(verify, /bash ops\/languagetool\/test-cold-start\.sh/);
 });
 
-for (const failedRoster of [false, true])
+for (const failedRoster of ["none", "proofing", "default"])
   test(`actual checker fixture drains the service roster and rejects failed discovery: ${failedRoster}`, () => {
     const directory = mkdtempSync(
       join(
@@ -89,8 +89,11 @@ if (args.includes("config") && args.includes("--services")) {
     // More than a pipe buffer makes an early grep -q exit deterministically
     // break the producer, even though the requested service is present.
     process.stdout.write("languagetool\\n" + "worker\\n".repeat(200000));
-    if (process.env.FAILED_ROSTER === "true") process.exitCode = 29;
-  } else process.stdout.write("api\\nworker\\n");
+    if (process.env.FAILED_ROSTER === "proofing") process.exitCode = 29;
+  } else {
+    process.stdout.write("api\\nworker\\n");
+    if (process.env.FAILED_ROSTER === "default") process.exitCode = 29;
+  }
 } else if (args.includes("config")) {
   console.log(JSON.stringify({services: {
     api: {environment: {LANGUAGETOOL_URL: ""}, networks: {proofing: {}}, depends_on: {}},
@@ -116,9 +119,13 @@ if (args.includes("config") && args.includes("--services")) {
           GROVE_LT_TEST_NETWORK_FILE: "",
         },
       });
-      assert.equal(result.status, failedRoster ? 1 : 41, result.stderr);
-      assert.equal(existsSync(marker), !failedRoster);
-      if (failedRoster)
+      assert.equal(
+        result.status,
+        failedRoster === "none" ? 41 : failedRoster === "default" ? 29 : 1,
+        result.stderr,
+      );
+      assert.equal(existsSync(marker), failedRoster === "none");
+      if (failedRoster === "proofing")
         assert.match(result.stderr, /Missing optional proofing service/);
       else
         assert.doesNotMatch(result.stderr, /Missing optional proofing service/);
