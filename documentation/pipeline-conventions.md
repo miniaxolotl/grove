@@ -289,6 +289,10 @@ validation and frozen artifacts.
 
 Rollout rechecks provider configuration and deployment identity before writes and
 requires the actual active generation plus both component digests before success.
+The pre-write readback compares active, pending and in-progress deployment IDs and
+phases. Completion rejects a pending successor even when the requested generation
+is still active. `tests/digitalocean.test.mjs` exercises both boundaries through
+the provider CLI with synthetic transport.
 These fences are not atomic provider locks or automatic rollback. Automatic
 last-good recovery, desired-state reconciliation, alerts and hosted failure/drain
 drills remain unqualified; use the explicit [operator recovery](deploy.md).
