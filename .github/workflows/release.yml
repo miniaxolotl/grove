@@ -31,7 +31,7 @@ jobs:
       - name: Reject a superseded queued source before release mutations
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/ci/current-ref.mjs
+        run: node scripts/ci/current-ref.mjs source-release
       - name: Verify patch-first release intent
         run: node scripts/release/release-intent.mjs
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0; release-please 17.6.0
