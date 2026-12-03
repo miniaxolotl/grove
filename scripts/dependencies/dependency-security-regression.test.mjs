@@ -27,7 +27,7 @@ const patched = {
   hono: "4.13.16",
 };
 
-function gate(t, keys = []) {
+function gate(t, keys = [], buildZod = "~4.6.7") {
   const cwd = mkdtempSync(join(tmpdir(), "grove-security-gate-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   for (const folder of ["lib", "packages", "scripts/dependencies"])
@@ -35,7 +35,14 @@ function gate(t, keys = []) {
   for (let i = 0; i < 9; i++) {
     const path = join(cwd, `lib/fixture-${i}/package.json`);
     mkdirSync(dirname(path));
-    writeFileSync(path, JSON.stringify({ dependencies: { zod: "~4.6.7" } }));
+    writeFileSync(
+      path,
+      JSON.stringify(
+        i === 8
+          ? { devDependencies: { zod: buildZod } }
+          : { dependencies: { zod: "~4.6.7" } },
+      ),
+    );
   }
   symlinkSync(join(root, "node_modules"), join(cwd, "node_modules"), "dir");
   copyFileSync(
@@ -82,6 +89,12 @@ test("actual security gate accepts quoted patched keys and build metadata", (t) 
   ]);
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stdout, /# tests 10\b/);
+});
+
+test("actual security gate rejects an unsafe build-only Zod floor", (t) => {
+  const result = gate(t, [], "~4.6.5");
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /not ok \d+ - direct Zod manifests/);
 });
 
 for (const key of [

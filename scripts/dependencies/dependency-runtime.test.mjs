@@ -14,7 +14,15 @@ const releaseRequire = createRequire(require.resolve("release-please"));
 const sdkRequire = createRequire(
   require.resolve("@modelcontextprotocol/sdk/client/stdio.js"),
 );
-const { globSync } = releaseRequire("glob");
+const websiteRequire = createRequire(
+  new URL("../../packages/website/package.json", import.meta.url),
+);
+const sentryRequire = createRequire(websiteRequire.resolve("@sentry/nextjs"));
+// release-please does not declare glob; do not depend on incidental hoisting.
+const bundlerRequire = createRequire(
+  sentryRequire.resolve("@sentry/bundler-plugins/package.json"),
+);
+const { globSync } = bundlerRequire("glob");
 const spawn = sdkRequire("cross-spawn");
 const apiRequire = createRequire(
   new URL("../../packages/api/package.json", import.meta.url),
