@@ -353,6 +353,15 @@ export function updateImageSpec(
   return spec;
 }
 
+function sourceTaggedChecker(image) {
+  return (
+    !image.digest &&
+    (image.repository === "grove"
+      ? /^languagetool-sha-[a-f0-9]{40}$/.test(image.tag)
+      : /^sha-[a-f0-9]{40}$/.test(image.tag))
+  );
+}
+
 // Only the protected release path may replace a saved source-tagged checker.
 // Ordinary rollouts remain strict and preserve the previously accepted pin.
 export function releaseImageSpec(current, digest, ltDigest) {
@@ -373,10 +382,7 @@ export function releaseImageSpec(current, digest, ltDigest) {
     );
     if (image.tag !== undefined) {
       assert(
-        !image.digest &&
-          (image.repository === "grove"
-            ? /^languagetool-sha-[a-f0-9]{40}$/.test(image.tag)
-            : /^sha-[a-f0-9]{40}$/.test(image.tag)),
+        sourceTaggedChecker(image),
         "Only a source-tagged checker may be adopted by a release",
       );
     } else imageDigest(image.digest);
@@ -401,7 +407,9 @@ export function assertReleaseCheckerState(app) {
       app.active_deployment?.phase === "ACTIVE",
     "Release checker rollout requires a settled active app",
   );
-  const active = privateChecker(app.active_deployment.spec);
+  const active = privateChecker(app.active_deployment.spec, {
+    allowSourceTag: true,
+  });
   if (!active) {
     for (const spec of [app.spec, app.active_deployment.spec])
       assert(
@@ -415,11 +423,13 @@ export function assertReleaseCheckerState(app) {
   }
 }
 
-function privateChecker(spec) {
+function privateChecker(spec, { allowSourceTag = false } = {}) {
   const parts =
     spec?.services?.filter((part) => part.name === "languagetool") ?? [];
   if (!parts.length) return undefined;
   const [part] = parts;
+  const sourceTagged =
+    allowSourceTag && part.image && sourceTaggedChecker(part.image);
   assert(
     parts.length === 1 &&
       part.image?.registry_type === "DOCKER_HUB" &&
@@ -428,7 +438,7 @@ function privateChecker(spec) {
       !spec.services.some(
         (s) => s.name === "api" && s.image?.digest === part.image.digest,
       ) &&
-      !part.image.tag &&
+      (!part.image.tag || sourceTagged) &&
       !part.image.deploy_on_push?.enabled &&
       !part.run_command &&
       !part.git &&
@@ -437,7 +447,7 @@ function privateChecker(spec) {
       !part.bitbucket,
     "Unexpected LanguageTool component or image source",
   );
-  imageDigest(part.image.digest);
+  if (!sourceTagged) imageDigest(part.image.digest);
   assert(
     !spec.envs?.length &&
       !part.envs?.length &&

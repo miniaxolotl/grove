@@ -700,6 +700,84 @@ test("actual protected release CLI adopts the saved checker and waits for the ex
   assert.match(result.stdout, /fixture-completed/);
 });
 
+test("protected release admits an already-active source-tagged checker in either supported repository", () => {
+  for (const repository of ["grove", "grove-languagetool"]) {
+    const app = savedTaggedChecker();
+    app.spec.services[1].image.repository = repository;
+    app.spec.services[1].image.tag = `${repository === "grove" ? "languagetool-" : ""}sha-${"c".repeat(40)}`;
+    app.active_deployment.spec = structuredClone(app.spec);
+    // This is not checker bootstrap: retain existing paragraph routing unchanged.
+    for (const spec of [app.spec, app.active_deployment.spec])
+      spec.services[0].envs.push({
+        key: "LANGUAGETOOL_URL",
+        value: "http://languagetool:8081",
+      });
+    // The read-only pre-migration preflight uses the same admission helper.
+    assert.doesNotThrow(() => provider.assertReleaseCheckerState(app));
+    const before = structuredClone(app);
+    const result = runProvider(
+      [app, app],
+      ["--release-checker", ltDigest, "--wait"],
+      digest,
+      false,
+      releaseEnv(),
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(app, before);
+    assert.deepEqual(
+      result.calls.map((c) => c.method),
+      ["GET", "POST", "GET", "PUT", "GET", "GET"],
+    );
+    // Ordinary releases must still reject source tags.
+    const ordinary = runProvider([app], [], digest, false);
+    assert.equal(ordinary.status, 1);
+    assert.deepEqual(
+      ordinary.calls.map((c) => c.method),
+      ["GET"],
+    );
+  }
+});
+
+test("release admission rejects unsafe active source-tagged checker configuration", () => {
+  for (const mutate of [
+    (checker) => {
+      checker.image.tag = "latest";
+    },
+    (checker) => {
+      checker.image.digest = ltDigest;
+    },
+    (checker) => {
+      checker.image.registry = "other";
+    },
+    (checker) => {
+      checker.image.deploy_on_push = { enabled: true };
+    },
+    (checker) => {
+      checker.http_port = 8081;
+    },
+    (checker) => {
+      checker.envs = [{ key: "PRIVATE", value: "private-marker" }];
+    },
+  ]) {
+    const app = savedTaggedChecker();
+    app.active_deployment.spec = structuredClone(app.spec);
+    mutate(app.active_deployment.spec.services[1]);
+    const result = runProvider(
+      [app],
+      ["--release-checker", ltDigest, "--wait"],
+      digest,
+      false,
+      releaseEnv(),
+    );
+    assert.equal(result.status, 1);
+    assert.deepEqual(
+      result.calls.map((c) => c.method),
+      ["GET"],
+    );
+    assert(!result.stderr.includes("private-marker"));
+  }
+});
+
 test("protected checker retries are no-ops and reject stale source, races, invalid flags and enabled bootstrap transmission", () => {
   const spec = provider.releaseImageSpec(createAppSpec(env), digest, ltDigest);
   const settled = {

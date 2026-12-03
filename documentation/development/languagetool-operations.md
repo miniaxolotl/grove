@@ -123,6 +123,15 @@ On refresh, independently verify the upstream release bytes and registry base di
 
 The flagged release updates API/worker and checker together, replacing only a correctly scoped legacy/source-tagged checker image with the verified canonical `grove-languagetool` digest. Arbitrary tags, other registries, public routes, inherited secrets, unsafe overrides and unsettled apps are rejected. Existing checker sizing/count and component configuration are retained; an absent checker uses the private template below. The proposal is checked before npm publication, and freshness is rechecked before PUT. A retry already active on all exact digests makes no provider proposal/write. Website delivery waits for the provider's ACTIVE generation on all three images, including the checker's `/ready` health check on internal 8081 and at least 180 seconds of startup allowance.
 
+Source-tag adoption includes a settled active checker, not only a saved desired
+configuration. Pre-migration admission validates its private configuration and
+accepts only `grove:languagetool-sha-<40-character-source>` or
+`grove-languagetool:sha-<40-character-source>` with no simultaneous digest.
+Ordinary unflagged rollouts still require digest pins. An existing checker's API
+route is preserved; the transmission-off requirement applies only to adding an
+absent checker. `tests/digitalocean.test.mjs` covers both active source-tag forms
+through admission and the waited release CLI, plus unsafe active configurations.
+
 Publishing an image alone still does not deploy it. Unflagged/operator rollouts retain their stricter existing pin/topology rules. The historical version-specific bootstrap is not reused. `LANGUAGETOOL_URL` stays empty until the post-deploy synthetic and privacy checks below pass; no GitHub checker URL variable is installed by service rollout. Source publication, a saved provider spec and active deployment are separate states. Browser store submissions are independent of checker delivery.
 
 The [production template](../../.do/app.json) has no checker. The flagged release or
