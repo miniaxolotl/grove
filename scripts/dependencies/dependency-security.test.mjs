@@ -36,6 +36,8 @@ const safe = {
   // GHSA-ph3c-p786-j4rp has a compatible v7 backport. Other tar advisories
   // require v8's incompatible stream API migration and remain audit findings.
   tar: (v) => atLeast(v, "7.5.24"),
+  // 3.4.18 fixes only one reparse shape; qualify the complete upstream fix.
+  dompurify: (v) => atLeast(v, "3.5.1"),
 };
 
 for (const [name, accepts] of Object.entries(safe)) {
