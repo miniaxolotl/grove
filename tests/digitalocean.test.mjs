@@ -355,6 +355,8 @@ test("rollout pre-write readback rejects changed configuration and deployment id
     { id: "other" },
     { spec: { envs: [{ value: "new-private-fixture" }] } },
     { active_deployment: { id: "newer" } },
+    { active_deployment: { id: "previous", phase: "ERROR" } },
+    { pending_deployment: { id: "newer" } },
     { in_progress_deployment: { id: "newer" } },
   ])
     assert.throws(
@@ -700,6 +702,84 @@ test("actual protected release CLI adopts the saved checker and waits for the ex
   assert.match(result.stdout, /fixture-completed/);
 });
 
+test("protected release admits an already-active source-tagged checker in either supported repository", () => {
+  for (const repository of ["grove", "grove-languagetool"]) {
+    const app = savedTaggedChecker();
+    app.spec.services[1].image.repository = repository;
+    app.spec.services[1].image.tag = `${repository === "grove" ? "languagetool-" : ""}sha-${"c".repeat(40)}`;
+    app.active_deployment.spec = structuredClone(app.spec);
+    // This is not checker bootstrap: retain existing paragraph routing unchanged.
+    for (const spec of [app.spec, app.active_deployment.spec])
+      spec.services[0].envs.push({
+        key: "LANGUAGETOOL_URL",
+        value: "http://languagetool:8081",
+      });
+    // The read-only pre-migration preflight uses the same admission helper.
+    assert.doesNotThrow(() => provider.assertReleaseCheckerState(app));
+    const before = structuredClone(app);
+    const result = runProvider(
+      [app, app],
+      ["--release-checker", ltDigest, "--wait"],
+      digest,
+      false,
+      releaseEnv(),
+    );
+    assert.equal(result.status, 0, result.stderr);
+    assert.deepEqual(app, before);
+    assert.deepEqual(
+      result.calls.map((c) => c.method),
+      ["GET", "POST", "GET", "PUT", "GET", "GET"],
+    );
+    // Ordinary releases must still reject source tags.
+    const ordinary = runProvider([app], [], digest, false);
+    assert.equal(ordinary.status, 1);
+    assert.deepEqual(
+      ordinary.calls.map((c) => c.method),
+      ["GET"],
+    );
+  }
+});
+
+test("release admission rejects unsafe active source-tagged checker configuration", () => {
+  for (const mutate of [
+    (checker) => {
+      checker.image.tag = "latest";
+    },
+    (checker) => {
+      checker.image.digest = ltDigest;
+    },
+    (checker) => {
+      checker.image.registry = "other";
+    },
+    (checker) => {
+      checker.image.deploy_on_push = { enabled: true };
+    },
+    (checker) => {
+      checker.http_port = 8081;
+    },
+    (checker) => {
+      checker.envs = [{ key: "PRIVATE", value: "private-marker" }];
+    },
+  ]) {
+    const app = savedTaggedChecker();
+    app.active_deployment.spec = structuredClone(app.spec);
+    mutate(app.active_deployment.spec.services[1]);
+    const result = runProvider(
+      [app],
+      ["--release-checker", ltDigest, "--wait"],
+      digest,
+      false,
+      releaseEnv(),
+    );
+    assert.equal(result.status, 1);
+    assert.deepEqual(
+      result.calls.map((c) => c.method),
+      ["GET"],
+    );
+    assert(!result.stderr.includes("private-marker"));
+  }
+});
+
 test("protected checker retries are no-ops and reject stale source, races, invalid flags and enabled bootstrap transmission", () => {
   const spec = provider.releaseImageSpec(createAppSpec(env), digest, ltDigest);
   const settled = {
@@ -780,6 +860,59 @@ test("protected checker retries are no-ops and reject stale source, races, inval
   );
 });
 
+test("release pre-write readback rejects queued deployments and same-ID phase changes", () => {
+  for (const mutate of [
+    (app) => {
+      app.pending_deployment = { id: "queued", phase: "PENDING_BUILD" };
+    },
+    (app) => {
+      app.active_deployment.phase = "ERROR";
+    },
+  ]) {
+    const before = savedTaggedChecker(),
+      changed = structuredClone(before);
+    mutate(changed);
+    const result = runProvider(
+      [before, changed],
+      ["--release-checker", ltDigest, "--wait"],
+      digest,
+      false,
+      releaseEnv(),
+    );
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.deepEqual(
+      result.calls.map((c) => c.method),
+      ["GET", "POST", "GET"],
+    );
+  }
+});
+
+test("waited rollouts reject a queued successor even while the requested generation is active", () => {
+  for (const checker of [false, true]) {
+    const result = runProvider(
+      [checker ? savedTaggedChecker() : settledApp()],
+      [...(checker ? ["--release-checker", ltDigest] : []), "--wait"],
+      digest,
+      false,
+      {
+        ...releaseEnv(),
+        FIXTURE_APPLIED_STATE: JSON.stringify({
+          pending_deployment: {
+            id: "queued-successor",
+            phase: "PENDING_BUILD",
+          },
+        }),
+      },
+    );
+    assert.equal(result.status, 1, result.stdout + result.stderr);
+    assert.match(
+      result.stderr,
+      /no longer the active verified provider generation/,
+    );
+    assert.equal(result.calls.filter((c) => c.method === "PUT").length, 1);
+  }
+});
+
 test("provider selection and active readback require the expected LT topology and digest", () => {
   const initial = updateImageSpec(createAppSpec(env), digest);
   const spec = updateImageSpec(initial, digest, ltDigest);
@@ -839,6 +972,13 @@ test("rollout completion requires the provider's actual active generation and bo
   assert.throws(() =>
     assertActiveDeployment(
       { ...app, in_progress_deployment: { id: "newer" } },
+      deployment.id,
+      digest,
+    ),
+  );
+  assert.throws(() =>
+    assertActiveDeployment(
+      { ...app, pending_deployment: { id: "newer" } },
       deployment.id,
       digest,
     ),
