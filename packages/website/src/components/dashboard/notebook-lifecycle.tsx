@@ -62,7 +62,8 @@ function NotebookLifecycleForm({
   const drafts = useNoteDrafts();
   useNoteDraftRevision();
   // Freeze what the user actually reviews. Background refresh never widens consent.
-  if (!reviewed && !query.isFetching && query.isSuccess) setReviewed(query.data);
+  if (!reviewed && !query.isFetching && query.isSuccess)
+    setReviewed(query.data);
   const draftCount =
     reviewed && drafts
       ? [...drafts.values()].filter(
@@ -106,7 +107,13 @@ function NotebookLifecycleForm({
         } catch (e) {
           // The notebooks snap back; the failure is reported persistently.
           staged.rollback();
-          toast(errorMessage(e), true);
+          toast(
+            errorMessage(
+              e,
+              "Change not confirmed. Review the notebook before trying again.",
+            ),
+            true,
+          );
         }
       }}
     >

@@ -46,9 +46,9 @@ createServer(async (req, res) => {
       success: true,
       data: { content: "UPSTREAM_PRIVATE_CONTENT_CANARY" },
     });
-  const book = ["B", "C", "D"].some(
-    (letter) => token === `gsh_${letter.repeat(43)}`,
-  );
+  const book =
+    state.notebook ||
+    ["B", "C", "D"].some((letter) => token === `gsh_${letter.repeat(43)}`);
   const nested = token === `gsh_${"C".repeat(43)}`;
   if (kind === "reader") {
     let body = "";

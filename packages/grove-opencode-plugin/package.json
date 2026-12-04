@@ -1,6 +1,6 @@
 {
   "name": "@miniaxolotl/grove-opencode-plugin",
-  "version": "1.11.43",
+  "version": "1.12.1",
   "type": "module",
   "description": "Grove private memory for OpenCode V2: bounded recall and four authenticated tools",
   "main": "index.js",
@@ -24,7 +24,8 @@
   "files": [
     "index.js",
     "dist",
-    "README.md"
+    "README.md",
+    "SDK-LICENSES.txt"
   ],
   "engines": {
     "node": ">=22"
@@ -32,11 +33,9 @@
   "scripts": {
     "build": "node ../../scripts/build.mjs opencode"
   },
-  "dependencies": {
-    "@opencode/plugin": "2.0.32",
-    "zod": "~4.1.8"
-  },
   "devDependencies": {
+    "@opencode/plugin": "2.0.32",
+    "zod": "~4.6.7",
     "@lib/shared": "workspace:*",
     "@lib/integration-core": "workspace:*",
     "@tsconfig/node22": "~22.0.2",

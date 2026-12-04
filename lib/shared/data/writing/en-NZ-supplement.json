@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "locale": "en-NZ",
+  "license": "MIT",
+  "sources": [
+    "https://teara.govt.nz/en/glossary",
+    "https://nzhistory.govt.nz/culture/maori-language-week/100-maori-words"
+  ],
+  "words": [
+    "Māori",
+    "Pākehā",
+    "whānau",
+    "Whānau",
+    "kōrero",
+    "Kōrero",
+    "kōwhai",
+    "Kōwhai",
+    "pōhutukawa",
+    "Pōhutukawa"
+  ]
+}

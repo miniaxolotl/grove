@@ -3,11 +3,13 @@ import {
   createContext,
   useContext,
   useEffect,
+  useId,
   useState,
   type ReactNode,
 } from "react";
 import { Search } from "lucide-react";
 import type { ConversationTurn } from "@lib/shared/conversations";
+import type { AskEffort } from "@lib/shared/ask-effort";
 import type { SourceSelection } from "./ask-sources";
 import { deferredFeature } from "./deferred-feature";
 import { Shortcut } from "./ui/shortcut";
@@ -27,6 +29,7 @@ export type AskSession = {
     string,
     {
       draft: string;
+      effort?: AskEffort;
       unconfirmed?: ConversationTurn;
       scope?: string;
       includePersonal?: boolean;
@@ -37,6 +40,7 @@ export type AskSession = {
   scope: string;
   includePersonal: boolean;
   draft: string;
+  effort?: AskEffort;
   sources?: SourceSelection;
   rejected?: { question: string; sources: SourceSelection };
   conversationId?: string;
@@ -77,17 +81,21 @@ export function WorkspaceSearch({ children }: { children: ReactNode }) {
 }
 export function WorkspaceSearchButton() {
   const context = useWorkspaceSearch();
+  const hint = useId();
   return (
     <button
       type="button"
       className="workspace-search-launcher"
-      aria-label="Search anything"
-      title={`Search anything (${shortcutHint(shortcuts.search)})`}
+      aria-describedby={hint}
+      title={`Search notes (${shortcutHint(shortcuts.search)})`}
       onClick={context?.open}
     >
       <Search size={16} aria-hidden="true" />
-      <span>Search anything</span>
-      <Shortcut>{shortcuts.search}</Shortcut>
+      <span>Search notes</span>
+      <Shortcut decorative>{shortcuts.search}</Shortcut>
+      <span id={hint} className="sr-only" aria-hidden="true">
+        {shortcutHint(shortcuts.search)}
+      </span>
     </button>
   );
 }

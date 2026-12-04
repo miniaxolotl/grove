@@ -188,7 +188,7 @@ Responses use `{success: true, data}` or
 | `POST /v1/files/locations`                                             | Owning website session only                                                                                                    |
 | `POST /v1/recall`                                                      | `memory:read`                                                                                                                  |
 | `POST /v1/tools/:tool`                                                 | Same tool schemas and scoped capabilities as MCP; notebook lifecycle remains owner-only                                        |
-| `POST /v1/ask`                                                         | Scoped `memory:read`; cited answer or source search                                                                            |
+| `POST /v1/ask`; `GET /v1/ask/:id`; `POST …/:id/cancel`                 | Scoped `memory:read`; durable cited-answer acceptance/observation or synchronous source search                                 |
 | `GET, POST /v1/conversations`; `GET, DELETE /v1/conversations/:id`     | Owning website session only; saved chat history                                                                                |
 | `POST /v1/conversations/search`                                        | Owner-only history search: `{ query?, after? }`; titles/questions, 30 results and signed cursor                                |
 | `POST /v1/conversations/:id/turns`; `…/turns/:turnId/apply`; `…/undo`  | Owning website session only; contextual replies and previewed note changes                                                     |
@@ -215,9 +215,14 @@ Library filters also accept `sourceAgent`, `updatedAfter`, `lifetime`
 (`permanent`/`ephemeral`), and `sort` (`relevance`/`updated_desc`/`updated_asc`/`created_desc`).
 `POST /v1/ask` accepts `query`, optional `projectId`, `includePersonal`,
 `previousQuestions` (up to four), and `mode` (`answer`/`search`). Omitted project
-scope searches all authorized notebooks; null selects Personal. Replies include
-sources and a structured, exactly cited answer, or an explicit no-evidence/disabled
-status. Aborted requests cancel inference. No question or answer is stored as a note.
+scope searches all authorized notebooks; null selects Personal. Search stays HTTP200.
+Answers now return HTTP202 with durable work, not the final cited result. Supply
+`operationId`/`Idempotency-Key` for safe replay, observe `GET /v1/ask/:id`, and use
+`POST /v1/ask/:id/cancel` to stop accepted work; a disconnected request does not
+cancel it. Completed `result` preserves cited sources and explicit no-evidence/disabled
+states. Generated-answer consumers must migrate to this async response contract
+before rollout. See [temporary staging, configuration and retention](ask-tools.md#stateless-answer-api).
+No question or answer is stored as a note.
 
 The website's **Ask** mode uses durable conversations. Create with a client UUID,
 optional `projectId` and `includePersonal`. Submit turns with a client UUID, `query`

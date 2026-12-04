@@ -30,11 +30,15 @@ destination, even if you close the dialog and resume the import later. Upload UT
    or closing the dialog. **Return to edit** at the top or bottom of the review
    opens and focuses the first note with unsaved edits. Unsaved local edits
    are not persisted across a browser crash; successfully saved previews are.
-4. Optionally choose **Suggest organization**. This uses the existing generation
+4. Optionally choose **Suggest organization**. This queues a bounded check using the existing generation
    provider, notebook-filing preference and generation allowance. Suggestions may
    propose topic groups/new names or choose a clear existing match using sampled
    notebook evidence. They change only review drafts, not the library. Manual import
    works without AI. Suggestions do not run external research or rewrite content.
+   You may close the dialog and return while the check runs. **Check status** only
+   reads existing work; **Stop suggestions** prevents later publication but cannot
+   recall excerpts already sent. A result that cannot be confirmed is never
+   automatically sent again. Choosing notebooks manually avoids another AI request.
 5. Review the sharing notice, check the confirmation and choose **Confirm import**.
    New notebooks appear in the notebook sidebar when the import reports its first
    saved note in that notebook; no page reload is needed. Existing notes
@@ -86,7 +90,9 @@ or explicitly remove an unreadable file; Send never silently omits selected file
 Uploads create no library notes/notebooks and are not available to agent recall.
 
 **Send** retains exact private originals with the chat and sends bounded passages
-to the configured generation provider. Answers use separate document citations:
+to the configured generation provider. The visible upload hint identifies that
+AI recipient and retained originals before Send; neither fact is hidden in help.
+Answers use separate document citations:
 filename plus PDF page or text/DOCX part. Open a citation to inspect its extracted
 passage or download the private original. Follow-ups reuse this chat's accepted
 sources; another chat does not inherit them. Document turns suppress external
@@ -162,20 +168,22 @@ All routes require the owning website session, not API keys, OAuth agents or pub
 links. Use stable UUIDs; changing the input of a replayed upload/confirmation is a
 conflict. Responses use the ordinary private/no-store envelope.
 
-| Method and route under `/v1`                     | Input/result                                                                                                 |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `POST /import-batches`                           | `{id,destination?}`; create a batch (default Unfiled). Reusing an ID with another destination conflicts.     |
-| `GET /import-batches`                            | Latest 20 accessible batches                                                                                 |
-| `GET /import-batches/:id?after=UUID`             | Status, `initialDestination`, files, 20 draft notes, next cursor, total/imported counts                      |
-| `PUT /import-batches/:id/files/:fileId`          | Raw bytes; accurate `Content-Length`, percent-encoded `X-Grove-Filename`, lowercase `X-Grove-Content-Sha256` |
-| `POST /import-batches/:id/prepare`               | `{id}` task UUID; enqueue extraction                                                                         |
-| `PATCH /import-batches/:id/notes/:noteId`        | `{expectedVersion,content?,included?,destination?}`                                                          |
-| `PATCH /import-batches/:id/placement`            | `{expectedVersion,destination}`; change all draft destinations                                               |
-| `POST /import-batches/:id/suggest`               | `{id,expectedVersion}`; optional grounded grouping                                                           |
-| `POST /import-batches/:id/confirm`               | `{id,expectedVersion}`; freeze and enqueue approved drafts                                                   |
-| `POST /import-batches/:id/cancel`                | Stop work; keep already-imported records                                                                     |
-| `POST /import-batches/:id/conversation`          | `{id,expectedVersion}`; open/replay independent chat for ready unconfirmed originals                         |
-| `GET /import-batches/:id/files/:fileId/original` | Authorized private attachment; never an object key                                                           |
+| Method and route under `/v1`                     | Input/result                                                                                                       |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ |
+| `POST /import-batches`                           | `{id,destination?}`; create a batch (default Unfiled). Reusing an ID with another destination conflicts.           |
+| `GET /import-batches`                            | Latest 20 accessible batches                                                                                       |
+| `GET /import-batches/:id?after=UUID`             | Status, `initialDestination`, files, 20 draft notes, next cursor, total/imported counts                            |
+| `PUT /import-batches/:id/files/:fileId`          | Raw bytes; accurate `Content-Length`, percent-encoded `X-Grove-Filename`, lowercase `X-Grove-Content-Sha256`       |
+| `POST /import-batches/:id/prepare`               | `{id}` task UUID; enqueue extraction                                                                               |
+| `PATCH /import-batches/:id/notes/:noteId`        | `{expectedVersion,content?,included?,destination?}`                                                                |
+| `PATCH /import-batches/:id/placement`            | `{expectedVersion,destination}`; change all draft destinations                                                     |
+| `POST /import-batches/:id/suggest`               | `{id,expectedVersion}`; HTTP 202 with `{id,status,expiresAt}` after durable acceptance, not model completion       |
+| `GET /import-suggestions/:id`                    | Owning session's persisted queued/processing/backoff/recovering/uncertain/completed/failed/cancelled/expired state |
+| `POST /import-suggestions/:id/cancel`            | Cancel pending suggestions; retain manual choices and already-published draft results                              |
+| `POST /import-batches/:id/confirm`               | `{id,expectedVersion}`; freeze and enqueue approved drafts                                                         |
+| `POST /import-batches/:id/cancel`                | Stop work; keep already-imported records                                                                           |
+| `POST /import-batches/:id/conversation`          | `{id,expectedVersion}`; open/replay independent chat for ready unconfirmed originals                               |
+| `GET /import-batches/:id/files/:fileId/original` | Authorized private attachment; never an object key                                                                 |
 
 `destination` is `null` (Unfiled), `{projectId,version}` (existing notebook), or
 `{name,parentId:null|UUID}` (new notebook). Draft versions and destination revisions
@@ -187,6 +195,25 @@ Broker/task payloads contain batch IDs, not files or note bodies. Uploads stream
 under the interactive actual-byte limit; ordinary JSON keeps its 128 KiB cap.
 `POST /imports` remains the compatible record-based import/connector endpoint and
 is not a file-upload or binary restore interface.
+
+Suggestion tasks use the existing enrichment lane and cross-replica provider
+capacity. Their payload contains only `commandId`. `import_suggestion_commands`
+retains bounded account/batch/request IDs, versions, profile, epoch, expiry and
+session identity, never prompts, raw files, tokens or model output. Prose remains
+in the existing authorized import drafts; there is no new plaintext prose staging.
+When routing is configured, command, task/outbox and pinned routing limits commit
+in one tenant transaction. A failed acceptance rolls all three back together.
+
+Workers recheck the current account, session revocation/expiry, filing preference,
+batch/source versions, model profile, restore epoch and exact unexpired task lease
+before each send and result publication. Preference changes or review edits cancel
+pending work even after re-enabling. Publication updates only draft destinations
+and the completed command in one transaction. Saved notes/originals are unchanged.
+The request expires after at most 15 minutes, earlier at session or draft expiry;
+maintenance clears its retained session ID, and account erasure removes command
+metadata. Reclaiming work marked as dispatched yields `uncertain`, not another
+model call. Only an explicitly rejected transient provider request can back off
+and retry under the existing bounded task/route allowances.
 
 ### Chat document API
 
@@ -235,8 +262,13 @@ retained; current account/note tombstones and revoked grants still govern access
 
 ## Rollout and verification
 
-Apply forward migrations through `20261118_045_import_destination` using the
-[owner procedure](operations/schema.md). It adds the initial destination to the
+Current source additionally requires **058 `20261201_058_import_suggestion_commands`**
+on API and worker. Apply it through the [owner procedure](operations/schema.md),
+not the online allowlist; deploy matching API/worker before the website. It creates
+metadata-only suggestion work and extends the existing queue/retention controls.
+It does not start suggestions or alter retained originals/draft destinations.
+
+The earlier `20261118_045_import_destination` adds the initial destination to the
 batch before upload or worker preparation. Older batches default to Unfiled;
 existing draft placements are preserved.
 Back up PostgreSQL and private originals together. Deploy matching API/worker before
@@ -259,6 +291,11 @@ PDF/DOCX/UTF-8 parsing, integrity/limits, populated upgrades, non-owner isolatio
 private originals, no hidden library writes, citations, explicit Apply, concurrent
 acceptance/retry, removal/expiry and media-complete exports. Use only synthetic
 adversarial documents and [disposable services](development/testing.md).
+The suggestion command cases also cover HTTP 202/no provider call, atomic pinned
+admission, tenant isolation, replay, preference/edit cancellation, session expiry,
+maintenance and no redispatch after a lost lease. The scoped Chromium import suite
+covers slow status, offline recovery, uncertain results, stable mounted editors and
+unsaved edits at 1440/768/390/320px; it does not qualify live model quality/capacity.
 
 [Destination picker](design/screenshots/connections-search/import.png): synthetic
 1440 × 1000 Chromium dashboard fixture, based on `49022855` plus the import

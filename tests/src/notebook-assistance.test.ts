@@ -4,7 +4,7 @@ import { randomUUID } from "node:crypto";
 import { Readable } from "node:stream";
 import { createDatabase, tenant, type Knex } from "@lib/database";
 import { MemoryService, sessionPrincipal } from "@lib/memory";
-import type { Providers } from "@lib/ai";
+import type { Providers, InferenceOptions } from "@lib/ai";
 import { assistanceProfile } from "../../lib/memory/src/assistance-data.ts";
 import { policy } from "../../lib/config/src/index.ts";
 import { rememberSchema, listSchema } from "@lib/shared/contracts";
@@ -215,6 +215,76 @@ test("action-list saves enforce the account note limit without consuming their p
   assert.equal(retained.status, "ready");
   assert.equal(retained.version, preview.version);
   assert.deepEqual(retained.result, preview.result);
+});
+
+test("assistance routes distinct durable checkpoints under one request and rechecks each send", async () => {
+  const f = await fixture();
+  const notes = [];
+  for (let i = 0; i < 6; i++)
+    notes.push(await f.save(`Book train ${i} tomorrow.`));
+  const options: InferenceOptions[] = [];
+  const original = f.providers.generation!.generate;
+  f.providers.generation!.generate = async (
+    schema,
+    instructions,
+    sources,
+    supplied,
+  ) => {
+    options.push(supplied!);
+    assert.equal(typeof supplied?.beforeAttempt, "function");
+    await supplied!.beforeAttempt!();
+    return original(schema, instructions, sources, supplied);
+  };
+  const id = randomUUID();
+  const preview = await f.request({
+    id,
+    kind: "actions",
+    sources: notes.map((note) => ({ id: note.id, version: note.version })),
+    projectId: f.project.id,
+  });
+  assert.equal(preview.status, "ready");
+  assert.equal(options.length, 2);
+  assert(
+    options.every(
+      (option) =>
+        option.routing?.operationId === `assistance:${id}` &&
+        option.routing?.operationKind === "assistance" &&
+        option.routing?.task === "assistance_actions",
+    ),
+  );
+  assert.equal(
+    new Set(options.map((option) => option.routing?.stageKey)).size,
+    2,
+  );
+});
+
+test("assistance per-send authorization refuses a newly suspended account", async () => {
+  const f = await fixture();
+  const note = await f.save("Book the train tomorrow.");
+  const original = f.providers.generation!.generate;
+  let refused = false;
+  f.providers.generation!.generate = async (...args) => {
+    await args[3]!.beforeAttempt!();
+    await admin("accounts")
+      .where({ id: f.principal.accountId })
+      .update({ adminSuspended: true });
+    try {
+      await assert.rejects(args[3]!.beforeAttempt!());
+      refused = true;
+    } finally {
+      await admin("accounts")
+        .where({ id: f.principal.accountId })
+        .update({ adminSuspended: false });
+    }
+    return original(...args);
+  };
+  await f.request({
+    id: randomUUID(),
+    kind: "actions",
+    sources: [{ id: note.id, version: note.version }],
+    projectId: f.project.id,
+  });
+  assert.equal(refused, true);
 });
 
 test("assistance is session-only, tenant-isolated and cannot apply stale selected sources", async () => {

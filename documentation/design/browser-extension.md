@@ -101,7 +101,7 @@ menu per note, no checkboxes or bulk copy. Notes and Search share the same focus
 public-link dialog; publication needs separate connection approval and explicit
 confirmation. Settings uses short labels and generic recovery messages, never
 account IDs, server addresses or storage/worker internals.
-The [current guide](../browser-extension.md#english-writing-checks) owns actual support,
+The [current guide](../browser-extension.md#writing-languages-and-regions) owns actual support,
 limits and verification; this design does not establish native-browser acceptance.
 
 ## Shared design constraints

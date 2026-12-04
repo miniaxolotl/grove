@@ -275,11 +275,6 @@ export default function SearchDialog({ close }: { close: () => void }) {
                   <strong role="status">
                     {search ? "No matching notes" : "No recent notes"}
                   </strong>
-                  <p>
-                    {search
-                      ? "Try fewer words or choose another notebook."
-                      : "Notes you add to this scope will appear here."}
-                  </p>
                   {scope !== "all" && (
                     <button
                       type="button"

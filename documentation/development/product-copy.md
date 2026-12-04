@@ -10,6 +10,11 @@ Show, don’t tell. People should see only what they need to understand the curr
 state and decide what to do next. Apply this to toasts, alerts, status text,
 dialogs, settings, labels and other user-facing feedback.
 
+Remove text that repeats the heading, control or result before rewriting it.
+Do not add a tooltip, disclosure or permanent helper sentence to keep unnecessary
+prose. An explanatory body may be absent; decide from the state and context,
+never by comparing displayed strings.
+
 - Use everyday words and direct sentences. Prefer **device copy** to
   **checkpoint** and **Try again** to a technical recovery explanation.
 - Keep a toast or status to a short phrase or one short sentence. Add a second
@@ -32,9 +37,51 @@ dialogs, settings, labels and other user-facing feedback.
 
 | Avoid                                                                                          | Prefer                                         |
 | ---------------------------------------------------------------------------------------------- | ---------------------------------------------- |
-| Save not confirmed. Retry the save or export your text.                                        | Save not confirmed. Try again.                 |
+| Remote persistence outcome undetermined.                                                       | Save not confirmed. Retry or export your text. |
 | A device checkpoint is separate from a server save. Recent typing may not be checkpointed yet. | Device copy only. Recent edits may be missing. |
-| Saved copy · refresh failed                                                                    | Refresh failed, beside **Retry**               |
+| Saved copy · refresh failed                                                                    | Refresh failed. Showing earlier results.       |
+
+## Terms and states
+
+| Prefer                           | Keep distinct                                                                                              |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Note / notebook                  | Public API names and user-authored names stay unchanged.                                                   |
+| Related notes                    | Connected apps and agents grant access; they are not related notes.                                        |
+| Basic checks / enhanced checks   | Basic checks stay on the device; enhanced checks send text with consent.                                   |
+| Web app                          | An origin is not proof of authorship; web edits do not replace a note's source.                            |
+| Filter by tag / clear tag filter | Filtering does not add or remove tags on a note. Include the selected value in the removal control's name. |
+| Remove / delete                  | Removing access is not erasing retained originals; deletion has no ordinary restore.                       |
+
+| State                 | Meaning and useful action                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Queued / working      | Accepted is not complete. Use the persisted state; offer cancellation only when supported.                   |
+| Saved                 | Confirmed save, not initial settings or a discarded draft. Newer edits can still be unsaved.                 |
+| Failed                | Known failure. Offer the actual repair, not a universal retry.                                               |
+| Not confirmed         | Outcome unknown. Keep the draft and operation identity; offer status/reconciliation or safe recovery.        |
+| Off / unavailable     | A saved opt-out differs from unavailable capability. Do not infer either from the other.                     |
+| Expired               | The output is no longer available. Offer preparation again only where supported.                             |
+| Refresh failed        | Retained results are earlier data, not freshly confirmed. Keep useful authorized content and a scoped retry. |
+| Limit reached         | Show the authoritative allowance and reset information where available, without inventing units or dates.    |
+| Unchanged / discarded | Neutral, not a save receipt. A failed connection test is not a failed settings save.                         |
+| Check status / update | Reading status does not request new work. Keep the two actions distinct.                                     |
+
+## Accessible labels and verification
+
+Keep visible words in the accessible name. Short controls still need their target,
+replacement, count or selected filter value when repeated. Keep essential warnings
+visible, not hover-only; verify keyboard use and live feedback at narrow widths.
+
+Presentation labels never identify behavior. Reuse canonical domain values; add
+missing semantic string enums under `@lib/shared`, with separate labels, exhaustive
+maps and validation from the same values. Preserve serialized values and user names.
+Test changed-label fixtures against the actual effect, and check touched consumers
+for sentence comparisons, prefixes, regexes or label-derived IDs used for routing.
+Normal visible-label search and user-input validation remain valid.
+
+Exercise safe known/unknown errors and contextual recovery through the real
+presentation boundary. Source guards supplement behavior tests, not replace them.
+Keep checks scoped to ordinary UI: legal attribution, operator configuration,
+quoted content and user-authored text are not a blanket jargon ban.
 
 ## Feature and privacy language
 
@@ -70,7 +117,7 @@ dialogs, settings, labels and other user-facing feedback.
 
 | Avoid                                                      | Prefer                                            |
 | ---------------------------------------------------------- | ------------------------------------------------- |
-| Turn this on to send audio or note text to a named vendor. | Turn on Read aloud in AI preferences.             |
+| Request synthesis using the configured inference provider. | Read aloud sends saved text for voice generation. |
 | Speech isn’t configured for this installation.             | Recording transcription is currently unavailable. |
 | Public sharing is not configured on this server.           | Public sharing is currently unavailable.          |
 | Sign-in is awaiting authentication-provider configuration. | Sign-in is unavailable. Please try again later.   |

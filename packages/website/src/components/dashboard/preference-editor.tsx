@@ -103,8 +103,12 @@ function useEditor() {
         });
         toast("Preferences saved.");
       } catch (cause) {
-        setError(errorMessage(cause));
-        toast(errorMessage(cause), true);
+        const message = errorMessage(
+          cause,
+          "Save not confirmed. Your changes are kept.",
+        );
+        setError(message);
+        toast(message, true);
       } finally {
         setBusy(false);
       }

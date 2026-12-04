@@ -6,7 +6,7 @@ export function LoadError({
   retry,
   title = "Couldn’t load this page",
 }: {
-  message: string;
+  message?: string;
   retry: () => void;
   title?: string;
 }) {

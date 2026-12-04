@@ -40,7 +40,10 @@ export function OutlineItems({
             </>
           );
           return (
-            <li key={heading.id}>
+            <li
+              key={heading.id}
+              data-depth={Math.min(heading.level - minLevel, 3)}
+            >
               {href ? (
                 <a
                   {...props}

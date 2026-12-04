@@ -4,7 +4,7 @@ import {
   type ServerEnvironment,
 } from "@lib/environment";
 import { createClient } from "@vercel/flags-core";
-import { miniMaxTtsFlagKey } from "@lib/shared/speech-voices";
+import { miMoTtsFlagKey } from "@lib/shared/speech-voices";
 import { MemoryService } from "@lib/memory";
 import { ModelRegistry } from "./models.ts";
 import { createBilling } from "./billing-runtime.ts";
@@ -12,8 +12,7 @@ import { createArtifacts } from "./artifacts.ts";
 import { createMediaStore } from "./media-store.ts";
 import {
   createOpenAiSpeech,
-  createMiniMaxSpeech,
-  miniMaxSpeechVoices,
+  createMiMoSpeech,
   createResearchProvider,
   type SpeechProviders,
 } from "@lib/ai";
@@ -99,7 +98,7 @@ export async function createRuntime() {
         !!artifacts,
         speechFlags
           ? async () =>
-              (await speechFlags.evaluate<boolean>(miniMaxTtsFlagKey, false))
+              (await speechFlags.evaluate<boolean>(miMoTtsFlagKey, false))
                 .value === true
           : undefined,
       );
@@ -139,7 +138,7 @@ export function createSpeechProviders(
   env: ServerEnvironment,
   media: boolean,
   artifacts: boolean,
-  minimaxEnabled?: () => Promise<boolean>,
+  mimoEnabled?: () => Promise<boolean>,
 ): SpeechProviders {
   if (!env.SPEECH_ENABLED) return {};
   if (!env.OPENAI_API_KEY?.trim()) throw new Error("speech_api_key_required");
@@ -151,22 +150,16 @@ export function createSpeechProviders(
     ...(media ? { transcription: remote.transcription } : {}),
     ...(artifacts ? { synthesis: { reed: remote.synthesis } } : {}),
   };
-  const configured = !!env.MINIMAX_API_KEY?.trim() && artifacts;
-  if (!env.FLAGS && env.MINIMAX_TTS_ENABLED && !configured)
-    throw new Error("minimax_speech_key_and_storage_required");
-  if (configured && (env.FLAGS ? !!minimaxEnabled : env.MINIMAX_TTS_ENABLED)) {
+  const configured = !!env.DEEPINFRA_API_KEY?.trim() && artifacts;
+  if (!env.FLAGS && env.MIMO_TTS_ENABLED && !configured)
+    throw new Error("mimo_speech_key_and_storage_required");
+  if (configured && (env.FLAGS ? !!mimoEnabled : env.MIMO_TTS_ENABLED)) {
     speech.synthesis = {
       ...speech.synthesis,
-      ...Object.fromEntries(
-        Object.entries(miniMaxSpeechVoices).map(([id, voice]) => [
-          id,
-          {
-            ...createMiniMaxSpeech({ apiKey: env.MINIMAX_API_KEY!, voice }),
-            sampleId: `${id}-v1`,
-            ...(env.FLAGS ? { available: minimaxEnabled } : {}),
-          },
-        ]),
-      ),
+      mimo: {
+        ...createMiMoSpeech({ apiKey: env.DEEPINFRA_API_KEY! }),
+        ...(env.FLAGS ? { available: mimoEnabled } : {}),
+      },
     };
   }
   return speech;

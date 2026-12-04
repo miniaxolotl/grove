@@ -4,6 +4,7 @@ import { Mic, Upload, ImagePlus, Paperclip } from "lucide-react";
 import { createPortal } from "react-dom";
 import { ActionMenu } from "./ui/action-menu";
 import type { beginRecording } from "@/lib/audio-recorder";
+import { recordingErrorMessage } from "@/lib/audio-errors";
 export function RecordingControl({
   disabled,
   onFile,
@@ -56,11 +57,7 @@ export function RecordingControl({
     } catch (error) {
       if (current === generation.current) {
         setRecording(false);
-        setError(
-          error instanceof Error
-            ? error.message
-            : "Microphone unavailable. Upload WAV instead.",
-        );
+        setError(recordingErrorMessage(error));
       }
     }
   };

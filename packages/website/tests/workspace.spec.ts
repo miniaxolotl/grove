@@ -33,6 +33,8 @@ import {
   type ShareState,
 } from "@lib/shared/sharing";
 import { fixture, handoff, note, project } from "./fixtures/workspace-fixture";
+import { galleryDirectory } from "./fixtures/gallery";
+import { pauseClock } from "./fixtures/clock";
 
 const base = `http://127.0.0.1:${process.env.DASHBOARD_TEST_PORT || 3101}`;
 const moreNoteActions = (page: Page) =>
@@ -115,7 +117,7 @@ for (const width of [1440, 390, 320]) {
     });
     await page.setViewportSize({ width, height: 850 });
     await page.goto(`${base}/app`);
-    await page.getByRole("button", { name: /Search anything/ }).click();
+    await page.getByRole("button", { name: /Search notes/ }).click();
     const dialog = page.getByRole("dialog", { name: "Search your Grove" });
     const input = dialog.getByRole("textbox", { name: "Search your Grove" });
     await input.fill("garden des");
@@ -130,6 +132,17 @@ for (const width of [1440, 390, 320]) {
         (element) => element.scrollWidth <= element.clientWidth + 1,
       ),
     ).toBe(true);
+    // Headless WebKit can retain an entrance frame's computed opacity after
+    // the animation clock finishes. Audit the settled, rendered dialog.
+    await dialog.evaluate(async (element) => {
+      await Promise.all(
+        element.getAnimations().map((animation) => animation.finished),
+      );
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => resolve()),
+      );
+    });
+    await expect(dialog).toHaveCSS("opacity", "1");
     const accessibility = await new AxeBuilder({ page })
       .include(".quick-search")
       .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
@@ -218,7 +231,10 @@ test("search quality defaults to relevance and preserves an explicit date sort",
     { ...note, content: "# Garden design\nA planting guide" },
   ]);
   await page.goto(`${base}/app`);
-  const search = page.getByLabel("Search notes", { exact: true });
+  const search = page.getByRole("textbox", {
+    name: "Search notes",
+    exact: true,
+  });
   await search.fill("garden");
   await expect
     .poll(
@@ -282,7 +298,9 @@ test("search quality restarts a stale relevance cursor instead of retrying the o
     }
   });
   await page.goto(`${base}/app`);
-  await page.getByLabel("Search notes", { exact: true }).fill("review");
+  await page
+    .getByRole("textbox", { name: "Search notes", exact: true })
+    .fill("review");
   const refresh = page.getByRole("button", { name: "Refresh search results" });
   await expect(refresh).toBeVisible();
   await refresh.click();
@@ -640,8 +658,8 @@ test("notebook deletion applies instantly, rolls back conflicts and allows a fre
     page.getByRole("button", { name: `More actions for ${project.name}` }),
   ).toBeVisible();
   expect(state.lifecycleCalls).toHaveLength(1);
-  // An uncertain response aborts without applying: rollback restores the row,
-  // and the retry reuses the exact original operation.
+  // An uncertain response aborts without applying: rollback restores the row.
+  // Reopening the dialog requires a fresh reviewed confirmation below.
   const attempts: unknown[] = [];
   let abortNext = true;
   await page.route("**/api/grove/projects**", async (route) => {
@@ -668,7 +686,7 @@ test("notebook deletion applies instantly, rolls back conflicts and allows a fre
     .click();
   await expect(dialog).not.toBeVisible();
   await expect(notifications.locator(".workspace-toast")).toContainText(
-    /failed/i,
+    "Change not confirmed. Review the notebook before trying again.",
   );
   await expect(
     page.getByRole("button", { name: `More actions for ${project.name}` }),
@@ -715,7 +733,7 @@ test("notebook archive never discards a retained local draft", async ({
   await page
     .getByRole("button", { name: "Back to notes", exact: true })
     .click();
-  await clickWorkspaceLink(page, "Manage notebooks");
+  await clickWorkspaceLink(page, "Notebooks 2 notebooks");
   await page
     .getByRole("button", { name: `More actions for ${project.name}` })
     .click();
@@ -801,7 +819,9 @@ test("sidebar remains reachable with long names, short height and enlarged text"
     });
     await settings.focus();
     await expect(settings).toBeInViewport();
-    const manage = sidebar.getByRole("link", { name: "Manage notebooks" });
+    const manage = sidebar.getByRole("link", {
+      name: /^Notebooks \d+ notebooks?$/,
+    });
     await manage.focus();
     await expect(manage).toBeInViewport();
     await manage.press("Enter");
@@ -899,7 +919,10 @@ for (const width of [1440, 390, 320]) {
       await chooseOption(source, "opencode");
       await expect(rows).toHaveCount(2);
       await expect(
-        panel.getByRole("button", { name: "Remove source filter" }),
+        panel.getByRole("button", {
+          name: "Clear source filter: OpenCode",
+          exact: true,
+        }),
       ).toBeVisible();
       await panel.getByRole("button", { name: "Done", exact: true }).click();
       await expect(trigger).toBeFocused();
@@ -1219,7 +1242,7 @@ for (const width of [1440, 768, 390, 320]) {
           .getByRole("link", { name: "New note" })
           .boundingBox())!;
         const finder = (await header
-          .getByRole("button", { name: "Search anything" })
+          .getByRole("button", { name: "Search notes" })
           .boundingBox())!;
         expect(Math.abs(scope.x - headerBounds.x)).toBeLessThan(1);
         expect(
@@ -1308,7 +1331,7 @@ for (const width of [1440, 768, 390, 320]) {
         await notebooks.locator(".notebook-explorer-heading").boundingBox(),
       ).toEqual(heading);
       await expect(
-        notebooks.getByRole("link", { name: "Manage notebooks" }),
+        notebooks.getByRole("link", { name: /^Notebooks \d+ notebooks?$/ }),
       ).toBeInViewport({ ratio: 1 });
       await expect(
         notebooks.getByRole("button", { name: "Create notebook", exact: true }),
@@ -1577,8 +1600,7 @@ test("viewer checkbox saves start immediately and drain newer toggles without a 
   const task = page.getByRole("checkbox", { name: "Ship the note" });
   await expect(task).toBeVisible();
   // No app timer can elapse: task writes must bypass the typing debounce.
-  await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  await pauseClock(page);
   await task.click();
   await expect.poll(() => requests).toBe(1);
   await started.promise;
@@ -1609,8 +1631,7 @@ test("first autosave keeps the document, focus, scroll and undo history through 
   });
   await expect(editor).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  await page.clock.install();
-  await page.clock.pauseAt(new Date());
+  await pauseClock(page);
   const original = await editor.elementHandle();
   const content = `# A continuous document\n\n${"A paragraph to keep the page scrolling.\n\n".repeat(45)}`;
   await editor.fill(content);
@@ -2175,7 +2196,7 @@ test("one wide note workspace preserves editor history, toggles with shortcuts a
   await expect(drawer.getByText("Agent details", { exact: true })).toBeHidden();
   await drawer.locator(".linked-notes summary").click();
   await expect(
-    drawer.getByRole("button", { name: "Connection: Launch checklist" }),
+    drawer.getByRole("button", { name: "Related notes: Launch checklist" }),
   ).toBeVisible();
   await drawer.locator(".linked-notes summary").click();
   await page.keyboard.press("Control+e");
@@ -2869,7 +2890,10 @@ test("browsing arrows and delete are scoped to notes and deletion still requires
   expect(
     state.calls.filter((call) => call.path === "/memories/delete"),
   ).toHaveLength(1);
-  const search = page.getByLabel("Search notes", { exact: true });
+  const search = page.getByRole("textbox", {
+    name: "Search notes",
+    exact: true,
+  });
   await search.fill("launch");
   await search.press("Home");
   await search.press("Delete");
@@ -2915,7 +2939,7 @@ test("connection evidence compares current notes, preserves the editor, and supp
     path: info.outputPath("relationship-list-desktop.png"),
   });
   const trigger = page.getByRole("button", {
-    name: "Connection: Launch checklist",
+    name: "Related notes: Launch checklist",
     exact: true,
   });
   await expect(trigger).toHaveAccessibleDescription(
@@ -2923,7 +2947,7 @@ test("connection evidence compares current notes, preserves the editor, and supp
   );
   await trigger.click();
   const inspector = page.getByRole("dialog", {
-    name: "Connection",
+    name: "Related notes",
     exact: true,
   });
   await expect(inspector.locator("blockquote").first()).toBeHidden();
@@ -3043,10 +3067,13 @@ test("notebook context and graph share evidence, show partial coverage and offer
     .getByRole("button", { name: "Connected notebooks", exact: true })
     .click();
   await page
-    .getByRole("button", { name: `Connection: ${budget.name}`, exact: true })
+    .getByRole("button", {
+      name: `Related notebooks: ${budget.name}`,
+      exact: true,
+    })
     .click();
   const inspector = page.getByRole("dialog", {
-    name: "Connection",
+    name: "Related notebooks",
     exact: true,
   });
   await expect(inspector).toContainText("Shared thread · Partial coverage");
@@ -3081,7 +3108,7 @@ test("notebook context and graph share evidence, show partial coverage and offer
   await page.keyboard.press("Escape");
   await page.locator(".graph-connection-list summary").click();
   const listTrigger = page.getByRole("button", {
-    name: `Connection: ${project.name} and ${budget.name}`,
+    name: `Related notebooks: ${project.name} and ${budget.name}`,
     exact: true,
   });
   await listTrigger.focus();
@@ -3171,7 +3198,7 @@ test("connections recover from failed processing, paginate, and reject stale rev
   await page.goto(`${base}/app/memories/${note.id}`);
   await page.locator(".linked-notes summary").click();
   await expect(page.locator(".connection-panel")).toContainText(
-    "could not be checked",
+    "couldn’t be checked",
   );
   await page.getByRole("button", { name: "Retry connections" }).click();
   await expect(page.locator(".connection-row")).toHaveCount(5);
@@ -3181,11 +3208,14 @@ test("connections recover from failed processing, paginate, and reject stale rev
   await page.getByRole("button", { name: "More connections" }).click();
   await expect(page.locator(".connection-row")).toHaveCount(10);
   await page
-    .getByRole("button", { name: "Connection: Launch checklist", exact: true })
+    .getByRole("button", {
+      name: "Related notes: Launch checklist",
+      exact: true,
+    })
     .first()
     .click();
   const inspector = page.getByRole("dialog", {
-    name: "Connection",
+    name: "Related notes",
     exact: true,
   });
   await expect(inspector.locator("blockquote")).toHaveCount(2);
@@ -3545,7 +3575,7 @@ test("note search shares the palette shell through notebook filtering, errors an
   });
   await page.setViewportSize({ width: 390, height: 700 });
   await page.goto(`${base}/app`);
-  await page.getByRole("button", { name: /Search anything/ }).click();
+  await page.getByRole("button", { name: /Search notes/ }).click();
   const dialog = page.getByRole("dialog", { name: "Search your Grove" });
   const input = dialog.getByRole("textbox", { name: "Search your Grove" });
   await expect(input).toBeFocused();
@@ -3604,7 +3634,7 @@ test("recent notes distinguish an unavailable list from an empty notebook", asyn
     });
   });
   await page.goto(`${base}/app`);
-  await page.getByRole("button", { name: "Search anything" }).click();
+  await page.getByRole("button", { name: "Search notes" }).click();
   const dialog = page.getByRole("dialog", { name: "Search your Grove" });
   await expect(dialog.getByRole("status")).toHaveText("Loading recent notes…");
   hold.resolve();
@@ -3630,7 +3660,7 @@ test("an offline palette search can be cancelled before reconnecting", async ({
     });
   });
   await page.goto(`${base}/app`);
-  await page.getByRole("button", { name: "Search anything" }).click();
+  await page.getByRole("button", { name: "Search notes" }).click();
   const dialog = page.getByRole("dialog", { name: "Search your Grove" });
   await expect(dialog.locator(".quick-search-result")).toHaveCount(2);
   await context.setOffline(true);
@@ -3701,7 +3731,7 @@ test("commands and shortcut help work from notes, preserve focus, and create in 
     exact: true,
   });
   await expect(
-    linkEditor.getByRole("textbox", { name: "Destination", exact: true }),
+    linkEditor.getByRole("textbox", { name: "Link", exact: true }),
   ).toBeFocused();
   await linkEditor.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(editor).toBeFocused();
@@ -3933,8 +3963,12 @@ test("search debounces automatically and source, date, and lifetime refine all r
   const count = state.calls.filter(
     (call) => call.path === "/memories/search",
   ).length;
-  await page.getByLabel("Search notes", { exact: true }).fill("key");
-  await page.getByLabel("Search notes", { exact: true }).fill("keyboard");
+  await page
+    .getByRole("textbox", { name: "Search notes", exact: true })
+    .fill("key");
+  await page
+    .getByRole("textbox", { name: "Search notes", exact: true })
+    .fill("keyboard");
   expect(
     state.calls.filter((call) => call.path === "/memories/search"),
   ).toHaveLength(count);
@@ -4364,7 +4398,7 @@ test("sharing controls keep stable links, retry uncertain writes and show inheri
   await expect(dialog.getByLabel("Current link")).toHaveValue(first);
   sharing.controls.loseResponse = true;
   await dialog.getByRole("button", { name: "Replace link" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("Please retry");
+  await expect(dialog.getByRole("alert")).toContainText("Change not confirmed");
   await dialog.getByRole("button", { name: "Replace link" }).click();
   await expect(dialog.getByLabel("Current link")).not.toHaveValue(first);
   const rotations = sharing.calls.filter((call) =>
@@ -4437,7 +4471,7 @@ test("timed sharing offers six durations, stages expiry edits and preserves retr
   await chooseOption(expiry, "1h");
   sharing.controls.loseResponse = true;
   await dialog.getByRole("button", { name: "Create link" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("Please retry");
+  await expect(dialog.getByRole("alert")).toContainText("Change not confirmed");
   const deadline = sharing.get(note.id).direct!.expiresAt!;
   await dialog.getByRole("button", { name: "Create link" }).click();
   await expect(dialog.locator("time")).toHaveAttribute("datetime", deadline);
@@ -4803,9 +4837,9 @@ for (const width of [1440, 390, 320]) {
       ),
     ).toBe(true);
     expect(errors).toEqual([]);
-    if (width !== 320)
+    if (process.env.CAPTURE_STRUCTURED_DOCUMENTS && width !== 320)
       await page.screenshot({
-        path: `../../documentation/design/screenshots/structured-documents/revision-${width}.png`,
+        path: `${galleryDirectory("structured-documents")}/revision-${width}.png`,
       });
     const full = history.getByText("Full versions", { exact: true });
     await full.click();
@@ -4867,14 +4901,14 @@ for (const width of [1440, 390]) {
           .analyze()
       ).violations,
     ).toEqual([]);
-    await page.screenshot({
-      path: `../../documentation/design/screenshots/structured-documents/coalesced-${width}.png`,
-    });
+    if (process.env.CAPTURE_STRUCTURED_DOCUMENTS)
+      await page.screenshot({
+        path: `${galleryDirectory("structured-documents")}/coalesced-${width}.png`,
+      });
     await history.getByRole("button", { name: "Close dialog" }).click();
     // Isolate the explicit keyboard save from the 450ms autosave timer: WebKit
     // may spend longer than that delivering a multi-key chord under load.
-    await page.clock.install();
-    await page.clock.pauseAt(new Date());
+    await pauseClock(page);
     await editor.fill(second.replace("specific", "precise"));
     await editor.press("Control+s");
     await page.clock.resume();
@@ -4935,7 +4969,7 @@ test("Ask tools remember changes without creating empty chats across reload and 
   const state = await fixture(page, []);
   await page.goto(`${base}/app/ask`);
   const menu = page.getByRole("button", {
-    name: "Ask Grove tools",
+    name: /^Ask Grove tools(?: · \d+)?$/,
     exact: true,
   });
   await menu.click();
@@ -5013,7 +5047,7 @@ test("Ask tools preserve drafts through held and uncertain saves and keep old ch
   const composer = page.getByRole("textbox", { name: "Ask about your notes" });
   await composer.fill("Keep this unsent question");
   const tools = page.getByRole("button", {
-    name: "Ask Grove tools",
+    name: /^Ask Grove tools(?: · \d+)?$/,
     exact: true,
   });
   await tools.click();
@@ -5027,6 +5061,9 @@ test("Ask tools preserve drafts through held and uncertain saves and keep old ch
     page.getByRole("button", { name: "New conversation", exact: true }),
   ).toBeDisabled();
   await expect(web).toBeDisabled();
+  await expect(composer).toHaveAccessibleDescription(
+    /Saving tool choices before sending/,
+  );
   await expect(composer).toHaveValue("Keep this unsent question");
   release.resolve();
   hold = false;
@@ -5052,6 +5089,12 @@ test("Ask tools preserve drafts through held and uncertain saves and keep old ch
     path: info.outputPath("tools-failure-phone.png"),
     fullPage: true,
   });
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Review tools", exact: true }).click();
+  await expect(tools).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    page.getByRole("button", { name: "Refresh tools", exact: true }),
+  ).toHaveCount(1);
   await page
     .getByRole("button", { name: "Refresh tools", exact: true })
     .click();
@@ -5271,7 +5314,7 @@ test("conversation history keeps failed deletions retryable and removes old empt
   });
   await confirm.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(confirm.getByRole("alert")).toHaveText(
-    "Could not delete this conversation.",
+    "Deletion not confirmed. Try again.",
   );
   expect(state.chats.has(empty.id)).toBe(true);
   fail = false;
@@ -5345,7 +5388,7 @@ test("conversation history retries the failed next page and keeps open failures 
     .getByRole("button", { name: "More conversations", exact: true })
     .click();
   await expect(history.getByRole("alert")).toContainText(
-    "History is temporarily unavailable",
+    "Conversation history is unavailable.",
   );
   await history.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(history.locator(".ask-history-open")).toHaveCount(34);
@@ -5355,7 +5398,7 @@ test("conversation history retries the failed next page and keeps open failures 
     .filter({ hasText: chats[0].title })
     .click();
   await expect(history.getByRole("alert")).toContainText(
-    "This conversation could not open",
+    "This conversation couldn’t open.",
   );
   failedOpen = false;
   await history
@@ -5553,7 +5596,7 @@ test("Graph exposes failed connection reads and keeps list selection during retr
   const graph = page.locator(".memory-graph");
   await expect(graph.locator(".react-flow__node")).toHaveCount(2);
   await expect(graph.getByRole("alert")).toContainText(
-    "Connections unavailable",
+    "Related notes are currently unavailable.",
   );
   const retry = graph.getByRole("button", { name: "Try again" });
   await expect(retry).toBeVisible();
@@ -5808,7 +5851,7 @@ test("the graph shows current scoped connections, supports zoom and keyboard rea
   await expect(edge).toBeFocused();
   await page.keyboard.press("Enter");
   const connection = page.getByRole("dialog", {
-    name: "Connection",
+    name: "Related notes",
     exact: true,
   });
   await expect(connection).toBeInViewport();
@@ -6313,7 +6356,7 @@ for (const width of [1440, 390, 320]) {
       await expect(page.locator(".ask-search-empty")).toBeVisible();
       await input.fill("review");
       await expect(page.locator(".ask-search-results")).toContainText(
-        "Search is temporarily unavailable.",
+        "Search is currently unavailable.",
       );
       fail = false;
       await page
@@ -6410,7 +6453,7 @@ test("Ask Grove cites saved notes, scopes follow-ups, searches automatically and
   });
   state.records.set(note.id, { ...note, projectId: project.id, version: 2 });
   await page
-    .getByRole("button", { name: "Read source 1", exact: true })
+    .getByRole("button", { name: /^Read note 1: Review preferences/ })
     .click();
   await expect(page.getByRole("dialog")).toContainText("Review preferences");
   await expect(page.getByRole("dialog")).toContainText(
@@ -6600,7 +6643,9 @@ test("conversations reopen after reload, apply edits with undo, and retain stale
     content: "A newer edit",
   });
   await page.getByRole("button", { name: "Apply edit" }).click();
-  await expect(page.getByRole("alert")).toContainText("Memory changed");
+  await expect(page.getByRole("alert")).toContainText(
+    "This item changed. Review the latest version.",
+  );
   expect(state.records.get(note.id)!.content).toBe("A newer edit");
   await page.getByRole("button", { name: "History", exact: true }).click();
   await page
@@ -6630,6 +6675,7 @@ test("an unconfirmed chat message survives navigation and retries with its origi
   await page.getByLabel("Ask about your notes").fill("Find my review note");
   await page.getByRole("button", { name: "Send question" }).click();
   await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await expect(page.locator(".ask-action-error")).toHaveCount(0);
   await page
     .getByRole("navigation", { name: "Workspace" })
     .getByRole("link", { name: "Notes", exact: true })
@@ -6862,8 +6908,12 @@ test("Settings follows notebooks without crowding the main workspace controls", 
   for (const width of [320, 390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await openWorkspaceNavigation(page);
-    const target = (await settings.boundingBox())!;
-    expect(target.height).toBeGreaterThanOrEqual(width < 1024 ? 44 : 40);
+    // CSS responds to the resize before React finishes moving the navigation
+    // between its desktop container and mobile dialog. Measure the live link,
+    // not a possibly detached node during that handoff.
+    await expect
+      .poll(async () => (await settings.boundingBox())?.height ?? 0)
+      .toBeGreaterThanOrEqual(width < 1024 ? 44 : 40);
     await expect(settings).toBeInViewport();
     await expect(
       sidebar.getByRole("link", { name: "New note", exact: true }),
@@ -7249,10 +7299,12 @@ test("combined project, kind, topic and query filters stay in POST bodies and cl
     "handoff",
   );
   await page.getByLabel("Topic tag").fill("frontend");
-  await page.getByRole("button", { name: "Apply tag" }).click();
+  await page
+    .getByRole("button", { name: "Filter by tag", exact: true })
+    .click();
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await page
-    .getByLabel("Search notes", { exact: true })
+    .getByRole("textbox", { name: "Search notes", exact: true })
     .fill("keyboard access");
   await expect(page.locator(".memory-open")).toHaveCount(1);
   await expect(page.locator(".library-caption")).toBeVisible();
@@ -7613,6 +7665,7 @@ test("touch hold lifts notebooks and notes into drops while quick taps organize"
       });
     }
     await expectAboveContact(end);
+    return end;
   };
   const release = () =>
     cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
@@ -7646,9 +7699,20 @@ test("touch hold lifts notebooks and notes into drops while quick taps organize"
   const destination = page.locator(
     `.notebook-explorer [data-destination="${target.id}"]`,
   );
-  await holdAndDrag(notebookHandle, destination);
+  const contact = await holdAndDrag(notebookHandle, destination);
   await expect(page.locator(".mobile-drop-tray")).toBeVisible();
   await expect(destination).toHaveAttribute("data-drop-active", "true");
+  // A deliberate dwell expands the destination. Loading its children must not
+  // recenter the navigation dialog and move that row away from the held contact.
+  await expect(
+    page.getByRole("button", { name: "Collapse Garden", exact: true }),
+  ).toBeVisible();
+  await expect
+    .poll(async () => {
+      const point = center(await destination.boundingBox());
+      return Math.hypot(point.x - contact.x, point.y - contact.y);
+    })
+    .toBeLessThan(2);
   await page.screenshot({ path: info.outputPath("touch-notebook-drag.png") });
   await release();
   await expect(page.locator(".workspace-notice")).toContainText(
@@ -7657,6 +7721,13 @@ test("touch hold lifts notebooks and notes into drops while quick taps organize"
   expect(state.projects.find((p) => p.id === project.id)?.parentId).toBe(
     target.id,
   );
+  await expect
+    .poll(() =>
+      page
+        .getByRole("dialog", { name: "Grove navigation", exact: true })
+        .evaluate((dialog) => dialog.style.height),
+    )
+    .toBe("");
   // The deliberate hold did not also open the organizer.
   await expect(
     page.getByRole("dialog", { name: "Organize notebooks", exact: true }),
@@ -7698,7 +7769,7 @@ test("partial bulk failures are identifiable and undo never overwrites a concurr
     "1 archived; 1 could not be archived",
   );
   await expect(page.getByRole("alert")).toContainText(
-    "Launch checklist: Memory changed",
+    "Launch checklist: This item changed. Review the latest version.",
   );
   const archived = state.records.get(note.id)!;
   state.records.set(note.id, {
@@ -8055,7 +8126,7 @@ test("nested notebooks share paths, create and move controls, and preserve note 
   ).toBe(child.id);
   await page
     .getByRole("region", { name: "Your notebooks" })
-    .getByRole("link", { name: "Manage notebooks", exact: true })
+    .getByRole("link", { name: /^Notebooks \d+ notebooks?$/ })
     .click();
   await page.setViewportSize({ width: 320, height: 900 });
   await expect(
@@ -8123,7 +8194,7 @@ test("shared dropdowns support keyboard selection, typeahead, modal dismissal an
   await openWorkspaceNavigation(page);
   await page
     .getByRole("region", { name: "Your notebooks" })
-    .getByRole("link", { name: "Manage notebooks", exact: true })
+    .getByRole("link", { name: /^Notebooks \d+ notebooks?$/ })
     .click();
   await page.getByRole("button", { name: "New notebook", exact: true }).click();
   await page.setViewportSize({ width: 320, height: 900 });
@@ -8460,6 +8531,13 @@ test("touch scrolling and interrupted holds neither move nor click the notebook"
         await touch("touchEnd");
       }
       await expect(preview).toHaveCount(0);
+      await expect
+        .poll(() =>
+          page
+            .getByRole("dialog", { name: "Grove navigation", exact: true })
+            .evaluate((dialog) => dialog.style.height),
+        )
+        .toBe("");
       await expect(
         page.getByRole("dialog", { name: "Organize notebooks", exact: true }),
       ).toHaveCount(0);
@@ -8782,34 +8860,6 @@ test("bulk delete removes selected notes at once with one confirmation", async (
     (call) => call.path === "/memories/delete",
   )!;
   expect(deletion.body.items).toHaveLength(2);
-});
-
-test("bulk delete restores only the note whose version changed", async ({
-  page,
-}) => {
-  const state = await fixture(page);
-  await page.goto(`${base}/app`);
-  await page.getByLabel("Select these notes").check();
-  state.records.set(handoff.id, { ...handoff, version: 2 });
-  await page
-    .getByRole("group", { name: "Selected notes" })
-    .getByRole("button", { name: "Delete", exact: true })
-    .click();
-  const dialog = page.getByRole("dialog", { name: "Delete 2 notes?" });
-  await dialog
-    .getByRole("button", { name: "Delete 2 notes", exact: true })
-    .click();
-  await expect(dialog).not.toBeVisible();
-  const notifications = page.getByRole("region", { name: "Notifications" });
-  await expect(notifications.locator(".workspace-toast")).toContainText(
-    "changed or are no longer available",
-  );
-  expect(state.records.has(note.id)).toBe(false);
-  expect(state.records.has(handoff.id)).toBe(true);
-  await expect(
-    page.locator(`[data-note-id="${handoff.id}"] .memory-open`),
-  ).toContainText("Launch checklist");
-  await expect(page.locator(`[data-note-id="${note.id}"]`)).toHaveCount(0);
 });
 
 test("row archive applies instantly while its request is still held", async ({

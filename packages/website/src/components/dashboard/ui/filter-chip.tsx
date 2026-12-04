@@ -1,22 +1,21 @@
 import { X } from "lucide-react";
-import type { ReactNode } from "react";
 
 export function FilterChip({
   label,
-  children,
+  value,
   onRemove,
 }: {
   label: string;
-  children: ReactNode;
+  value: string;
   onRemove: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onRemove}
-      aria-label={`Remove ${label} filter`}
+      aria-label={`Clear ${label} filter: ${value}`}
     >
-      <span>{children}</span>
+      <span>{value}</span>
       <X size={13} />
     </button>
   );

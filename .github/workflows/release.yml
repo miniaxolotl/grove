@@ -9,6 +9,7 @@ permissions:
 concurrency:
   group: release-please-development
   cancel-in-progress: false
+  queue: max
 jobs:
   release-please:
     if: github.repository == 'miniaxolotl/grove' && github.ref == 'refs/heads/development' && github.ref_protected == true
@@ -27,6 +28,10 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24.21.0"
+      - name: Reject a superseded queued source before release mutations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ci/current-ref.mjs source-release
       - name: Verify patch-first release intent
         run: node scripts/release/release-intent.mjs
       - uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0; release-please 17.6.0

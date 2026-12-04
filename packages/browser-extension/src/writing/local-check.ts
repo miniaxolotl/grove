@@ -1,6 +1,12 @@
 import { nativeBrowser as host, extensionConfig } from "../webextension.ts";
 import { checkInWorker } from "./harper.ts";
 import type { WritingResult, WritingSettings } from "./core.ts";
+import {
+  compatibleWritingHost,
+  writingHostIdentity,
+  isCurrentWritingHost,
+  acceptLocalWritingReply,
+} from "./local-protocol.ts";
 
 // The Chromium MV3 service worker cannot create a Worker. Address only the
 // private offscreen document, never broadcast a draft to other extension pages.
@@ -15,22 +21,42 @@ declare const clients: {
   }): Promise<DocumentClient[]>;
 };
 let opening: Promise<DocumentClient> | undefined;
+async function probe(document: DocumentClient) {
+  const { port1, port2 } = new MessageChannel();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await new Promise<boolean>((resolve) => {
+      timer = setTimeout(() => resolve(false), 1000);
+      port1.onmessage = (event) => resolve(isCurrentWritingHost(event.data));
+      port1.onmessageerror = () => resolve(false);
+      document.postMessage({ ...writingHostIdentity, type: "hello" }, [port2]);
+    });
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+    port1.close();
+    port2.close();
+  }
+}
 async function workerHost() {
   const url = host.runtime.getURL("offscreen.html");
   const find = async () =>
     (
       await clients.matchAll({ type: "window", includeUncontrolled: true })
     ).find((client) => client.url === url);
-  const existing = await find();
-  if (existing) return existing;
-  await host.offscreen!.createDocument({
-    url,
-    reasons: ["WORKERS"],
-    justification: "Run the bundled offline grammar worker outside the editor.",
+  return compatibleWritingHost({
+    find,
+    probe,
+    close: host.offscreen?.closeDocument?.bind(host.offscreen),
+    create: () =>
+      host.offscreen!.createDocument({
+        url,
+        reasons: ["WORKERS"],
+        justification:
+          "Run the bundled offline grammar worker outside the editor.",
+      }),
   });
-  const created = await find();
-  if (!created) throw new Error("Local writing checks are unavailable.");
-  return created;
 }
 
 export async function checkLocally(
@@ -49,9 +75,24 @@ export async function checkLocally(
       const fail = () =>
         reject(new Error("Local writing checks are unavailable."));
       timer = setTimeout(fail, 20000);
-      port1.onmessage = (event) => (event.data ? resolve(event.data) : fail());
+      port1.onmessage = (event) => {
+        try {
+          resolve(acceptLocalWritingReply(event.data, settings));
+        } catch {
+          fail();
+        }
+      };
       port1.onmessageerror = fail;
-      document.postMessage({ text, settings }, [port2]);
+      document.postMessage(
+        {
+          ...writingHostIdentity,
+          type: "check",
+          locale: settings.locale,
+          text: text.slice(0, 6001),
+          settings,
+        },
+        [port2],
+      );
     });
   } finally {
     clearTimeout(timer);

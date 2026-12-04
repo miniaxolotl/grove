@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { GroveError } from "@lib/shared/contracts";
+import { isBundledWritingWord } from "@lib/shared/writing-core";
+import { enhancedWritingProfile } from "@lib/shared/writing-enhanced-profile";
 import {
   projectWritingText,
   type ProofingCheck,
@@ -7,15 +9,6 @@ import {
 } from "@lib/shared/proofing-contract";
 
 // Pin individual LT 6.8 IDs, not categories, descriptions or user-supplied IDs.
-const families = new Map<string, keyof ProofingCheck["rules"]>([
-  ["YOUR_YOU_2", "confusion"],
-  ["WHO_S_NN_VB", "confusion"],
-  ["ITS_TO_IT_S", "confusion"],
-  ["IT_IS", "confusion"],
-  ["FEWER_LESS", "confusion"],
-  ["BETWEEN_YOU_AND_I", "agreement"],
-  ["MORFOLOGIK_RULE_EN_US", "spelling"],
-]);
 const upstreamSchema = z.object({
   warnings: z.object({ incompleteResults: z.boolean() }).optional(),
   matches: z.array(
@@ -87,6 +80,9 @@ export function languageTool(origin?: string) {
     signal: AbortSignal,
   ): Promise<ProofingResult> => {
     signal.throwIfAborted();
+    const profile = enhancedWritingProfile(input.locale);
+    if (!profile) throw unavailable();
+    const families = profile.rules;
     const ids = [...families]
       .filter(([, family]) => input.rules[family])
       .map(([id]) => id);
@@ -110,7 +106,7 @@ export function languageTool(origin?: string) {
         headers: { accept: "application/json" },
         body: new URLSearchParams({
           text: projection.text,
-          language: "en-US",
+          language: profile.locale,
           level: "default",
           enabledOnly: "true",
           enabledRules: ids.join(","),
@@ -135,6 +131,11 @@ export function languageTool(origin?: string) {
         )
           continue;
         const original = input.text.slice(from, to);
+        if (
+          rule === "spelling" &&
+          isBundledWritingWord(input.text, from, to, profile.locale)
+        )
+          continue;
         // A cut through a surrogate pair is a lone surrogate in the slice.
         if (!original.trim() || /\p{Cs}/u.test(original)) continue;
         const replacements = [

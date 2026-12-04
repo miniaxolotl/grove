@@ -700,7 +700,9 @@
 }
 .memory-row {
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr) 36px;
+  grid-template-columns: var(--icon-control-size) minmax(0, 1fr) var(
+      --icon-control-size
+    );
   gap: 10px;
   align-items: start;
   padding: 10px 12px;
@@ -738,8 +740,9 @@
   -webkit-user-select: none;
   -webkit-touch-callout: none;
   transition: transform 100ms ease;
-  width: 30px;
-  height: 32px;
+  width: var(--icon-control-size);
+  height: var(--icon-control-size);
+  flex-shrink: 0;
 }
 .drag-handle:hover {
   background: #e6e9e0;
@@ -812,8 +815,6 @@
   text-transform: capitalize;
 }
 .row-controls .app-icon {
-  width: 36px;
-  height: 36px;
   border-radius: 7px;
 }
 .memory-tags {
@@ -847,11 +848,16 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-width: 32px;
-  min-height: 32px;
+  min-width: var(--icon-control-size);
+  min-height: var(--icon-control-size);
   padding: 5px 8px;
   border-radius: 5px;
   transition: background-color 150ms ease;
+}
+.selection-toolbar button:has(> svg:only-child) {
+  width: var(--icon-control-size);
+  height: var(--icon-control-size);
+  padding: 0;
 }
 .selection-toolbar button:hover {
   background: #fffef9;
@@ -892,6 +898,11 @@
 }
 .workspace-notice button:disabled {
   opacity: 0.5;
+}
+.workspace-notice button:has(> svg:only-child) {
+  justify-content: center;
+  width: 44px;
+  height: 44px;
 }
 .library-loading {
   padding: 48px 0;
@@ -1211,8 +1222,6 @@
   flex-wrap: wrap;
 }
 .editor-tools .app-icon {
-  width: 35px;
-  height: 36px;
   border-radius: 5px;
 }
 .editor-tools button:disabled {
@@ -1676,6 +1685,10 @@
   }
 }
 @media (max-width: 600px) {
+  .connect-content .connect-form {
+    padding: 16px;
+    gap: 12px;
+  }
   .workspace-search {
     flex-wrap: wrap;
   }
@@ -1695,17 +1708,12 @@
   .memory-row {
     gap: 8px;
     padding: 12px 10px;
-    grid-template-columns: 20px minmax(0, 1fr) 32px;
-  }
-  .row-controls .app-icon {
-    width: 32px;
+    grid-template-columns: var(--icon-control-size) minmax(0, 1fr) var(
+        --icon-control-size
+      );
   }
   .memory-title {
     font-size: 14px;
-  }
-  .drag-handle {
-    width: 32px;
-    height: 40px;
   }
   .library-selection-header {
     padding-left: 12px;
@@ -1731,10 +1739,6 @@
   .editor-tools {
     padding-inline: 5px;
     gap: 0;
-  }
-  .editor-tools .app-icon {
-    width: 34px;
-    height: 40px;
   }
   .editor-tools > span {
     display: none;

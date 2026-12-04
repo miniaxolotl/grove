@@ -1,5 +1,67 @@
 # Shared readers
 
+## Borderless reading lists — 30 November 2026
+
+Source `2ac21714867197812fa1021c8820310e896c90e6`, production build
+`7FKjfqTNw7F_RQELluwGM`, Node 24.21.0 / pnpm 10.33.0. Synthetic notebook,
+long nested headings and saved update times; no account or personal content.
+
+| Reading index · 1280px                              | Touch outline · 390px                                 | Keyboard copy · 320px                                                             | Notebook rows · 1440px                                                    |
+| --------------------------------------------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| ![Borderless section hierarchy](list-note-1280.png) | ![Expanded touch outline](list-outline-touch-390.png) | ![Visible keyboard focus on a section copy action](list-outline-keyboard-320.png) | ![Aligned note titles and dates after More notes](list-notebook-1440.png) |
+
+The [previous 1280px reader](polish-after-note-1280.png) is byte-identical to the
+pre-change capture. The new outline uses chapter spacing, indentation and text
+weight rather than rails. Selection and hover cover the whole row, including its
+reserved copy column. The desktop outline is 232px wide; full titles wrap without
+truncation. Folder/note lists share flat rows and aligned title/date information.
+
+These are actual Chromium captures from the production build. The phone outline
+images are cropped to the component and use touch emulation; the 320px image shows
+keyboard focus. Expanded outlines retain their bounded scrolling area, so later
+sections remain available by scrolling rather than extending the page indefinitely.
+The notebook capture includes the second page loaded through **More notes**.
+
+The final rendered inspector reports zero findings at 1440/768/390px. A five-width
+interaction probe also checks 320px, full titles, no hover movement, 44px touch
+actions, keyboard focus and pagination; expanded-outline and notebook-list audits
+have no automated accessibility violations in ten states. Final-head suite results
+belong in the PR. Browser emulation does not qualify physical devices or screen
+readers. Historical captures below remain unchanged.
+
+## Reading hierarchy polish — 29 November 2026
+
+Synthetic notebook and long/nested headings; no signed-in session or personal
+content. Before uses development `1dd1be5`'s reader build. After uses the copy
+simplification worktree on that base, production build `alaRAlQqFOabvQrLmssvw`.
+The PR must identify the final committed source and its complete verification.
+
+Replayed after integrating development through `a51c77e`: source `e16f1a3`,
+production build `pw3Yk-h4BCV1dLN42TQSG`. The three after captures below are
+byte-identical to that integrated Chromium replay and were reviewed again.
+
+| Before · 1280px                                           | After · 1280px                                        | Expanded outline · 390px                            | Notebook · 1440px                                             |
+| --------------------------------------------------------- | ----------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------- |
+| ![Outline above the article](polish-before-note-1280.png) | ![Separate reading lanes](polish-after-note-1280.png) | ![Bounded phone outline](polish-after-note-390.png) | ![Notebook folders and notes](polish-after-notebook-1440.png) |
+
+The expanded desktop outline no longer pushes the article below it at 1280px.
+Notebook search and contents recede beside the note; nesting and the current
+section are distinct. Smaller screens retain native disclosures; the expanded
+outline scrolls within its own height. Notebook indexes align search with the
+title and group folders separately from notes. Authored titles are not shortened.
+
+The reader cases pass in Chromium, including long/nested headings at
+1440/1280/768/390/320px, search/jump, history, slow navigation, revoked candidates,
+paging, blocked copying and no-JavaScript section links. The component lint and
+rendered inspector report zero findings. The inspector's 320px capture uses an
+unusually short viewport; normal-height 320px acceptance uses Playwright instead.
+This is browser emulation, not physical-device or screen-reader qualification.
+
+Visual review: the article leads on desktop; navigation is quieter and aligned;
+phone reading stays full-width with folded controls. Long outline titles still
+wrap rather than truncate. Sparse notebooks remain sparse—no decorative filler
+or invented content is added.
+
 ## Notebook navigation — 27 November 2026
 
 Synthetic notes, no signed-in session. Application source: `b449cd2` on `de69345`,

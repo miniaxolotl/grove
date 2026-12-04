@@ -31,14 +31,14 @@ export function FilesStorageSummary({ usage }: { usage: FileStorage }) {
       <div className="files-storage-detail">
         <dl>
           <div>
-            <dt>Retained upload budget</dt>
+            <dt>Retained storage</dt>
             <dd>
               {fileBytes(usage.budgetBytes)}{" "}
               <span>of {fileBytes(usage.byteLimit)}</span>
             </dd>
           </div>
           <div>
-            <dt>Temporary staging</dt>
+            <dt>Temporary uploads</dt>
             <dd>
               {fileBytes(usage.stagingBytes)}{" "}
               <span>of {fileBytes(usage.stagingLimit)}</span>
@@ -47,13 +47,12 @@ export function FilesStorageSummary({ usage }: { usage: FileStorage }) {
           <div>
             <dt>Available originals</dt>
             <dd>
-              {fileBytes(usage.visibleBytes)}{" "}
-              <span>in authorized downloads</span>
+              {fileBytes(usage.visibleBytes)} <span>available to download</span>
             </dd>
           </div>
         </dl>
         <meter
-          aria-label="Retained upload budget"
+          aria-label="Retained storage"
           value={usage.budgetBytes}
           max={usage.byteLimit}
         />
@@ -61,15 +60,15 @@ export function FilesStorageSummary({ usage }: { usage: FileStorage }) {
           <strong>
             Removing a file or deleting a note doesn’t free retained storage.
           </strong>{" "}
-          The retained budget includes private originals and uncertain or
-          repeated writes, not just the files listed here.
+          Usage can include files no longer listed and repeated upload attempts.
         </p>
         <p>
           {usage.attempts.toLocaleString()} of{" "}
-          {usage.attemptLimit.toLocaleString()} upload attempts used. Unaccepted
-          document uploads expire after 24 hours; staging is released after
-          cleanup. Read-aloud audio and export archives are separate temporary
-          data.
+          {usage.attemptLimit.toLocaleString()} upload attempts used.
+        </p>
+        <p>
+          Unsaved document uploads expire after 24 hours. Temporary space is
+          freed after cleanup.
         </p>
       </div>
     </details>

@@ -20,6 +20,9 @@ import {
   providerProfiles,
   speechHandlers,
   writingHandlers,
+  importSuggestionHandlers,
+  conversationHandlers,
+  askHandlers,
   type TaskHandler,
 } from "@lib/memory";
 import { queueLanes, type QueueLane, type TaskKind } from "@lib/shared/jobs";
@@ -69,6 +72,9 @@ const recipient = async (subject: string) => {
   );
 };
 const handlers: Partial<Record<TaskKind, TaskHandler>> = {
+  ...importSuggestionHandlers(runtime.memories),
+  ...conversationHandlers(runtime.memories),
+  ...askHandlers(runtime.memories, runtime.env.ASK_STAGING_KEY),
   ...writingHandlers(
     runtime.memories,
     runtime.env.WRITING_STAGING_KEY,

@@ -58,4 +58,5 @@ if [[ ! -x "$binary" ]]; then
   install -m 0755 "$temporary_directory/actionlint" "$binary"
 fi
 
-"$binary" "$@"
+cd "$repository_root"
+node scripts/ci/queued-workflows.mjs "$binary" "$@"

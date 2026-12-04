@@ -23,9 +23,9 @@ const isolated = [
   "none",
   "--read-only",
   "--memory",
-  "1g",
+  component === "languagetool" ? "2g" : "1g",
   "--memory-swap",
-  "1g",
+  component === "languagetool" ? "2g" : "1g",
   "--cpus",
   "1",
   "--tmpfs",
@@ -139,7 +139,8 @@ if (component === "mcp") {
       const home=await fetch(base);assert(home.ok);const html=await home.text();
       const asset=html.match(/(?:src|href)="([^" ]*\\/_next\\/static\\/[^" ]+)"/);assert(asset);
       const resource=await fetch(new URL(asset[1],base));assert(resource.ok);assert((await resource.arrayBuffer()).byteLength>0);
-      const identity=await (await fetch(base+'/release.json')).json();assert.equal(identity.repository,'miniaxolotl/grove');assert(identity.sourceSha);
+      const identity=await (await fetch(base+'/release.json')).json();assert.equal(identity.repository,'miniaxolotl/grove');
+      assert.equal(identity.sourceSha,${JSON.stringify(config.Labels?.["org.opencontainers.image.revision"] ?? "development")},'Website release source must match the image revision');
     `,
       ]);
     else {

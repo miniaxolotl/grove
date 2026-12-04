@@ -573,16 +573,26 @@ html:has(.grove-app) {
   min-height: 0;
   max-height: none;
 }
+/* Fill roomy windows, but grow with the composer instead of clipping controls or
+   shrinking the reading/return-focus scroller. Embedded Ask keeps its own layout. */
+.app-content > .ask-console {
+  flex: 1 0 auto;
+  min-height: min-content;
+}
+.app-content > .ask-console .ask-conversation {
+  flex: 1 0 15rem;
+  height: 15rem;
+  min-height: 15rem;
+  overscroll-behavior-y: auto;
+}
 .ask-reading-controls {
-  position: relative;
-  height: 0;
+  display: flex;
+  justify-content: flex-end;
+  height: 44px;
+  padding: 0 16px;
   flex-shrink: 0;
-  z-index: 1;
 }
 .ask-latest {
-  position: absolute;
-  right: 16px;
-  bottom: 10px;
   display: flex;
   gap: 6px;
   align-items: center;
@@ -591,7 +601,6 @@ html:has(.grove-app) {
   background: var(--color-forest);
   color: white;
   border-radius: 24px;
-  box-shadow: 0 2px 12px #253e3130;
   font-size: 12px;
 }
 .ask-toolbar {
@@ -850,10 +859,17 @@ html:has(.grove-app) {
   font-size: 10px;
   color: var(--color-muted);
 }
+.ask-composer-footer .ask-effort {
+  flex: 0 0 auto;
+  width: 108px;
+}
+.ask-effort .app-select-trigger {
+  min-height: var(--icon-control-size);
+  padding-inline: 8px;
+  gap: 6px;
+  font-size: 12px;
+}
 .ask-composer .app-icon {
-  width: 30px;
-  min-height: 30px;
-  height: 30px;
   border-radius: 5px;
   color: #63725d;
 }
@@ -950,6 +966,9 @@ html:has(.grove-app) {
   overflow-wrap: anywhere;
 }
 .ask-web-sources li > a > span {
+  min-width: 0;
+}
+.ask-web-sources li > a > span:nth-child(2) {
   flex: 1;
   min-width: 0;
 }
@@ -979,20 +998,40 @@ html:has(.grove-app) {
   cursor: pointer;
   padding: 6px 0;
 }
-@media (max-width: 400px) {
+@media (max-width: 600px) {
   .ask-composer-footer {
+    display: grid;
+    grid-template-columns: auto auto auto minmax(0, 1fr);
     gap: 4px;
+  }
+  .ask-composer-footer .ask-effort {
+    grid-column: 1 / -1;
+  }
+  .ask-composer-footer .ask-send {
+    grid-column: 4;
+    justify-self: end;
   }
   .ask-composer-footer > span {
     display: none;
   }
+  .ask-composer textarea,
+  .ask-composer .ask-message-preview {
+    /* Reserve the extra effort row inside the existing composer height budget. */
+    max-height: max(44px, min(calc(32dvh - 48px), 232px));
+  }
+}
+@media (max-width: 400px) {
   .ask-send {
     flex-shrink: 0;
     margin-left: auto;
   }
   .ask-sources-button {
     justify-content: center;
-    min-width: 36px;
+    width: var(--icon-control-size);
+    height: var(--icon-control-size);
+    min-width: var(--icon-control-size);
+    min-height: var(--icon-control-size);
+    padding: 0;
   }
   .ask-sources-button > span {
     display: none;
@@ -1004,6 +1043,18 @@ html:has(.grove-app) {
   padding: 0 0 5px;
   border-bottom: 1px solid #edf0e8;
   flex-wrap: wrap;
+}
+@media (max-width: 400px) {
+  .ask-formatting {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-padding-inline: 2px;
+    padding: 2px 2px 5px;
+  }
+  .ask-formatting .app-icon:focus-visible {
+    outline-offset: -2px;
+  }
 }
 .ask-preview-toggle {
   margin-left: auto;
@@ -1067,6 +1118,63 @@ html:has(.grove-app) {
   color: var(--color-muted);
   padding: 12px 8px 4px;
 }
+.ask-answer-actions,
+.ask-copy-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+.ask-answer-actions {
+  margin-top: 12px;
+}
+.ask-answer-actions .text-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  gap: 6px;
+}
+.ask-copy-answer > span,
+.ask-send-status {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+.ask-copy-text {
+  display: block;
+  width: 100%;
+  min-height: 200px;
+  margin-top: 16px;
+  padding: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 6px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.ask-send-status {
+  min-height: 24px;
+}
+.ask-send-status p {
+  margin-top: 4px;
+}
+.ask-continuity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 16px;
+  padding: 4px 20px;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+.ask-continuity summary {
+  cursor: pointer;
+}
+@media (any-pointer: coarse) {
+  .ask-citation {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
 .ask-history-list {
   list-style: none;
   padding: 0;
@@ -1108,8 +1216,8 @@ html:has(.grove-app) {
   gap: 8px;
 }
 .ask-history-title strong {
-  font-size: 13px;
-  font-weight: 500;
+  font-size: 15px;
+  font-weight: 600;
   overflow-wrap: anywhere;
   flex: 1;
 }
@@ -1124,7 +1232,7 @@ html:has(.grove-app) {
 .ask-history-preview {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   overflow: hidden;
   font-size: 12px;
   line-height: 1.6;
@@ -1300,7 +1408,7 @@ html:has(.grove-app) {
   height: 38px;
   min-height: 0;
 }
-.ask-search .app-search > button {
+.ask-search .app-search > .app-search-clear-label {
   display: grid;
   place-items: center;
   width: 32px;
@@ -1343,28 +1451,22 @@ html:has(.grove-app) {
   border-radius: 6px;
 }
 .notebook-drag-handle {
-  flex: 0 0 24px;
-  width: 24px;
-  height: 32px;
+  flex: 0 0 var(--icon-control-size);
   padding: 0;
   position: relative;
 }
 .notebook-tree-row .notebook-disclosure,
 .notebook-tree-row .notebook-disclosure-spacer {
-  flex-basis: 24px;
-  width: 24px;
-  height: 32px;
-  min-height: 32px;
+  flex-basis: var(--icon-control-size);
+  width: var(--icon-control-size);
+  height: var(--icon-control-size);
+  min-height: var(--icon-control-size);
 }
 .notebook-tree-link {
   font-size: 12px;
 }
 .notebook-tree-actions {
   padding-right: 0;
-}
-.notebook-tree-actions .app-icon {
-  width: 26px;
-  min-height: 30px;
 }
 .notebook-tree li[data-dragging] > .notebook-tree-row,
 .notebook-pages li[data-dragging] {
@@ -1441,8 +1543,6 @@ html:has(.grove-app) {
   flex-shrink: 0;
 }
 .notebook-pages .drag-handle {
-  width: 24px;
-  height: 32px;
   padding: 0;
   position: relative;
 }
@@ -1718,6 +1818,11 @@ html:has(.grove-app) {
   .selection-toolbar button span {
     display: none;
   }
+  .selection-toolbar button {
+    width: var(--icon-control-size);
+    height: var(--icon-control-size);
+    padding: 0;
+  }
 }
 @media (any-pointer: coarse) {
   .library-view-switch > :is(button, span),
@@ -1788,9 +1893,6 @@ html:has(.grove-app) {
 }
 .grove-link .app-icon {
   display: inline-flex;
-  width: 28px;
-  height: 28px;
-  min-height: 28px;
   vertical-align: middle;
   margin-inline-start: 2px;
 }
@@ -2091,6 +2193,58 @@ html:has(.grove-app) {
   display: grid;
   gap: 16px;
   margin-top: 20px;
+}
+.generation-routing-settings {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  border: 0;
+  padding: 16px 0;
+}
+.generation-routing-settings > legend {
+  padding: 0;
+  font-weight: 600;
+  font-size: 14px;
+}
+.generation-routing-settings .settings-section-description {
+  margin: 0;
+}
+.generation-routing-settings summary {
+  min-height: 44px;
+  padding-block: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.generation-routing-candidate {
+  border-top: 1px solid var(--color-line);
+}
+.generation-routing-candidate > summary > span {
+  float: right;
+  margin-left: 12px;
+  font-weight: 400;
+  color: var(--color-muted);
+}
+.generation-routing-candidate .settings-provider-fields {
+  margin-block: 16px;
+}
+.generation-routing-task {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
+.generation-routing-task legend {
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+@media (max-width: 480px) {
+  .generation-routing-candidate > summary > span {
+    float: none;
+    display: block;
+    margin-left: 16px;
+  }
 }
 @media (min-width: 601px) {
   .settings-provider-fields {
@@ -2463,9 +2617,11 @@ html:has(.grove-app) {
     min-height: 44px;
   }
   .ask-page-actions .app-button {
-    padding: 8px;
-    width: 36px;
-    min-height: 36px;
+    padding: 0;
+    width: var(--icon-control-size);
+    height: var(--icon-control-size);
+    min-height: var(--icon-control-size);
+    flex: none;
   }
   .ask-page-actions .app-button span {
     display: none;

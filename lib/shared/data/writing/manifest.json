@@ -1,0 +1,391 @@
+{
+  "version": 1,
+  "engine": "hunspell-asm@4.0.2",
+  "dictionaries": {
+    "fr": {
+      "license": "MPL-2.0",
+      "sources": [
+        {
+          "file": "fr.aff.gz",
+          "url": "https://registry.npmjs.org/dictionary-fr/-/dictionary-fr-3.0.0.tgz",
+          "sha256": "05a735d34c912e4e381ff08ee7c747923ccf5cf9dca81d8467982fa1ca51c2b7",
+          "member": "package/index.aff"
+        },
+        {
+          "file": "fr.dic.gz",
+          "url": "https://registry.npmjs.org/dictionary-fr/-/dictionary-fr-3.0.0.tgz",
+          "sha256": "984e933237bc1224a48f42828233be9b03228260ef67aa8e2bdddcd03a26230d",
+          "member": "package/index.dic"
+        }
+      ],
+      "aff": {
+        "file": "fr.aff.gz",
+        "bytes": 199870,
+        "sha256": "05a735d34c912e4e381ff08ee7c747923ccf5cf9dca81d8467982fa1ca51c2b7"
+      },
+      "dic": {
+        "file": "fr.dic.gz",
+        "bytes": 1229133,
+        "sha256": "984e933237bc1224a48f42828233be9b03228260ef67aa8e2bdddcd03a26230d"
+      }
+    },
+    "de-DE": {
+      "license": "GPL-2.0-or-3.0",
+      "sources": [
+        {
+          "file": "de-DE.aff.gz",
+          "url": "https://raw.githubusercontent.com/languagetool-org/languagetool/e807fcde6a6506191e1470744d2345da28c26be6/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de/hunspell/de_DE.aff",
+          "sha256": "da86cd216f65794d55bb5792cf9a85167165b0c2dabde70752ad95c10798fe52",
+          "member": null
+        },
+        {
+          "file": "de-DE.dic.gz",
+          "url": "https://raw.githubusercontent.com/languagetool-org/languagetool/e807fcde6a6506191e1470744d2345da28c26be6/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de/hunspell/de_DE.dic",
+          "sha256": "c2513afd7a1f0c8ec95ed84d843342038d0638af057bef8d3c0feaff26363a43",
+          "member": null
+        }
+      ],
+      "aff": {
+        "file": "de-DE.aff.gz",
+        "bytes": 19214,
+        "sha256": "da86cd216f65794d55bb5792cf9a85167165b0c2dabde70752ad95c10798fe52"
+      },
+      "dic": {
+        "file": "de-DE.dic.gz",
+        "bytes": 4868438,
+        "sha256": "c2513afd7a1f0c8ec95ed84d843342038d0638af057bef8d3c0feaff26363a43"
+      }
+    },
+    "de-AT": {
+      "license": "GPL-2.0-or-3.0",
+      "sources": [
+        {
+          "file": "de-AT.aff.gz",
+          "url": "https://raw.githubusercontent.com/languagetool-org/languagetool/e807fcde6a6506191e1470744d2345da28c26be6/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de/hunspell/de_AT.aff",
+          "sha256": "7be1c17433aeea1004bd5348f57dcd2bda8ab63fe0e3edd8516bbf774c5d4b96",
+          "member": null
+        },
+        {
+          "file": "de-AT.dic.gz",
+          "url": "https://raw.githubusercontent.com/languagetool-org/languagetool/e807fcde6a6506191e1470744d2345da28c26be6/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de/hunspell/de_AT.dic",
+          "sha256": "9ff828ca02dcb9102374af6dc3025c3db54be0dd9f4850edb62d10166a1f32de",
+          "member": null
+        }
+      ],
+      "aff": {
+        "file": "de-AT.aff.gz",
+        "bytes": 19214,
+        "sha256": "7be1c17433aeea1004bd5348f57dcd2bda8ab63fe0e3edd8516bbf774c5d4b96"
+      },
+      "dic": {
+        "file": "de-AT.dic.gz",
+        "bytes": 4872380,
+        "sha256": "9ff828ca02dcb9102374af6dc3025c3db54be0dd9f4850edb62d10166a1f32de"
+      }
+    },
+    "de-CH": {
+      "license": "GPL-2.0-or-3.0",
+      "sources": [
+        {
+          "file": "de-CH.aff.gz",
+          "url": "https://raw.githubusercontent.com/languagetool-org/languagetool/e807fcde6a6506191e1470744d2345da28c26be6/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de/hunspell/de_CH.aff",
+          "sha256": "748283620b8e965f3888d0c14e765707d424aff651557f0a182877e5c45fccd6",
+          "member": null
+        },
+        {
+          "file": "de-CH.dic.gz",
+          "url": "https://raw.githubusercontent.com/languagetool-org/languagetool/e807fcde6a6506191e1470744d2345da28c26be6/languagetool-language-modules/de/src/main/resources/org/languagetool/resource/de/hunspell/de_CH.dic",
+          "sha256": "91f37503c9e3ba9ae7839e1f2ddef788df011be743f5e8d9c8d670a1ed663795",
+          "member": null
+        }
+      ],
+      "aff": {
+        "file": "de-CH.aff.gz",
+        "bytes": 19214,
+        "sha256": "748283620b8e965f3888d0c14e765707d424aff651557f0a182877e5c45fccd6"
+      },
+      "dic": {
+        "file": "de-CH.dic.gz",
+        "bytes": 4866486,
+        "sha256": "91f37503c9e3ba9ae7839e1f2ddef788df011be743f5e8d9c8d670a1ed663795"
+      }
+    },
+    "en-NZ": {
+      "license": "LGPL-2.1",
+      "sources": [
+        {
+          "file": "sources/en-NZ.aff.original.gz",
+          "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/en_NZ/en_NZ.aff",
+          "sha256": "4c1dd7fb16d3d47d2f0a2239fa6117b47b2a7f5984385729d66b46cee4154a05",
+          "member": null
+        },
+        {
+          "file": "sources/en-NZ.dic.original.gz",
+          "url": "https://raw.githubusercontent.com/elastic/hunspell/cc1e74c4ca711f0625f6b73f883197794379aa97/dicts/en_NZ/en_NZ.dic",
+          "sha256": "e1f9feeb069c9cf83b1e827611df0f833939e8b2335ebd291187dc35a4bb29f9",
+          "member": null
+        }
+      ],
+      "aff": {
+        "file": "en-NZ.aff.gz",
+        "bytes": 27918,
+        "sha256": "3daeac9957c2ed58d8c620274eaa3f9d8c0e6e41c17cdf369052ee7fda2cbb19"
+      },
+      "dic": {
+        "file": "en-NZ.dic.gz",
+        "bytes": 536737,
+        "sha256": "7ed7fc39fa14f6177021454300b5e0655d0ce6b44ad7afab8118bf2edd487fdb"
+      }
+    },
+    "en-ZA": {
+      "license": "LGPL-2.1",
+      "sources": [
+        {
+          "file": "en-ZA.aff.gz",
+          "url": "https://raw.githubusercontent.com/LibreOffice/dictionaries/79195b017e6d70151337856c59e7d13d311d6630/en/en_ZA.aff",
+          "sha256": "5ddaf2bd123df16cbb887adf7dd835593200d0454703c461714886833c9ddec9",
+          "member": null
+        },
+        {
+          "file": "en-ZA.dic.gz",
+          "url": "https://raw.githubusercontent.com/LibreOffice/dictionaries/79195b017e6d70151337856c59e7d13d311d6630/en/en_ZA.dic",
+          "sha256": "a438af6c6bfa9b25208d72c6ebf53507e178d6e6d285895e97870c36193433b1",
+          "member": null
+        }
+      ],
+      "aff": {
+        "file": "en-ZA.aff.gz",
+        "bytes": 43842,
+        "sha256": "5ddaf2bd123df16cbb887adf7dd835593200d0454703c461714886833c9ddec9"
+      },
+      "dic": {
+        "file": "en-ZA.dic.gz",
+        "bytes": 998279,
+        "sha256": "a438af6c6bfa9b25208d72c6ebf53507e178d6e6d285895e97870c36193433b1"
+      }
+    }
+  },
+  "files": [
+    {
+      "file": "fr.aff.gz",
+      "bytes": 23531,
+      "sha256": "ded83c014b041a20da5d4f4c9be50b5ac657e08d67ea599e0cbfd16c56dfa1a2"
+    },
+    {
+      "file": "fr.dic.gz",
+      "bytes": 313995,
+      "sha256": "b9ecf13e6fabb49d13a6a96492ba94f8e4ada1dfed383610b6210d509c3cb7c8"
+    },
+    {
+      "file": "de-DE.aff.gz",
+      "bytes": 4431,
+      "sha256": "29aae65afb07e333fdbc2c416318ba9491401ac9df1ebace56c51f2f7362f584"
+    },
+    {
+      "file": "de-DE.dic.gz",
+      "bytes": 1361713,
+      "sha256": "02b4f8b4fa12b3960e74ec0f8f6049f704e0b07832505831aea67a373311313f"
+    },
+    {
+      "file": "de-AT.aff.gz",
+      "bytes": 4431,
+      "sha256": "77e394251abc447bffc4b870fbfc7d3e2e2c03db4d997b9e4735ff98354a8ab2"
+    },
+    {
+      "file": "de-AT.dic.gz",
+      "bytes": 1362050,
+      "sha256": "1d98af4078940ba39440142f950c640934d39098cd8831a9d21240eb4648ade4"
+    },
+    {
+      "file": "de-CH.aff.gz",
+      "bytes": 4429,
+      "sha256": "04fa772b0f53dd1dbc2f2b7f6e8cd97d999a0fac1fdc093acbd9ee63493e3047"
+    },
+    {
+      "file": "de-CH.dic.gz",
+      "bytes": 1358907,
+      "sha256": "7d4b1912a338734b7d28c2aba42760d8fe604b179649265956931763cce4d492"
+    },
+    {
+      "file": "en-NZ.aff.gz",
+      "bytes": 5631,
+      "sha256": "91a34cdf578c09577d75ab97077c311a0c78c16d7a0a84927e074fa23978d7ad"
+    },
+    {
+      "file": "sources/en-NZ.aff.original.gz",
+      "bytes": 5618,
+      "sha256": "6fc9b4ca5d201dd620e27978299346b6d0cfb767077c8b27d342c4641e0ca1e2"
+    },
+    {
+      "file": "en-NZ.dic.gz",
+      "bytes": 207451,
+      "sha256": "30f25dd0bcdf4b8d21cf055d00c593565f95642f3c90de673eb884f70c794e53"
+    },
+    {
+      "file": "sources/en-NZ.dic.original.gz",
+      "bytes": 207254,
+      "sha256": "6b104221b5fe50da9b931880233e4eca99dc965fc1f7f8d2b084acae7b0fbe4f"
+    },
+    {
+      "file": "en-ZA.aff.gz",
+      "bytes": 9708,
+      "sha256": "3e2f84809a2b6d0bccc2e55ca557abb2b38afcfed57af28a7a94530d0734c042"
+    },
+    {
+      "file": "en-ZA.dic.gz",
+      "bytes": 366489,
+      "sha256": "6c434fc39f2b0be35a9c13482af63a58fd68d3381a33453c9d28fca6623a5e10"
+    },
+    {
+      "file": "licenses/COPYING_GPLv2.txt",
+      "bytes": 17992,
+      "sha256": "e7431ac20e815b6797369e802f9e4bb1b0082485060d8b096235f035d741bd89"
+    },
+    {
+      "file": "licenses/COPYING_GPLv3.txt",
+      "bytes": 35147,
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+    },
+    {
+      "file": "licenses/MPL-2.0.txt",
+      "bytes": 16726,
+      "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85"
+    },
+    {
+      "file": "licenses/de-AT.txt",
+      "bytes": 668,
+      "sha256": "104706a30b1b73460d2c461c850b59ed50ef6986c4ae0b7b63a6a64d805f5358"
+    },
+    {
+      "file": "licenses/de-CH.txt",
+      "bytes": 669,
+      "sha256": "d4624b278f61d2f25ee4bf2c40166426a7d3c5329d764e03c5f16114daff7601"
+    },
+    {
+      "file": "licenses/de-DE.txt",
+      "bytes": 727,
+      "sha256": "caa7bda671cea1496b899c61d6e95406e3f90e90e81e54287faf7d557d16935a"
+    },
+    {
+      "file": "licenses/en-NZ-README_en_NZ.txt",
+      "bytes": 26079,
+      "sha256": "ff3992e270ea1be400355bfd50562e62115bcd0031ba25f2498676b7a5f9a5e5"
+    },
+    {
+      "file": "licenses/en-NZ-WordNet_license.txt",
+      "bytes": 1625,
+      "sha256": "23dbc4f3ea771304e5ab3e5709843813d2619f3c0cfc81229b53fcdb9985f29a"
+    },
+    {
+      "file": "licenses/en-NZ-license.txt",
+      "bytes": 15123,
+      "sha256": "b6f379001eeae5a125bdd93eb10229c3b377fceaa5914ceed7f0539b24d8cf64"
+    },
+    {
+      "file": "licenses/en-ZA.txt",
+      "bytes": 35563,
+      "sha256": "116ade99dd4a92715b21ae5b358a1a8cc814c76c0d6e582fdba4870835d1a6e2"
+    },
+    {
+      "file": "licenses/fr.txt",
+      "bytes": 2758,
+      "sha256": "0c785aebc7aae8aa00b8163e9b3219a8785a9900b71e85475204e48a5651ced4"
+    },
+    {
+      "file": "licenses/de_DE_frami_README.txt",
+      "bytes": 855,
+      "sha256": "655dde74239eee73e6e884e57b631461292c65aeabc214e7202532ee8aca2634"
+    },
+    {
+      "file": "licenses/de_AT_frami_README.txt",
+      "bytes": 855,
+      "sha256": "c2086f1a1fd0f04cf66f484edc4b7c155214c32d7645f29405d2a2353c3703e7"
+    },
+    {
+      "file": "licenses/de_CH_frami_README.txt",
+      "bytes": 855,
+      "sha256": "041e5a75ee810ec0fe03dd4801992d9cda083099c19c4e727f6f78583737dc9f"
+    },
+    {
+      "file": "sources/hunspell-1.6.2.tar.gz",
+      "bytes": 721417,
+      "sha256": "6eaf44c9a6a828febcd66e9d9e6ae276484b8999a1481dc2972df80bdd6d62a2"
+    },
+    {
+      "file": "licenses/hunspell-COPYING.txt",
+      "bytes": 35147,
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+    },
+    {
+      "file": "licenses/hunspell-COPYING.LESSER.txt",
+      "bytes": 7651,
+      "sha256": "da7eabb7bafdf7d3ae5e9f223aa5bdc1eece45ac569dc21b3b037520b4464768"
+    },
+    {
+      "file": "licenses/hunspell-COPYING.MPL.txt",
+      "bytes": 25755,
+      "sha256": "53692a2ed6c6a2c6ec9b32dd0b820dfae91e0a1fcdf625ca9ed0bdf8705fcc4f"
+    },
+    {
+      "file": "sources/hunspell-wasm-build.tar.gz",
+      "bytes": 2838,
+      "sha256": "d0388485ffa6a4e47be558a293f76ed88af3b600793dddcf4fd7f1bf4a6b70d5"
+    },
+    {
+      "file": "sources/hunspell-asm-4.0.2.tar.gz",
+      "bytes": 193207,
+      "sha256": "85bcac394f1aa79fdc5cba67464224688a83ec2c02552c45acd047a9e28653b1"
+    },
+    {
+      "file": "licenses/hunspell-asm-MIT.txt",
+      "bytes": 1063,
+      "sha256": "344a8d323101396c827b9d3a6314554a6aad476221c12f508e89a4edfbc50e51"
+    },
+    {
+      "file": "en-NZ-supplement.json",
+      "bytes": 372,
+      "sha256": "fb41f3789f01cd922475b8f794833be89b9e6952dfdba3b6fae8370afa949fb5"
+    }
+  ],
+  "engineSources": [
+    {
+      "file": "sources/hunspell-1.6.2.tar.gz",
+      "bytes": 721417,
+      "sha256": "6eaf44c9a6a828febcd66e9d9e6ae276484b8999a1481dc2972df80bdd6d62a2",
+      "url": "https://codeload.github.com/hunspell/hunspell/tar.gz/2730ad3d32d839f439ba7f286e3600cd9294a978",
+      "commit": "2730ad3d32d839f439ba7f286e3600cd9294a978"
+    },
+    {
+      "file": "sources/hunspell-wasm-build.tar.gz",
+      "bytes": 2838,
+      "sha256": "d0388485ffa6a4e47be558a293f76ed88af3b600793dddcf4fd7f1bf4a6b70d5",
+      "url": "https://codeload.github.com/kwonoj/docker-hunspell-wasm/tar.gz/fc6a952fd11ae95f4bce4118c1b41f5bee3d91d1",
+      "commit": "fc6a952fd11ae95f4bce4118c1b41f5bee3d91d1"
+    },
+    {
+      "file": "sources/hunspell-asm-4.0.2.tar.gz",
+      "bytes": 193207,
+      "sha256": "85bcac394f1aa79fdc5cba67464224688a83ec2c02552c45acd047a9e28653b1",
+      "url": "https://codeload.github.com/kwonoj/hunspell-asm/tar.gz/b8e719f61e8f5fde76b31e48f42d241383d9790e",
+      "commit": "b8e719f61e8f5fde76b31e48f42d241383d9790e"
+    }
+  ],
+  "binaries": [
+    {
+      "file": "lib/shared/node_modules/harper.js/dist/harper_wasm_slim_bg.wasm",
+      "bytes": 20317998,
+      "sha256": "af3652cd616d5c1b7833c3cafb4879b613474f8efc0f4b548296e5b1bdd77ece"
+    },
+    {
+      "file": "lib/shared/node_modules/hunspell-asm/dist/cjs/lib/browser/hunspell.js",
+      "bytes": 779742,
+      "sha256": "2f8ec28dc88ee0874f043124396debdc2ab9b0b64924aa9dc824a1956095d367"
+    },
+    {
+      "file": "lib/shared/node_modules/hunspell-asm/dist/cjs/lib/node/hunspell.js",
+      "bytes": 779288,
+      "sha256": "f83053f00963fefe791c8ae6bf7b8f8eabf1d5deef716981494abb95b58ee111"
+    }
+  ],
+  "revision": "96fae8460be526ffa4f865cf8aad9f0e93c1bc3ded5a5d74cb9b611bb5efbaaf"
+}

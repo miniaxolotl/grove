@@ -26,6 +26,12 @@ without publishing. Docker Hub uses the existing repository credentials; GHCR
 uses the publishing job's package-write token. Missing registry permission is a
 failure, not permission to skip a destination or suppress a registry error.
 
+Before migrations, the read-only production `preflight` job runs the image helper's
+`qualify` command: verify existing immutable digests or build/probe missing images
+locally without publishing. This is not an artifact handoff; publication still runs
+its own checks and prepares the images below. The [preflight contract](../pipeline-conventions.md#before-production-migrations)
+owns credential boundaries, cleanup, exporter differences and qualification limits.
+
 `scripts/release/container-images.mjs` preflights all immutable component tags
 across both registries before writes. It rejects conflicting digests and verifies
 existing image source/component labels and runtime smoke checks before creating
@@ -77,7 +83,7 @@ and product version; it is not evidence that this image serves the live website.
 After installing locked dependencies, run:
 
 ```sh
-node --test scripts/release/container-images.test.mjs scripts/release/website.test.mjs
+node --test scripts/release/container-images.test.mjs scripts/release/container-qualify-cli.test.mjs scripts/release/website.test.mjs
 bash scripts/testing/verify-images.sh
 bash ops/languagetool/verify.sh
 ```
@@ -86,7 +92,14 @@ The runtime fixture builds API, MCP and Website targets without publication,
 uses synthetic public website settings and removes only its own image tags.
 It checks API entrypoints/native imports, real MCP initialization/tool discovery,
 and Website readiness, homepage and static-asset delivery with no external
-network. These are bounded container smoke tests, not live authentication or
+network. The served Website source must match its image revision label; unlabelled
+local fixtures use `development`. `scripts/release/container-runtime-cli.test.mjs`
+checks mismatched and missing served sources and cleanup after rejection.
+Isolated probes retain one CPU, no network, a read-only root and a 32 MiB no-exec
+temporary filesystem. LanguageTool uses its required 2 GiB memory limit with no
+swap allowance; the other runtime probes retain 1 GiB. Its startup minimum is not
+bypassed for preflight.
+These are bounded container smoke tests, not live authentication or
 full API/provider acceptance. The separate backend suite verifies real disposable
 database/RLS/queue/storage behavior. The checker rehearsal additionally exercises
 known corrections, failures, overload, privacy, restart and constrained cold start.

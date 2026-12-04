@@ -111,10 +111,8 @@ export function Handoffs({
       <details className="agent-details mt-6">
         <summary>How this works with agents</summary>
         <p>
-          The title is for you. A stable task reference lets agents update the
-          same handoff across sessions instead of creating duplicates. Grove
-          creates the reference automatically; you can find it under Agent
-          details on the memory.
+          Agents use the task reference in Agent details to update the same
+          progress note across sessions.
         </p>
         <p>
           Progress notes are kept for 30 days by default. In Note options,

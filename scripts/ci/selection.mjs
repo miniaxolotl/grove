@@ -12,12 +12,20 @@ function inventory(policy) {
     policy.jobs.every(
       (job) =>
         /^[a-z][a-z0-9-]*$/.test(job) &&
-        !["changes", "promotion", "ci-gate"].includes(job),
+        !["changes", "documentation", "promotion", "ci-gate"].includes(job),
     ),
   );
   assert.ok(Array.isArray(policy.rules));
   for (const rule of policy.rules) {
-    assert.ok(typeof rule.prefix === "string" && rule.prefix.length > 0);
+    assert.ok(
+      (typeof rule.prefix === "string" &&
+        rule.prefix.length > 0 &&
+        rule.path === undefined) ||
+        (typeof rule.path === "string" &&
+          rule.path.length > 0 &&
+          rule.prefix === undefined),
+      "Each rule needs one nonempty prefix or exact path",
+    );
     assert.ok(
       Array.isArray(rule.jobs) &&
         rule.jobs.length > 0 &&
@@ -43,7 +51,11 @@ export function classify(policy, paths) {
       continue;
     const matches = path.endsWith("/package.json")
       ? []
-      : policy.rules.filter((rule) => path.startsWith(rule.prefix));
+      : policy.rules.filter((rule) =>
+          rule.path === undefined
+            ? path.startsWith(rule.prefix)
+            : path === rule.path,
+        );
     for (const job of matches.length
       ? matches.flatMap((rule) => rule.jobs)
       : jobs)
@@ -74,17 +86,9 @@ export function selectEvent(policy, event, baseRef, promotionPr, paths) {
     event === "pull_request" && baseRef === "development" ? paths : [],
   );
 }
-export function evaluateGate(policy, needs) {
+
+function validateSelection(policy, selected) {
   const jobs = inventory(policy);
-  assert.ok(needs && typeof needs === "object" && !Array.isArray(needs));
-  assert.deepEqual(
-    Object.keys(needs).sort(),
-    ["changes", "promotion", ...jobs].sort(),
-    "CI job inventory mismatch",
-  );
-  assert.equal(needs.changes.result, "success", "Classification must succeed");
-  assert.equal(needs.promotion.result, "success", "Admission must succeed");
-  const selected = JSON.parse(needs.changes.outputs.selection);
   assert.ok(
     selected && typeof selected === "object" && !Array.isArray(selected),
   );
@@ -93,8 +97,43 @@ export function evaluateGate(policy, needs) {
     [...jobs].sort(),
     "Selection inventory mismatch",
   );
-  for (const job of jobs) {
+  for (const job of jobs)
     assert.equal(typeof selected[job], "boolean", "Invalid selection output");
+  return jobs;
+}
+
+export function imageScope(policy, selected) {
+  const jobs = validateSelection(policy, selected);
+  if (!selected.image) return "none";
+  // Only the existing website family is narrow. Mixed, shared, unknown and new
+  // selected lanes retain full runtime qualification without a second path map.
+  return selected.website &&
+    jobs.every(
+      (job) =>
+        !selected[job] || ["website", "website-quality", "image"].includes(job),
+    )
+    ? "website"
+    : "full";
+}
+
+export function evaluateGate(policy, needs) {
+  const jobs = inventory(policy);
+  assert.ok(needs && typeof needs === "object" && !Array.isArray(needs));
+  assert.deepEqual(
+    Object.keys(needs).sort(),
+    ["changes", "documentation", "promotion", ...jobs].sort(),
+    "CI job inventory mismatch",
+  );
+  assert.equal(needs.changes.result, "success", "Classification must succeed");
+  assert.equal(
+    needs.documentation.result,
+    "success",
+    "Documentation must succeed",
+  );
+  assert.equal(needs.promotion.result, "success", "Admission must succeed");
+  const selected = JSON.parse(needs.changes.outputs.selection);
+  validateSelection(policy, selected);
+  for (const job of jobs) {
     assert.equal(
       needs[job].result,
       selected[job] ? "success" : "skipped",
@@ -113,6 +152,12 @@ if (
     );
     if (process.argv[2] === "gate") {
       evaluateGate(policy, JSON.parse(process.env.NEEDS_JSON));
+    } else if (process.argv[2] === "image-scope") {
+      const scope = imageScope(policy, JSON.parse(process.env.SELECTION_JSON));
+      const output = `scope=${scope}\n`;
+      if (process.env.GITHUB_OUTPUT)
+        appendFileSync(process.env.GITHUB_OUTPUT, output);
+      process.stdout.write(output);
     } else if (process.argv[2] === "classify") {
       // Full push/manual CI remains independently admissible as release evidence.
       let paths = [];
@@ -137,7 +182,7 @@ if (
       if (process.env.GITHUB_OUTPUT)
         appendFileSync(process.env.GITHUB_OUTPUT, output);
       process.stdout.write(output);
-    } else throw new Error("Expected classify or gate");
+    } else throw new Error("Expected classify, image-scope or gate");
   } catch {
     console.error("CI selection/gate validation failed");
     process.exitCode = 1;

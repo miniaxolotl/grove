@@ -51,7 +51,7 @@ test("browser host guards use sender metadata, never payload claims", async (t) 
         id: "ext-id",
         frameId: 0,
         tab: { id: 3, windowId: 1, incognito: false },
-        url: "https://example.com/docs",
+        url: "https://example.com/private?token=never-persist",
       };
       assert.equal(writingSenderOrigin(good, "ext-id"), "https://example.com");
       for (const sender of [
@@ -60,8 +60,12 @@ test("browser host guards use sender metadata, never payload claims", async (t) 
         { ...good, tab: { ...good.tab, incognito: true } },
         { ...good, tab: { ...good.tab, incognito: undefined } },
         { ...good, tab: { ...good.tab, id: undefined } },
+        { ...good, tab: undefined },
+        { ...good, url: "file:///private" },
+        { ...good, url: "chrome-extension://ext-id/panel.html" },
         { ...good, url: "javascript:alert(1)" },
         { ...good, url: "https://user@example.com/" },
+        { ...good, url: "https://name:secret@example.com/" },
         { ...good, url: undefined },
       ])
         assert.equal(writingSenderOrigin(sender, "ext-id"), null);

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { askEffortSchema, type AskEffort } from "./ask-effort.ts";
 import { NOTE_CONTENT_MAX } from "./limits.ts";
 import {
   documentStatementSchema,
@@ -182,6 +183,7 @@ export const conversationTurnSchema = z
     id: z.uuid(),
     query: z.string().trim().min(1).max(6000),
     format: z.enum(["plain", "markdown"]).default("plain"),
+    effort: askEffortSchema.optional(),
     expectedVersion: z.number().int().min(0),
     refreshSources: z.boolean().optional(),
     context: conversationContextSchema.optional(),
@@ -290,6 +292,17 @@ export function conversationResponseSchema(
 }
 export type ConversationCreate = z.infer<typeof conversationCreateSchema>;
 export type ConversationTurnRequest = z.infer<typeof conversationTurnSchema>;
+/** Composer state identities; copy must never determine whether Send is allowed. */
+export type AskSendBlocker =
+  | "opening"
+  | "unavailable"
+  | "action_pending"
+  | "tools_pending"
+  | "tools_unconfirmed"
+  | "documents_pending"
+  | "documents_blocked"
+  | "sources_empty"
+  | "conversation_full";
 export type NoteProposal = z.infer<typeof noteProposalSchema> & {
   status: "proposed" | "applied" | "undone" | "unavailable";
   applied?: SourceRef[];
@@ -318,7 +331,9 @@ export type ConversationReply = Omit<
   };
 };
 export type ConversationTurn = {
+  work?: import("./document-imports.ts").ImportSuggestionWork;
   refreshSources?: boolean;
+  effort?: AskEffort;
   id: string;
   question: string;
   format: "plain" | "markdown";

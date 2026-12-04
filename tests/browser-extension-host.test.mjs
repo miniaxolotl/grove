@@ -16,7 +16,16 @@ const { default: AxeBuilder } = require("@axe-core/playwright");
 const accountId = "00000000-0000-4000-a000-000000000001",
   connectionId = "00000000-0000-4000-a000-000000000002";
 
-for (const target of ["chrome", "edge"])
+// Chrome and Edge share the Chromium adapter. Default CI exercises the shared
+// journey once; package-specific installed startup/capture lives in smoke tests.
+// Explicit full-target or branded-browser qualification retains the old matrix.
+const targets =
+  process.env.EXTENSION_FULL_TARGETS === "1" ||
+  process.env.EXTENSION_CHROME_BINARY ||
+  process.env.EXTENSION_EDGE_BINARY
+    ? ["chrome", "edge"]
+    : ["chrome"];
+for (const target of targets)
   test(`installed ${target} package runs capture, recall, context and recovery with synthetic HTTP responses`, async () => {
     const directory = await mkdtemp(
       join(
@@ -230,7 +239,6 @@ for (const target of ["chrome", "edge"])
         await guestPanel.locator('[data-nav="search"]').isDisabled(),
         true,
       );
-      await guestPanel.close();
       await worker.evaluate(async () => {
         const stored = (await chrome.storage.local.get("writing-browser:en"))[
           "writing-browser:en"
@@ -304,6 +312,28 @@ for (const target of ["chrome", "edge"])
           },
         });
       });
+      const retainedRestriction = await guestPanel.evaluate(async () =>
+        chrome.runtime.sendMessage({
+          kind: "writingState",
+          windowId: (await chrome.windows.getCurrent()).id,
+        }),
+      );
+      assert.equal(retainedRestriction.ok, true);
+      assert.equal(
+        retainedRestriction.data.sites.find(
+          (site) => site.domain === "writing-fixture.test",
+        ).enabled,
+        false,
+        "an older writer cannot lift a migrated domain restriction",
+      );
+      const removeRestriction = await guestPanel.evaluate(async () =>
+        chrome.runtime.sendMessage({
+          kind: "writingConfigure",
+          windowId: (await chrome.windows.getCurrent()).id,
+          payload: { removeDomain: "writing-fixture.test" },
+        }),
+      );
+      assert.equal(removeRestriction.ok, true);
       await localPage
         .locator("div[data-grove-writing-ui]")
         .waitFor({ state: "attached" });
@@ -349,18 +379,15 @@ for (const target of ["chrome", "edge"])
         await worker.evaluate(() => globalThis.localOnlyRequests),
         0,
       );
-      await worker.evaluate(async () => {
-        const stored = (await chrome.storage.local.get("writing-browser:en"))[
-          "writing-browser:en"
-        ];
-        await chrome.storage.local.set({
-          "writing-browser:en": {
-            ...stored,
-            version: stored.version + 1,
-            settings: { ...stored.settings, enabled: true },
-          },
-        });
-      });
+      const enableWriting = await guestPanel.evaluate(async () =>
+        chrome.runtime.sendMessage({
+          kind: "writingConfigure",
+          windowId: (await chrome.windows.getCurrent()).id,
+          payload: { patch: { enabled: true } },
+        }),
+      );
+      assert.equal(enableWriting.ok, true);
+      await guestPanel.close();
       await localPage.close();
       await worker.evaluate(
         async ({ accountId, connectionId }) => {
@@ -2324,7 +2351,7 @@ for (const target of ["chrome", "edge"])
       await worker.evaluate(() => globalThis.releaseSearch());
       await page
         .locator("#results-status")
-        .filter({ hasText: "1 note. Checked at" })
+        .filter({ hasText: "1 note · Checked" })
         .waitFor();
       assert.equal(
         await page.evaluate(
@@ -2341,7 +2368,7 @@ for (const target of ["chrome", "edge"])
       await page.locator("#query").press("Enter");
       await page
         .locator("#results-status")
-        .filter({ hasText: "stale" })
+        .filter({ hasText: "Refresh failed. Showing earlier results." })
         .waitFor();
       assert.equal(await page.locator("#results .note-row").count(), 1);
       assert.equal(await page.locator("#query").inputValue(), "source");
@@ -2351,7 +2378,7 @@ for (const target of ["chrome", "edge"])
       await page.locator("#query").press("Enter");
       await page
         .locator("#results-status")
-        .filter({ hasText: "1 note. Checked at" })
+        .filter({ hasText: "1 note · Checked" })
         .waitFor();
       assert.equal(
         await page
@@ -2904,7 +2931,7 @@ for (const target of ["chrome", "edge"])
       await page.locator("#query").pressSequentially("source", { delay: 15 });
       await page
         .locator("#results-status")
-        .filter({ hasText: "1 note. Checked at" })
+        .filter({ hasText: "1 note · Checked" })
         .waitFor();
       assert.equal(
         await worker.evaluate(() => globalThis.fixtureSearchQueries.length),
@@ -2940,13 +2967,14 @@ for (const target of ["chrome", "edge"])
       await worker.evaluate(() => globalThis.releaseLatest());
       await page
         .locator("#results-status")
-        .filter({ hasText: "1 note. Checked at" })
+        .filter({ hasText: "1 note · Checked" })
         .waitFor();
       await page.locator("#query").fill("");
-      await page
-        .locator("#results-status")
-        .filter({ hasText: "Search by a word or phrase" })
-        .waitFor();
+      await page.waitForFunction(
+        () =>
+          document.querySelector("#results-status").textContent === "" &&
+          document.querySelectorAll("#results .note-row").length === 0,
+      );
       assert.equal(await page.locator("#results .note-row").count(), 0);
       await page.locator('[data-nav="settings"]').click();
       assert.equal(await page.locator("#account-id").isVisible(), false);

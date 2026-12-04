@@ -9,7 +9,7 @@ export function LoadingState({
   retry,
   list = false,
   failureTitle = "This view couldn’t open",
-  failureDescription = "Something interrupted loading. Try opening it again in a moment.",
+  failureDescription,
 }: {
   label: string;
   className?: string;

@@ -11,6 +11,29 @@ const lt = `sha256:${"b".repeat(64)}`;
 const staged = updateImageSpec(current, digest, lt);
 const id = "00000000-0000-4000-8000-000000000000";
 
+test("regional checker proposals require measured capacity without resizing existing services", () => {
+  assert.equal(
+    staged.services.find((part) => part.name === "languagetool")
+      .instance_size_slug,
+    "apps-s-1vcpu-2gb",
+  );
+  const small = globalThis.structuredClone(staged);
+  const checker = small.services.find((part) => part.name === "languagetool");
+  checker.instance_size_slug = "apps-s-1vcpu-1gb-fixed";
+  // API-only releases preserve the accepted old checker and its cost.
+  assert.equal(
+    updateImageSpec(small, digest).services.find(
+      (part) => part.name === "languagetool",
+    ).instance_size_slug,
+    checker.instance_size_slug,
+  );
+  assert.throws(
+    () => updateImageSpec(small, digest, lt),
+    /2 GiB|capacity|resiz/i,
+  );
+  assert.equal(checker.instance_size_slug, "apps-s-1vcpu-1gb-fixed");
+});
+
 function propose(desired, active, args = [], actions = false) {
   // The real CLI parses its arguments and provider readback; no external I/O.
   const stub = `globalThis.fetch = async (url, {method, body}) => {

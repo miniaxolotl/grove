@@ -36,6 +36,7 @@ export async function rolloutMigrations(env, dependencies = {}) {
   let result;
   let failure;
   let attempts = 0;
+  let code = "unavailable";
   try {
     assert.equal(env.GITHUB_REPOSITORY, "miniaxolotl/grove");
     assert.equal(env.GITHUB_REF, "refs/heads/production");
@@ -210,6 +211,7 @@ export async function rolloutMigrations(env, dependencies = {}) {
     }
     phase = "owner connection cleanup";
   } catch (error) {
+    code = safeDatabaseCode(error);
     // Do not retain the raw cause: driver/Knex errors can contain private SQL.
     failure = new Error(
       `Production migration rollout stopped at ${phase} (${safeDatabaseCode(error)}) after ${attempts} attempts. Review the schema rollout procedure before retrying; do not unlock or reverse migrations automatically.`,
@@ -225,7 +227,23 @@ export async function rolloutMigrations(env, dependencies = {}) {
       }
     }
   }
-  if (failure) throw failure;
+  if (failure) {
+    failure.receipt = {
+      sourceSha: /^[a-f0-9]{40}$/.test(env.RELEASE_SOURCE_SHA ?? "")
+        ? env.RELEASE_SOURCE_SHA
+        : null,
+      tag:
+        (env.RELEASE_TAG?.length ?? Infinity) <= 64 &&
+        /^v\d+\.\d+\.\d+$/.test(env.RELEASE_TAG ?? "")
+          ? env.RELEASE_TAG
+          : null,
+      status: "unverified",
+      phase,
+      code,
+      attempts,
+    };
+    throw failure;
+  }
   return result;
 }
 
@@ -249,6 +267,12 @@ if (
       console.log(JSON.stringify(receipt));
     })
     .catch((error) => {
+      if (error.receipt)
+        writeFileSync(
+          "migration-rollout.json",
+          `${JSON.stringify(error.receipt, null, 2)}\n`,
+          { mode: 0o600 },
+        );
       console.error(error.message);
       process.exitCode = 1;
     });

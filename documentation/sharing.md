@@ -65,6 +65,9 @@ owner-only titles or use the authenticated workspace cache.
 
 ## Public reader
 
+The Grove header omits the redundant **Read only** subtitle. Shared content remains
+view-only; no editing or additional account information is exposed by that change.
+
 The reader keeps the saved text central, with **Notebook contents** beside a note
 opened through a notebook share. The selected note is highlighted; folder links
 stay inside the shared root. **Find a note** searches saved titles across permitted
@@ -75,6 +78,16 @@ Shared routes use a white reading surface and neutral selection fills. Search
 results and **More notes** are text-led; arrows indicate back/next navigation,
 and chevrons indicate disclosures. This styling does not change saved Markdown
 or the signed-in workspace palette.
+
+At desktop widths of 1180px and above, notebook navigation, the article and its
+outline occupy separate lanes. Below that width the outline folds above the
+article; its expanded list scrolls within a bounded height. Notebook navigation
+folds below 1100px. Heading indentation, chapter spacing and text weight show
+the hierarchy; a neutral full-row selection marks the current section, without
+coloured rails or truncating authored titles. Copy controls keep their own reserved
+space and remain visible on touch or keyboard focus. Notebook indexes group folders
+and notes separately with aligned title/date rows, and **Find a note** beside the
+notebook title. Folder and note rows use the same quiet hover/focus treatment.
 
 **On this page** finds headings and optionally list points. Section links preserve
 existing heading fragments; copy a heading link from its link icon or the outline.
@@ -87,6 +100,8 @@ history restoration rechecks live access, including when an unchanged candidate
 is reused. Loading feedback appears only for slower transitions and stays inside
 the article; the notebook list remains mounted. Reading, folder navigation,
 pagination and section links work without JavaScript.
+Navigation finishing later does not move focus or scroll away from a newer
+outline or section action.
 
 Grove's normal shortcuts apply: **Ctrl/Cmd+K** finds a note,
 **Ctrl/Cmd+Shift+P** opens Commands, **Ctrl/Cmd+Alt+O** opens the outline and

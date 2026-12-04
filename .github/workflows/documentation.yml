@@ -1,19 +1,9 @@
 name: Documentation
 
 on:
+  workflow_call:
   pull_request:
-    paths:
-      - "documentation/**"
-      - "scripts/documentation/**"
-      - "packages/website/src/content/documentation.ts"
-      - "package.json"
-      - "packages/website/package.json"
-      - "pnpm-lock.yaml"
-      - "AGENTS.md"
-      - "README.md"
-      - ".github/workflows/documentation.yml"
-  push:
-    branches: [development, production]
+    branches-ignore: [development, production]
     paths:
       - "documentation/**"
       - "scripts/documentation/**"
@@ -30,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: documentation-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  group: documentation-${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

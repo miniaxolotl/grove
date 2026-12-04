@@ -1,12 +1,26 @@
 import type { Memory } from "@lib/shared/contracts";
+import { enhancedWritingProfile } from "@lib/shared/writing-enhanced-profile";
+import {
+  writingLocales,
+  resolveWritingLocale,
+  type WritingLanguage,
+  type WritingLocale,
+} from "@lib/shared/writing-locales";
+import { writingRegionFor } from "@lib/shared/writing-preferences";
 import { NOTE_CONTENT_MAX } from "@lib/shared/limits";
+import {
+  PanelSearchPhase,
+  PanelNoticeKind,
+  panelNoticeVisible,
+  resumePanelSearch,
+} from "@lib/shared/browser-panel";
 import { unavailableWriting } from "@lib/shared/writing-assistance";
 import type { CaptureDraft } from "./drafts.ts";
 import { formatCaptureDraft } from "./drafts.ts";
 import type { ExtensionClient } from "./client.ts";
 import { renderNote } from "./reader.ts";
 import { ShareController } from "./sharing.ts";
-import { userMessage } from "./messages.ts";
+import { userMessage, noticeKind } from "./messages.ts";
 import { copyText } from "./writing/clipboard.ts";
 import { nativeBrowser as host, extensionConfig } from "./webextension.ts";
 import { WritingController } from "./writing/controller.ts";
@@ -95,9 +109,9 @@ async function refreshEnhanced() {
         ? "Enhanced checks are currently unavailable."
         : result.enabled
           ? result.automatic
-            ? "Enhanced checks are on as you type."
-            : "Use Check writing to check a paragraph."
-          : "Off. Local checks are unchanged.";
+            ? "Checking paragraphs as you type."
+            : "Check paragraphs with Check writing."
+          : "Enhanced checks off.";
   } catch (error) {
     if (epoch === enhancedEpoch)
       $("enhanced-status").textContent = userMessage(
@@ -264,9 +278,15 @@ async function refreshSiteReview() {
     const result = await rpc<ReviewState | null>("writingReviewGet");
     if (epoch !== siteReviewEpoch || view !== "writing") return;
     siteReview.set(result);
+    const profile = resolveWritingLocale(
+      result?.locale ?? writingPreferences?.settings.locale,
+    );
+    const label = profile
+      ? `${profile.languageName} · ${profile.region}`
+      : "Choose a region";
     $("writing-scope").textContent = result?.site
-      ? `${result.site} (English)`
-      : "This field (English)";
+      ? `${result.site} (${label})`
+      : `This field (${label})`;
     $("writing-site-status").textContent = "";
   } catch {
     if (epoch === siteReviewEpoch) {
@@ -299,6 +319,32 @@ host.tabs.onUpdated.addListener((_id, changes) => {
 });
 function paintWriting() {
   const settings = writingPreferences?.settings;
+  const profile = resolveWritingLocale(settings?.locale);
+  const language = $<HTMLSelectElement>("writing-language");
+  language.value = profile?.language ?? "";
+  language.disabled = !settings;
+  const region = $<HTMLSelectElement>("writing-region");
+  if (region.dataset.language !== profile?.language) {
+    region.replaceChildren(
+      ...writingLocales
+        .filter((entry) => entry.language === profile?.language)
+        .map((entry) => new Option(entry.region, entry.locale)),
+    );
+    region.dataset.language = profile?.language ?? "";
+  }
+  region.value = settings?.locale ?? "";
+  region.disabled = !profile;
+  $("writing-locale-label").textContent = profile
+    ? `${{ en: "English", fr: "French", de: "German" }[profile.language]} · ${profile.region}`
+    : "Choose a language";
+  $("writing-capabilities").textContent =
+    writingPreferences?.compatibilityPaused
+      ? "Checks paused. Choose a region again after closing older Grove windows."
+      : !profile
+        ? "Checks paused. Choose a language and region."
+        : profile.localGrammar
+          ? "On-device spelling and basic grammar. The web app has its own choice."
+          : "On-device spelling only. Grammar needs Enhanced checks and your permission.";
   paintAiSettings();
   for (const key of [
     "enabled",
@@ -310,16 +356,28 @@ function paintWriting() {
   ] as const) {
     const input = $<HTMLInputElement>(writingControlId(key));
     input.checked = settings?.[key] ?? false;
-    input.disabled = !settings;
+    input.disabled =
+      !settings || (key === "aiRewrites" && profile?.language !== "en");
   }
   for (const rule of writingRules) {
     const input = $<HTMLInputElement>(`writing-rule-${rule}`);
     if (input) {
       input.checked = settings?.rules[rule] ?? false;
-      input.disabled = !settings;
+      const available =
+        !!profile?.localGrammar ||
+        [
+          ...(enhancedWritingProfile(settings?.locale)?.rules.values() ?? []),
+        ].includes(rule);
+      input.closest("label")!.hidden = !available;
+      if (rule === "agreement")
+        input.closest("label")!.querySelector("span")!.textContent =
+          profile?.language === "en" ? "Verb agreement" : "Agreement";
+      input.disabled = !settings || !available;
     }
   }
   const words = $("writing-words");
+  $("writing-grammar").closest("label")!.querySelector("span")!.textContent =
+    profile?.localGrammar ? "Basic grammar" : "Grammar (enhanced only)";
   const wordRows = new Map(
     [...words.querySelectorAll<HTMLButtonElement>("button")].map((button) => [
       button.dataset.word,
@@ -452,11 +510,13 @@ function paintAiSettings() {
   $("ai-settings").hidden = !state;
   $("ai-settings-status").textContent = !preferences.enabled
     ? "Grove is paused in this browser."
-    : !tools?.authorized
-      ? "Allow AI writing tools in Connections to use them here."
-      : !tools.available
-        ? "AI writing is currently unavailable."
-        : "Text is sent only when you choose a tool and give permission.";
+    : writingPreferences?.settings.language !== "en"
+      ? "AI tools support English only. Your saved choice is kept."
+      : !tools?.authorized
+        ? "Allow AI writing tools in Connections to use them here."
+        : !tools.available
+          ? "AI writing is currently unavailable."
+          : "Text is sent only when you choose a tool and give permission.";
 }
 async function saveWriting(change: {
   patch?: WritingPatch;
@@ -564,10 +624,12 @@ const sharing = new ShareController({
 function closeDialogs() {
   for (const dialog of document.querySelectorAll("dialog")) dialog.close();
 }
-function notice(message = "") {
+let currentNoticeKind = PanelNoticeKind.Message;
+function notice(message = "", kind = PanelNoticeKind.Message) {
+  currentNoticeKind = kind;
   $("notice").textContent = message;
   $("notice-area").hidden =
-    !message || (view === "writing" && !state && /^Sign in/.test(message));
+    !message || !panelNoticeVisible(kind, view === "writing", !!state);
 }
 async function rpc<T>(kind: string, payload?: unknown): Promise<T> {
   const epoch = sessionEpoch;
@@ -612,7 +674,7 @@ async function action(run: () => Promise<void>) {
     notice();
     await run();
   } catch (error) {
-    notice(userMessage(error));
+    notice(userMessage(error), noticeKind(error));
   }
 }
 function on(id: string, run: () => Promise<void>) {
@@ -656,9 +718,7 @@ function show(next: string) {
   $("writing-view").hidden = next !== "writing" || !preferences.enabled;
   $("notice-area").hidden =
     !$("notice").textContent ||
-    (next === "writing" &&
-      !state &&
-      /^Sign in/.test($("notice").textContent ?? ""));
+    !panelNoticeVisible(currentNoticeKind, next === "writing", !!state);
   document
     .querySelectorAll<HTMLButtonElement>("[data-nav]")
     .forEach((button) => {
@@ -712,6 +772,7 @@ function paintPreferences(next: Preferences) {
     cancelSearch();
     if ($<HTMLInputElement>("query").value.trim()) {
       resultState.status = "Search paused. Earlier results below.";
+      resultState.phase = PanelSearchPhase.Paused;
       resultState.cursor = null;
     }
     closeDialogs();
@@ -1036,10 +1097,11 @@ async function replace(run: () => Promise<void>) {
 }
 function emptyResults() {
   return {
+    phase: PanelSearchPhase.Idle,
     cursor: null as string | null,
     input: { query: "" },
     items: [] as Memory[],
-    status: "Search by a word or phrase you remember.",
+    status: "",
   };
 }
 let resultState = emptyResults();
@@ -1100,6 +1162,7 @@ function scheduleSearch(immediate = false) {
   resultState.status = resultState.items.length
     ? "Waiting to search… Previous results below."
     : "Waiting to search…";
+  resultState.phase = PanelSearchPhase.Waiting;
   paintResults();
   searchTimer = setTimeout(
     () => void find(false, revision),
@@ -1116,6 +1179,7 @@ async function find(more = false, revision = searchRevision) {
     : { query: $<HTMLInputElement>("query").value.trim() };
   if (!input.query) return;
   current.status = "Finding notes…";
+  current.phase = PanelSearchPhase.Searching;
   $("search-retry").hidden = true;
   $<HTMLButtonElement>("results-more").disabled = true;
   paintResults();
@@ -1139,10 +1203,12 @@ async function find(more = false, revision = searchRevision) {
         ]),
       ).values(),
     ];
-    current.status = `${current.items.length} ${current.items.length === 1 ? "note" : "notes"}${data.nextCursor ? "; more available" : ""}. Checked at ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+    current.status = `${current.items.length} ${current.items.length === 1 ? "note" : "notes"} · Checked ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+    current.phase = PanelSearchPhase.Ready;
   } catch {
     if (!active()) return;
-    current.status = "Could not refresh. Any previous results below are stale.";
+    current.status = "Refresh failed. Showing earlier results.";
+    current.phase = PanelSearchPhase.Failed;
     $("search-retry").hidden = false;
   } finally {
     if (active()) {
@@ -1651,6 +1717,18 @@ for (const key of [
       }),
     );
   });
+$("writing-language").addEventListener("change", () => {
+  if (!writingPreferences) return;
+  const locale = writingRegionFor(
+    writingPreferences,
+    $<HTMLSelectElement>("writing-language").value as WritingLanguage,
+  );
+  void action(() => saveWriting({ patch: { locale } }));
+});
+$("writing-region").addEventListener("change", () => {
+  const locale = $<HTMLSelectElement>("writing-region").value as WritingLocale;
+  void action(() => saveWriting({ patch: { locale } }));
+});
 $("writing-word-form").addEventListener("submit", (event) => {
   event.preventDefault();
   void action(async () => {
@@ -1716,41 +1794,21 @@ $("theme").addEventListener("change", () => {
     }),
   );
 });
-async function paintGrace() {
-  const note = document.querySelector<HTMLElement>("#grace-note");
-  if (!note || state) {
-    if (note) note.hidden = true;
-    return;
-  }
-  try {
-    const grace = await rpc<{
-      state: "active" | "expired";
-      daysLeft: number;
-    }>("grace");
-    note.hidden = false;
-    note.textContent =
-      grace.state === "expired"
-        ? "Your free start has ended. Local writing checks still work."
-        : "Choose notebook access after signing in.";
-  } catch {
-    // Anonymous grace is advisory only; local checks never depend on it.
-    note.hidden = true;
-  }
-}
 async function connectView() {
   writingPreferences = await rpc<WritingPreferences>("writingState");
   paintWriting();
   try {
     await refresh();
-    if (resultState.status.startsWith("Search paused")) scheduleSearch(true);
+    if (resumePanelSearch(resultState.phase)) scheduleSearch(true);
   } catch (error) {
     if (!state) {
       show(view);
-      await paintGrace();
-      notice(userMessage(error, "Sign in to connect Grove."));
+      notice(
+        userMessage(error, "Couldn’t connect Grove. Try again."),
+        noticeKind(error),
+      );
     } else throw error;
   }
-  if (!state) await paintGrace();
 }
 void action(async () => {
   const window = await host.windows.getCurrent();

@@ -302,6 +302,20 @@ export function WorkspaceDrag({ children }: { children: ReactNode }) {
     }),
   );
   useEffect(() => {
+    if (!active || !dragHost?.querySelector(".workspace-mobile-navigation"))
+      return;
+    // Hover expansion and delayed notebook pages must not recenter the modal
+    // under a held contact. Its existing scroll surfaces contain new children.
+    const height = dragHost.style.height;
+    dragHost.style.setProperty(
+      "height",
+      `${dragHost.getBoundingClientRect().height}px`,
+    );
+    return () => {
+      dragHost.style.setProperty("height", height);
+    };
+  }, [active, dragHost]);
+  useEffect(() => {
     const interrupt = () => {
       if (pickingUp.current) cancelDrag();
     };

@@ -8,6 +8,7 @@ import { PaletteDialog } from "../dashboard/ui/palette-dialog";
 import { Dialog } from "../dashboard/dialog";
 import { Shortcut } from "../dashboard/ui/shortcut";
 import { shortcuts } from "@/lib/workspace-shortcuts";
+import { ReaderCommand, readerCommandSchema } from "@lib/shared/reader-actions";
 
 export function ReaderPalette({
   mode,
@@ -97,9 +98,29 @@ export function ReaderPalette({
     return () => clearTimeout(timer);
   }, [retryAt]);
   const commands = [
-    ...(notebook ? [{ label: "Find a note", key: shortcuts.search }] : []),
-    ...(hasOutline ? [{ label: "On this page", key: shortcuts.outline }] : []),
-    { label: "Keyboard shortcuts", key: shortcuts.help },
+    ...(notebook
+      ? [
+          {
+            id: ReaderCommand.Search,
+            label: "Find a note",
+            key: shortcuts.search,
+          },
+        ]
+      : []),
+    ...(hasOutline
+      ? [
+          {
+            id: ReaderCommand.Outline,
+            label: "On this page",
+            key: shortcuts.outline,
+          },
+        ]
+      : []),
+    {
+      id: ReaderCommand.Help,
+      label: "Keyboard shortcuts",
+      key: shortcuts.help,
+    },
   ].filter((command) =>
     command.label.toLowerCase().includes(query.toLowerCase()),
   );
@@ -113,12 +134,9 @@ export function ReaderPalette({
     } else {
       const command = commands[index];
       if (command) {
-        selection.current =
-          command.label === "Find a note"
-            ? "search"
-            : command.label === "Keyboard shortcuts"
-              ? "help"
-              : "outline";
+        const target = readerCommandSchema.safeParse(command.id);
+        if (!target.success) return;
+        selection.current = target.data;
         close();
       }
     }
@@ -153,7 +171,7 @@ export function ReaderPalette({
       title={mode === "search" ? "Find a note" : "Commands"}
       close={close}
       onDismissed={() => {
-        if (selection.current === "outline") outline();
+        if (selection.current === ReaderCommand.Outline) outline();
         else if (selection.current) navigate(selection.current);
       }}
       search={{
@@ -224,7 +242,7 @@ export function ReaderPalette({
             ))
           : commands.map((command, index) => (
               <button
-                key={command.label}
+                key={command.id}
                 id={`${id}-${index}`}
                 type="button"
                 className="palette-option"

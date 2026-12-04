@@ -12,11 +12,14 @@ instead of requesting credentials. See the [local fallback captures](design/scre
 
 ## Connecting another account
 
-While signed in, open **Settings → Sign-in & connected accounts**. The panel
+While signed in, open **Settings → Account → Sign-in & connected accounts**. The section
 shows the current user's external accounts and distinguishes verified connections
 from accounts that still need verification. Choose **Connect an account** or
 **Manage connected accounts**, then **Connected accounts → Connect account** in
 the Clerk profile dialog. Complete the selected provider's authorization flow.
+**Account help** discloses the profile instructions without hiding connected
+identities or verification status. Profile access stays disabled until the current
+user is available; this presentation does not change linking permissions.
 
 Clerk handles provider verification, callback state, cancellation, duplicate
 identities and disconnect restrictions. Linking through the signed-in profile

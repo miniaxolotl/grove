@@ -15,6 +15,7 @@ import {
 } from "../../lib/integration-core/src/node.ts";
 import { clerkVerifier } from "../../packages/api/src/auth.ts";
 import { readServerEnvironment } from "../../lib/environment/src/index.ts";
+import { memoryTools } from "../../lib/shared/src/memory-tools.ts";
 
 if (process.env.GROVE_LIVE_TEST !== "1")
   throw new Error(
@@ -74,26 +75,8 @@ for (const transport of [
   try {
     await client.connect(transport);
     assert.deepEqual(
-      (await client.listTools()).tools.map((tool) => tool.name),
-      [
-        "remember",
-        "recall",
-        "memories",
-        "forget",
-        "get_memory",
-        "memory_history",
-        "update_memory",
-        "move_memories",
-        "archive_memory",
-        "restore_memory",
-        "notebooks",
-        "create_notebook",
-        "update_notebook",
-        "notebook_lifecycle",
-        "list_note_media",
-        "describe_note_media",
-        "read_media_transcript",
-      ],
+      (await client.listTools()).tools.map((tool) => tool.name).sort(),
+      Object.keys(memoryTools).sort(),
     );
     const result = await client.callTool({
       name: "recall",

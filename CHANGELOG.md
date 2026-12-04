@@ -1,5 +1,38 @@
 # Changelog
 
+## [1.12.1](https://github.com/miniaxolotl/grove/compare/v1.12.0...v1.12.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **ai:** fence routed sends and preserve native capture bounds ([#395](https://github.com/miniaxolotl/grove/issues/395)) ([1cc7686](https://github.com/miniaxolotl/grove/commit/1cc768631de2cab10e232e8390c62d583024c7fd))
+* **release:** admit protected development source releases ([#400](https://github.com/miniaxolotl/grove/issues/400)) ([35c04db](https://github.com/miniaxolotl/grove/commit/35c04db44a1d5cd034ca2116520bf7b50dd61fb4))
+* **release:** close checker admission and deployment state gaps ([#399](https://github.com/miniaxolotl/grove/issues/399)) ([bb69d74](https://github.com/miniaxolotl/grove/commit/bb69d74705315c4faa11508435c97f39706e0133))
+* **release:** fence source admission and asset writes ([#396](https://github.com/miniaxolotl/grove/issues/396)) ([0b2779d](https://github.com/miniaxolotl/grove/commit/0b2779d0d782084ee2b706bcc757ac4d34300a6d))
+
+## [1.12.0](https://github.com/miniaxolotl/grove/compare/v1.11.43...v1.12.0) (2026-12-02)
+
+
+### ⚠ BREAKING CHANGES
+
+* **ai:** Generated POST /v1/ask returns HTTP 202 with work metadata instead of a final answer. Callers must observe GET /v1/ask/:id. An explicit higher-version decision is required before release; no Release-As is inferred here.
+
+### Features
+
+* **ai:** add routed generation, Ask improvements and MiMo speech ([#392](https://github.com/miniaxolotl/grove/issues/392)) ([1e7e154](https://github.com/miniaxolotl/grove/commit/1e7e154052946820f6ca7a7a8ae0e8a572f95994))
+* **writing:** add regional language checks and vocabulary ([#391](https://github.com/miniaxolotl/grove/issues/391)) ([bf23a24](https://github.com/miniaxolotl/grove/commit/bf23a24489d1b8a5bc5344916982277eeba63d73))
+
+
+### Bug Fixes
+
+* **ci:** enforce documentation and publication guards ([#375](https://github.com/miniaxolotl/grove/issues/375)) ([bcc30a6](https://github.com/miniaxolotl/grove/commit/bcc30a65b824c598c0726b875287bf127240bcd1))
+* **ci:** qualify website containers before merge ([#379](https://github.com/miniaxolotl/grove/issues/379)) ([173babf](https://github.com/miniaxolotl/grove/commit/173babfb47e13904f494ab5d160b6dbe137110d8))
+* **deps:** patch spawn and glob security advisories ([#394](https://github.com/miniaxolotl/grove/issues/394)) ([702d514](https://github.com/miniaxolotl/grove/commit/702d514f40152f9e70c0d61283641b5614d0358b))
+* **files:** stabilize refresh feedback and compact controls ([#385](https://github.com/miniaxolotl/grove/issues/385)) ([d35e3db](https://github.com/miniaxolotl/grove/commit/d35e3dbf2fe93bfd83b236ffe03c701f2a37a322))
+* **release:** qualify production inputs before migrations ([#388](https://github.com/miniaxolotl/grove/issues/388)) ([4221d9e](https://github.com/miniaxolotl/grove/commit/4221d9e6d4129fbbaf3280a19bdc88396a520de4))
+* **release:** stop CI waits on terminal failure ([#376](https://github.com/miniaxolotl/grove/issues/376)) ([8649e85](https://github.com/miniaxolotl/grove/commit/8649e85f288312a01b9dc43df4c3bd5325496847))
+* **workspace:** restore account cards and integrate file viewers ([#386](https://github.com/miniaxolotl/grove/issues/386)) ([75a0548](https://github.com/miniaxolotl/grove/commit/75a054807c8b461354b0288d275bf1e4459c53ae))
+
 ## [1.11.43](https://github.com/miniaxolotl/grove/compare/v1.11.42...v1.11.43) (2026-11-29)
 
 

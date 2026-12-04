@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { writingRules } from "./writing-settings.ts";
+import { writingRules, writingLocaleSchema } from "./writing-settings.ts";
 export { projectWritingText } from "./writing-markdown.ts";
 
 export const proofingScope = "grove-note-editor";
@@ -43,6 +43,7 @@ export const browserProofingConsentSchema = consentFields
   .refine(validConsent);
 const rule = z.enum(["spelling", ...writingRules]);
 export const proofingCheckSchema = z.strictObject({
+  locale: writingLocaleSchema.optional(),
   text: z
     .string()
     .min(1)

@@ -15,7 +15,7 @@ production-qualified installation**. In particular:
   and `files:{relativePath:sha256}` covering all executable modules, resolver package
   metadata and installed transitive dependency sources. Its **raw byte hash** is
   the source-controlled `closureSha256`; the independently approved public key's
-   raw PEM hash is `reviewKeySha256`. No CLI flag may supply or override either pin.
+  raw PEM hash is `reviewKeySha256`. No CLI flag may supply or override either pin.
 - Production configuration must use that bundle's exact `admitted-source` root.
   An independently located source tree is rejected before source import, even if
   its files match: its dependency resolution must be the verified bundle graph.
@@ -143,6 +143,15 @@ Cleanup uses that basename only after an inode check; a replaced leaf fails clos
 without changing the replacement. Subprocesses
 run beneath a Linux subreaper with pidfd-fenced descendant cleanup, including
 new sessions/double forks. Timeout or uncertain cleanup is failure, never success.
+The native-host qualification helper reuses this supervisor with opt-in sealed
+anonymous regular stdout, a 1 MiB response limit (plus one overflow-detection byte),
+separately counted/discarded 1 MiB stderr and a command budget of at most 60 seconds.
+Seals bound stdout storage during execution without limiting unrelated host files;
+tree cleanup precedes success even when descendants inherit descriptors. Oversized
+writes may fail before producing JSON and are rejected without exposing payloads.
+Default operator calls retain pipe capture. Verify both modes with
+`node --test scripts/ci/host-json.test.mjs ops/held-operator/process.test.mjs` and
+the pinned-host runner, `pnpm test:agents`; these are local fixtures, not live acceptance.
 GPG agents are scoped to the pinned private homedir; no host-wide kill is used.
 After the scoped agent stop, cleanup removes only the four fixed, owned Unix
 socket entries that refuse a connection. Observed active or uncertain sockets,

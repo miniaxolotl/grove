@@ -18,7 +18,7 @@ const env = (overrides: Record<string, string> = {}) =>
     MINIMAX_API_KEY: "test-minimax",
     ...overrides,
   });
-test("Vercel-backed speech ignores the legacy opt-in while unconfigured self-hosting retains it", async () => {
+test("MiniMax TTS cannot be registered by the old flag, opt-in or shared generation credential", async () => {
   assert.equal(typeof runtime.createSpeechProviders, "function");
   const evaluate = async () => true;
   const flagged = runtime.createSpeechProviders(
@@ -27,18 +27,18 @@ test("Vercel-backed speech ignores the legacy opt-in while unconfigured self-hos
     true,
     evaluate,
   );
-  assert(flagged.synthesis?.willow?.available);
-  assert.equal(await flagged.synthesis.willow.available(), true);
-  assert(flagged.synthesis.reed);
+  assert.equal(flagged.synthesis?.willow, undefined);
+  assert(flagged.synthesis?.reed);
   assert(flagged.transcription);
   const local = runtime.createSpeechProviders(env(), true, true);
   assert.equal(local.synthesis?.willow, undefined);
-  assert(
+  assert.equal(
     runtime.createSpeechProviders(
       env({ MINIMAX_TTS_ENABLED: "true" }),
       true,
       true,
     ).synthesis?.willow,
+    undefined,
   );
   assert.equal(
     runtime.createSpeechProviders(env({ FLAGS: "fixture" }), true, true)
@@ -72,4 +72,44 @@ test("Vercel-backed speech ignores the legacy opt-in while unconfigured self-hos
     ),
     {},
   );
+});
+
+test("MiMo requires its own opt-in, DeepInfra credential and storage; OpenAI roles remain", async () => {
+  const configured = env({
+    MIMO_TTS_ENABLED: "true",
+    DEEPINFRA_API_KEY: "fixture-deepinfra",
+  });
+  const local = runtime.createSpeechProviders(configured, true, true);
+  assert(local.synthesis?.mimo);
+  assert(local.synthesis.reed);
+  assert(local.transcription);
+  assert.equal(local.synthesis.willow, undefined);
+  assert.equal(
+    runtime.createSpeechProviders(
+      env({ DEEPINFRA_API_KEY: "fixture-deepinfra" }),
+      true,
+      true,
+    ).synthesis?.mimo,
+    undefined,
+  );
+  assert.throws(
+    () =>
+      runtime.createSpeechProviders(
+        env({ MIMO_TTS_ENABLED: "true" }),
+        true,
+        true,
+      ),
+    /mimo_speech_key_and_storage_required/,
+  );
+  assert.throws(
+    () => runtime.createSpeechProviders(configured, true, false),
+    /mimo_speech_key_and_storage_required/,
+  );
+  const flagged = runtime.createSpeechProviders(
+    env({ FLAGS: "fixture", DEEPINFRA_API_KEY: "fixture-deepinfra" }),
+    true,
+    true,
+    async () => false,
+  );
+  assert.equal(await flagged.synthesis?.mimo?.available?.(), false);
 });

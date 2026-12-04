@@ -5,6 +5,7 @@ export function SettingsSaveRow({
   error,
   onDiscard,
   busyMessage = "Saving…",
+  saveDisabled = false,
 }: {
   label: string;
   dirty: boolean;
@@ -12,10 +13,15 @@ export function SettingsSaveRow({
   error?: string;
   onDiscard: () => void;
   busyMessage?: string;
+  saveDisabled?: boolean;
 }) {
   return (
     <div className="settings-save-row">
-      <button type="submit" className="app-button" disabled={busy || !dirty}>
+      <button
+        type="submit"
+        className="app-button"
+        disabled={busy || !dirty || saveDisabled}
+      >
         {label}
       </button>
       <button
@@ -30,10 +36,10 @@ export function SettingsSaveRow({
         {busy
           ? busyMessage
           : error
-            ? "Couldn’t complete. Try again."
+            ? error
             : dirty
               ? "Unsaved changes"
-              : "All changes saved"}
+              : "No unsaved changes"}
       </p>
     </div>
   );

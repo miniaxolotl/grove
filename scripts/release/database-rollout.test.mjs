@@ -103,6 +103,65 @@ function fixture(options = {}) {
 const pgError = (code) =>
   Object.assign(new Error("private SQL private-owner"), { code });
 
+test("migration failures expose only bounded unverified evidence, never private SQL or a rollback claim", async () => {
+  const deps = fixture({
+    lockErrors: Array.from({ length: 4 }, () => pgError("55P03")),
+  });
+  await assert.rejects(rolloutMigrations(environment(), deps), (error) => {
+    assert.deepEqual(error.receipt, {
+      sourceSha: base.RELEASE_SOURCE_SHA,
+      tag: base.RELEASE_TAG,
+      status: "unverified",
+      phase: "migration table lock admission",
+      code: "55P03",
+      attempts: 4,
+    });
+    assert.doesNotMatch(
+      JSON.stringify(error.receipt),
+      /private|SQL|db.example|applied|rollback/,
+    );
+    return true;
+  });
+});
+
+test("rejected migration identity is not copied into a failure receipt", async () => {
+  await assert.rejects(
+    rolloutMigrations(
+      {
+        ...environment(),
+        RELEASE_SOURCE_SHA: "private-token",
+        RELEASE_TAG: "private-tag",
+      },
+      fixture(),
+    ),
+    (error) => {
+      assert.equal(error.receipt.sourceSha, null);
+      assert.equal(error.receipt.tag, null);
+      assert.equal(error.receipt.status, "unverified");
+      assert.equal(error.receipt.attempts, 0);
+      assert.doesNotMatch(JSON.stringify(error.receipt), /private/);
+      return true;
+    },
+  );
+});
+
+test("migration failure tags cannot make diagnostics unbounded", async () => {
+  await assert.rejects(
+    rolloutMigrations(
+      {
+        ...environment(),
+        RELEASE_SOURCE_SHA: "invalid",
+        RELEASE_TAG: `v${"1".repeat(5000)}.1.0`,
+      },
+      fixture(),
+    ),
+    (error) => {
+      assert.equal(error.receipt.tag, null);
+      return true;
+    },
+  );
+});
+
 test("confirmed deadlocks retry the whole rolled-back transaction with fresh fences and bounded backoff", async () => {
   const deps = fixture({ errors: [pgError("40P01"), pgError("40P01")] });
   const result = await rolloutMigrations(environment(), deps);
