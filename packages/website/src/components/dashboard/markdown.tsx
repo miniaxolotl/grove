@@ -47,6 +47,7 @@ type MarkdownOptions = {
   onCopySection?: (heading: NoteHeading) => void;
   targets?: Map<number, NoteHeading>;
   liveSections?: boolean;
+  quoted?: boolean;
   sections?: Map<number, { noteId: string; headingId: string }>;
 };
 const MarkdownContext = createContext<MarkdownOptions>({ source: "" });
@@ -187,22 +188,33 @@ function Heading({ node, children }: ComponentProps<"h1"> & ExtraProps) {
 function SectionQuote({
   noteId,
   headingId,
+  from,
+  to,
 }: {
   noteId: string;
   headingId: string;
+  from?: number;
+  to?: number;
 }) {
   const cache = useWorkspaceCache();
   const section = useQuery(cache.sectionRead<LinkedSection>(noteId, headingId));
-  if (section.isPending) return <p role="status">Opening linked section…</p>;
+  if (section.isPending || (section.isFetching && !section.data))
+    return <p role="status">Opening linked section…</p>;
   if (section.isError || !section.data)
     return <p role="status">Section unavailable.</p>;
   const { heading, content } = section.data;
   return (
-    <blockquote className="linked-section">
+    <blockquote
+      className="linked-section"
+      data-source-from={from}
+      data-source-to={to}
+    >
       {content === null ? (
         <p>{heading.title} · Too long to preview</p>
       ) : (
-        <Markdown headings={[]}>{content}</Markdown>
+        <Markdown headings={[]} quoted>
+          {content}
+        </Markdown>
       )}
       <Link prefetch={false} href={`/app/memories/${noteId}#${heading.anchor}`}>
         Open source section
@@ -214,15 +226,18 @@ function SectionQuote({
 // Stable renderer identities preserve the focused task control during autosave.
 const components: Components = {
   p: function Paragraph({ node, children }) {
-    const section = useContext(MarkdownContext).sections?.get(
-      node?.position?.start.offset ?? -1,
-    );
+    const { sections, quoted } = useContext(MarkdownContext);
+    const section = sections?.get(node?.position?.start.offset ?? -1);
     return section ? (
-      <SectionQuote {...section} />
+      <SectionQuote
+        {...section}
+        from={node?.position?.start.offset}
+        to={node?.position?.end.offset}
+      />
     ) : (
       <p
-        data-source-from={node?.position?.start.offset}
-        data-source-to={node?.position?.end.offset}
+        data-source-from={quoted ? undefined : node?.position?.start.offset}
+        data-source-to={quoted ? undefined : node?.position?.end.offset}
       >
         {children}
       </p>

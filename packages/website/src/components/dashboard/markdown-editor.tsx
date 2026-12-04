@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { Compartment, EditorState, Transaction } from "@codemirror/state";
+import type { Nodes } from "mdast";
 import {
   EditorView,
   drawSelection,
@@ -80,6 +81,7 @@ import {
 } from "./note-writing";
 import { WritingSuggestions } from "./writing-suggestions";
 import { findGroveLinks } from "@lib/shared/internal-link-source";
+import { parseSectionHref } from "@lib/shared/linked-sections";
 import { LinkEditor, type LinkDraft } from "./link-editor";
 import { SectionPicker } from "./section-picker";
 import { parseNoteMarkdown } from "@lib/shared/markdown";
@@ -193,7 +195,13 @@ export function MarkdownEditor({
     const source = editor.state.doc.toString();
     const selection = editor.state.selection.main;
     const existing = findGroveLinks(source, window.location.origin).find(
-      (link) => selection.from >= link.from && selection.to <= link.to,
+      (link) =>
+        selection.from >= link.from &&
+        selection.to <= link.to &&
+        (!section ||
+          (parseSectionHref(link.resource.href) &&
+            selection.from > link.from &&
+            selection.to < link.to)),
     );
     const label = existing?.label ?? source.slice(selection.from, selection.to);
     setLinkDraft({
@@ -719,6 +727,30 @@ export function MarkdownEditor({
     const after = editor.state.doc.sliceString(to);
     let insert = markdown;
     if (linkDraft.section) {
+      const source = editor.state.doc.toString();
+      const splitsSelectionBoundary = (node: Nodes) => {
+        const start = node.position?.start.offset;
+        const end = node.position?.end.offset;
+        return (
+          start !== undefined &&
+          end !== undefined &&
+          ((start < from && from < end) || (start < to && to < end))
+        );
+      };
+      const blocks = parseNoteMarkdown(source).children;
+      if (
+        blocks.some((block) =>
+          block.type === "paragraph"
+            ? block.children.some(
+                (child) =>
+                  child.type !== "text" && splitsSelectionBoundary(child),
+              )
+            : splitsSelectionBoundary(block),
+        )
+      )
+        throw new Error(
+          "Place the cursor outside the formatted block and try again.",
+        );
       const prefix =
         before && !before.endsWith("\n\n")
           ? before.endsWith("\n")
