@@ -98,6 +98,12 @@ Inspect canceled, failed and stale runs before dispatching a replacement from th
 appropriate protected ref; reconcile uncertain provider effects before retrying.
 Do not cancel an active mutation to make space or bypass admission.
 
+`scripts/ci/source-release-fence.test.mjs` executes the command configured in the
+actual workflow against synthetic GitHub reads, covering current/stale sources
+and rejected workflow authority. After a guard fix lands, use Source Release on
+updated `development`; rerunning an old revision still executes its old guard.
+Passing CI fixtures does not establish live Release Please or publication success.
+
 The checksum-pinned actionlint 1.7.12 binary predates `queue`. Its launcher validates
 only the complete literal workflow-level queue blocks used here, then blanks that
 one validated line for linting. All remaining input and line numbers are preserved.
