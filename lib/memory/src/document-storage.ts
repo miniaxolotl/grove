@@ -100,15 +100,29 @@ export async function reconcileDocument(
   if (previous) {
     const before = headingPositions(previous.blocks);
     const after = headingPositions(doc.blocks);
-    const unchanged = previous.blocks.map((b) => b.source).join("") === source;
+    // Full-body writers don't supply splices. A single changed non-heading
+    // block with the same partition cannot move any of the heading blocks.
+    const changed = doc.blocks.filter(
+      (block, i) =>
+        block.source !== previous.blocks[i]?.source ||
+        block.kind !== previous.blocks[i]?.kind,
+    );
+    const sameLayout =
+      !edits &&
+      previous.blocks.length === doc.blocks.length &&
+      (changed.length === 0 ||
+        (changed.length === 1 &&
+          changed[0].kind !== "heading" &&
+          before.length === after.length));
     // Verified source splices distinguish identical headings. For legacy
     // replacements and moves only unambiguous, unchanged headings match.
     for (const heading of before) {
-      const from = edits
-        ? mappedHeading(heading.from, heading.text.length, edits)
-        : unchanged
-          ? heading.from
-          : undefined;
+      if (sameLayout) {
+        assign(heading.index, heading.index);
+        continue;
+      }
+      const from =
+        edits && mappedHeading(heading.from, heading.text.length, edits);
       const match = after.find((h) => h.from === from);
       if (match && !used.has(doc.blocks[match.index].id))
         assign(match.index, heading.index);

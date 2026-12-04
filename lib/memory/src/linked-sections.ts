@@ -20,7 +20,7 @@ export function readSections(
       ? [
           {
             id: block.id,
-            title: heading.title.slice(0, 180),
+            title: heading.title.slice(0, 180).replace(/[\uD800-\uDBFF]$/, ""),
             level: heading.level,
             anchor: heading.id,
             from,

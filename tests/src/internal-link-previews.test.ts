@@ -61,6 +61,16 @@ test("linked sections follow current saved text, preserve duplicate heading iden
     "## Schedule\n\nMonday\n\n### Time\n\nMorning\n\n",
   );
   assert.equal(current.heading.anchor, "section-schedule-2");
+  saved = await service.updateMemory(owner, {
+    id: note.id,
+    operationId: randomUUID(),
+    expectedVersion: saved.version,
+    capture: "explicit",
+    content: saved.content.replace("Winter", "Early spring"),
+  });
+  const replaced = await read();
+  assert(replaced && "content" in replaced);
+  assert.equal(replaced.content, current.content);
   await update(saved.content.lastIndexOf("Schedule"), "Schedule", "Watering");
   const renamed = await read();
   assert(renamed && "heading" in renamed);
