@@ -62,6 +62,8 @@ navigate only within this capability's scope.
 Title-following `grove:title:v1` links retain their authored readable captions in
 public Markdown. Public readers do not mount private preview controls, resolve
 owner-only titles or use the authenticated workspace cache.
+Live section links show their authored caption without expanding the source.
+Sharing a destination note grants no access to its source notes.
 
 ## Public reader
 

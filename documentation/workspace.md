@@ -163,6 +163,12 @@ sharing. Links reopen that section in reading/writing, including reload/Back/For
 Heading names generate anchors; renaming/reordering duplicate headings may change
 links. A missing section leaves the note usable without altering text.
 
+To show a live quote, choose **Link a section** in the writing toolbar (under
+**Formatting** on small screens). Pick another note, choose a heading, then
+select **Insert section**. In Preview, the quote follows saved changes to that
+section and its subsections. **Open source section** takes you to the original.
+Removing the link changes only the destination note.
+
 ### Public read-only links
 
 Choose **Note actions → Share note** or **Notebook options → Share notebook** to
