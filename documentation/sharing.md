@@ -142,8 +142,9 @@ that older snapshot. Existing links can be copied or turned off in place. A lost
 response offers Check sharing; it is not silently repeated. Clipboard failure selects
 the real link under the expanded options for manual copying and never reports success.
 
-An owning session must explicitly enable `sharingEnabled` for the OAuth connection;
-it defaults off and is separate from reading/saving and AI permission. Each request
+Pending OAuth connections cannot share. **All access** preselects **Share links**
+for the owner's approval; either one-notebook shortcut turns it off. Sharing
+is independent of saving notes and AI writing permission. Each request
 rechecks live connection authorization, `memory:read`, account lifecycle and the
 note's exact current personal/notebook scope in the same transaction. Native grants
 can manage only direct note links, never notebook links or inherited notebook
