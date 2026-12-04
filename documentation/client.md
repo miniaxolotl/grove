@@ -51,7 +51,8 @@ single installed agent or offers a terminal choice. Use `connect opencode`,
 `connect claude` or `connect codex` to select explicitly, including in scripts.
 The command selects Cloud automatically, reuses valid credentials, and opens
 account creation or sign-in if needed. The same browser continues to a contextual
-approval page. New connections propose **All access**. For recall only, choose
+approval page. New connections propose **All access**. The three shortcuts change
+the draft; only **Connect** grants access. For recall only, choose
 **Read one notebook** and check the notebook name. **Read and write one notebook**
 also allows saving and updating, without deletion. You can adjust individual
 switches or choose multiple notebooks before approving. Existing connections keep

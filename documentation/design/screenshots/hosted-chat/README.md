@@ -2,8 +2,8 @@
 
 ## Connection approval
 
-The shared approval editor, captured at 390×844 from `947a99d` in the Chromium
-dashboard fixture using production CSS (build `Gp8P9Op84gGta8hYskRBx`). Both
+The shared approval editor, captured at 390×844 from `6f24a20` in the Chromium
+dashboard fixture using production CSS (build `znpDwqSN6NBZkZv2vwIjQ`). Both
 images are cropped to the editable permissions. The names and grants are synthetic.
 
 | New browser connection                                                                 | Terminal connection limited to recall                                                    |
