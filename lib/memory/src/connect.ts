@@ -41,23 +41,17 @@ const active = (connection: Connection) => {
 function view(connection: Connection): ConnectAttempt {
   active(connection);
   const attempt = connection.setup!;
+  if (attempt.status !== "pending") return attempt;
+  if (Date.parse(attempt.expiresAt) <= Date.now())
+    return { ...attempt, status: "expired" };
+  if (!connection.clientId) return attempt;
+  const newConnection = !connection.capabilities.length;
   return {
     ...attempt,
-    ...(attempt.status === "pending" && connection.clientId
-      ? {
-          oauthPermissions: {
-            writingEnabled:
-              !connection.capabilities.length || !!connection.writingEnabled,
-            sharingEnabled:
-              !connection.capabilities.length || !!connection.sharingEnabled,
-          },
-        }
-      : {}),
-    status:
-      attempt.status === "pending" &&
-      Date.parse(attempt.expiresAt) <= Date.now()
-        ? "expired"
-        : attempt.status,
+    oauthPermissions: {
+      writingEnabled: newConnection || !!connection.writingEnabled,
+      sharingEnabled: newConnection || !!connection.sharingEnabled,
+    },
   };
 }
 

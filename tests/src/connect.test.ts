@@ -268,12 +268,13 @@ test("approval rolls back on invalid scope, cancelled/expired/replaced requests 
   await admin("connections")
     .where({ id: next.connectionId })
     .update({
-      setup: JSON.stringify({ ...next, expiresAt: new Date(0).toISOString() }),
+      setup: admin.raw("jsonb_set(setup, '{expiresAt}', to_jsonb(?::text))", [
+        new Date(0).toISOString(),
+      ]),
     });
-  assert.equal(
-    (await request(token, `/v1/connect/${next.id}`)).data.status,
-    "expired",
-  );
+  const expired = (await request(token, `/v1/connect/${next.id}`)).data;
+  assert.equal(expired.status, "expired");
+  assert.equal(expired.oauthPermissions, undefined);
   assert.equal(
     (await request("owner", `/v1/connect/${next.id}/approve`, approval(next)))
       .status,
