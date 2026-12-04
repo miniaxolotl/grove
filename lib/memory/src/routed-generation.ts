@@ -355,7 +355,13 @@ export function createRoutedGenerationProvider(
           }
           await assertCurrent(pinned.policy, pinned.manifest);
           await options.beforeAttempt();
+          await assertCurrent(pinned.policy, pinned.manifest);
           options?.signal?.throwIfAborted();
+          // Admission and authorization can wait on durable locks. Their time
+          // belongs to this operation too; never restart the earlier budget.
+          const dispatchTimeMs = state.deadline.getTime() - Date.now();
+          if (dispatchTimeMs <= 0)
+            throw new InferenceError("routing_deadline", false);
           dispatched = true;
           sends++;
           const value = await provider.generate(schema, instructions, sources, {
@@ -364,7 +370,7 @@ export function createRoutedGenerationProvider(
             // the legacy adapter reinterpret the public choice a second time.
             effort: undefined,
             signal: AbortSignal.any([
-              AbortSignal.timeout(remainingTimeMs),
+              AbortSignal.timeout(dispatchTimeMs),
               ...(options?.signal ? [options.signal] : []),
             ]),
             onUsage: (value) => {

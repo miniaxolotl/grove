@@ -14,6 +14,7 @@ import {
 import {
   modelConfigSchema,
   generationRoutingPolicySchema,
+  generationRoutingManifestSchema,
   type ModelConfig,
   type ModelRole,
   type ModelSettings,
@@ -291,13 +292,14 @@ export class ModelRegistry {
       const manifest = this.env.GENERATION_ROUTING_MANIFEST;
       if (!manifest)
         throw new InferenceError("routing_qualification_required", false);
+      const credentials = {
+        deepinfra: this.env.DEEPINFRA_API_KEY,
+        minimax: this.env.MINIMAX_API_KEY,
+      };
       providers.generation = createRoutedGenerationProvider(this.db, {
         policy: config.generation.routing!,
         manifest,
-        credentials: {
-          deepinfra: this.env.DEEPINFRA_API_KEY,
-          minimax: this.env.MINIMAX_API_KEY,
-        },
+        credentials,
         current: async () => {
           const desired = (await this.load()).config.generation.routing;
           const control = await this.db("routing_control")
@@ -306,10 +308,25 @@ export class ModelRegistry {
           if (
             !desired ||
             !control?.enabled ||
-            control.manifestKey !== generationRoutingManifestKey(manifest)
+            control.manifestKey !== generationRoutingManifestKey(manifest) ||
+            (["deepinfra", "minimax"] as const).some((provider) => {
+              const key = credentials[provider];
+              return (
+                control.providerKeys?.[provider] !==
+                (key?.trim()
+                  ? generationRoutingCredentialKey(provider, key)
+                  : undefined)
+              );
+            })
           )
             throw new InferenceError("routing_policy_revoked", false);
-          return { policy: desired, manifest };
+          return {
+            policy: desired,
+            manifest: generationRoutingManifestSchema.parse({
+              ...manifest,
+              revokedPolicyRevisions: control.revokedPolicyRevisions,
+            }),
+          };
         },
       });
     }

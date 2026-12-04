@@ -2,10 +2,11 @@
 
 Adopts double-forked/session-escaping descendants, fences signals with pidfds,
 and acknowledges only after all owned children have been killed/reaped.
-Private input/output travel through anonymous pipes, never argv or disk.
+Private input/output travel through anonymous descriptors, never argv or disk.
 """
 import base64
 import ctypes
+import fcntl
 import json
 import os
 import selectors
@@ -79,23 +80,41 @@ def secret_descriptor():
     if secret is not None and secret != 3:
         os.dup2(secret, 3)
         os.close(secret)
+sealed = request.get("sealedStdout", False)
+stdout_fd = None
+if sealed:
+    # Regular-file semantics preserve native CLI writes at immediate exit. The
+    # extra byte detects boundary overflow; seals bound storage during execution
+    # without imposing RLIMIT_FSIZE on unrelated host files.
+    assert 0 < request["maxBytes"] <= 1024 * 1024
+    stdout_fd = os.memfd_create("native-host-output", os.MFD_CLOEXEC | os.MFD_ALLOW_SEALING)
+    os.ftruncate(stdout_fd, request["maxBytes"] + 1)
+    fcntl.fcntl(stdout_fd, fcntl.F_ADD_SEALS,
+        fcntl.F_SEAL_GROW | fcntl.F_SEAL_SHRINK | fcntl.F_SEAL_SEAL)
+stderr_limit = request.get("maxStderrBytes")
+deadline = time.monotonic() + request["timeoutMs"]/1000
 child = subprocess.Popen(request["argv"], cwd=request.get("cwd"), env=request["env"],
-    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+    stdin=subprocess.PIPE, stdout=(stdout_fd if sealed else subprocess.PIPE),
+    stderr=(subprocess.PIPE if stderr_limit is not None else subprocess.DEVNULL),
     start_new_session=True, pass_fds=(() if secret is None else tuple({3, secret})),
     preexec_fn=(None if secret is None else secret_descriptor))
 if secret is not None:
     os.close(secret)
 data = memoryview(base64.b64decode(request["input"], validate=True))
 select = selectors.DefaultSelector()
-os.set_blocking(child.stdout.fileno(), False)
 os.set_blocking(child.stdin.fileno(), False)
-select.register(child.stdout, selectors.EVENT_READ)
+if not sealed:
+    os.set_blocking(child.stdout.fileno(), False)
+    select.register(child.stdout, selectors.EVENT_READ)
+if stderr_limit is not None:
+    os.set_blocking(child.stderr.fileno(), False)
+    select.register(child.stderr, selectors.EVENT_READ)
 if data:
     select.register(child.stdin, selectors.EVENT_WRITE)
 else:
     child.stdin.close()
-deadline = time.monotonic() + request["timeoutMs"]/1000
 output = bytearray()
+stderr_bytes = 0
 error = None
 try:
     while True:
@@ -114,15 +133,21 @@ try:
                 select.unregister(child.stdin)
                 child.stdin.close()
             else:
-                chunk = os.read(child.stdout.fileno(), 65536)
+                chunk = os.read(key.fileobj.fileno(), 65536)
                 if chunk:
-                    output.extend(chunk)
-                    if len(output) > request["maxBytes"]:
-                        error = "SUBPROCESS_OUTPUT_LIMIT"
+                    if key.fileobj is child.stderr:
+                        stderr_bytes += len(chunk)
+                    else:
+                        output.extend(chunk)
+                    if len(output) > request["maxBytes"] or (stderr_limit is not None and stderr_bytes > stderr_limit):
+                        error = ("SUBPROCESS_STDERR_LIMIT" if key.fileobj is child.stderr else "SUBPROCESS_OUTPUT_LIMIT")
                         stopping = True
                         break
                 else:
-                    select.unregister(child.stdout)
+                    select.unregister(key.fileobj)
+        if sealed and os.lseek(stdout_fd, 0, os.SEEK_CUR) > request["maxBytes"]:
+            error = "SUBPROCESS_OUTPUT_LIMIT"
+            break
         if child.poll() is not None:
             # Do not wait for inherited pipes held by an orphan before cleanup.
             break
@@ -161,22 +186,34 @@ finally:
         time.sleep(0.01)
     uncertain = uncertain or bool(descendants()) or child.returncode is None
     # Drain buffered output after the owned tree is gone, up to the same cap.
-    while len(output) <= request["maxBytes"]:
-        try:
-            chunk = os.read(child.stdout.fileno(), 65536)
-        except BlockingIOError:
-            break
-        if not chunk:
-            break
-        output.extend(chunk)
+    if sealed:
+        length = os.lseek(stdout_fd, 0, os.SEEK_CUR)
+        output.extend(os.pread(stdout_fd, min(length, request["maxBytes"] + 1), 0))
+        os.close(stdout_fd)
+    for stream in (child.stdout, child.stderr):
+        if stream is None:
+            continue
+        while (stderr_bytes <= stderr_limit if stream is child.stderr else len(output) <= request["maxBytes"]):
+            try:
+                chunk = os.read(stream.fileno(), 65536)
+            except BlockingIOError:
+                break
+            if not chunk:
+                break
+            if stream is child.stderr:
+                stderr_bytes += len(chunk)
+            else:
+                output.extend(chunk)
+        stream.close()
     select.close()
-    child.stdout.close()
     if not child.stdin.closed:
         child.stdin.close()
     if uncertain:
         error = "SUBPROCESS_CLEANUP_UNCERTAIN"
     elif len(output) > request["maxBytes"]:
         error = "SUBPROCESS_OUTPUT_LIMIT"
+    elif stderr_limit is not None and stderr_bytes > stderr_limit:
+        error = "SUBPROCESS_STDERR_LIMIT"
     elif child.returncode != 0 and not error:
         error = "SUBPROCESS_FAILED"
     print(json.dumps({"error":error, "reaped":not uncertain,

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 import { URL } from "node:url";
 
@@ -7,6 +7,24 @@ const workflow = readFileSync(
   new URL("../../.github/workflows/ci.yml", import.meta.url),
   "utf8",
 );
+
+test("dependency security and runtime tests run in installed Quality, not dependency-free Admission", () => {
+  const quality = workflow
+    .split("  contracts-quality:\n")[1]
+    .split("  image:\n")[0];
+  const install = quality.indexOf("run: pnpm install --frozen-lockfile");
+  const tests = quality.indexOf(
+    "run: node --test scripts/dependencies/*.test.mjs",
+  );
+  assert.ok(install >= 0 && tests > install);
+  assert.equal(
+    readdirSync(new URL("./", import.meta.url)).some(
+      (file) => file.startsWith("dependency-") && file.endsWith(".test.mjs"),
+    ),
+    false,
+    "Admission discovers scripts/ci without installing dependencies",
+  );
+});
 
 test("promotion tests belong to Admission and are excluded from the discovered Quality suite", () => {
   const admission = workflow

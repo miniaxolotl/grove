@@ -32,6 +32,10 @@ export default defineConfig({
   ],
   projects: [
     {
+      name: "dependency-sanitizer",
+      testMatch: "dependency-sanitizer.spec.ts",
+    },
+    {
       name: "ask-reuse",
       testMatch: "ask-reuse.spec.ts",
     },
@@ -50,6 +54,7 @@ export default defineConfig({
         "**/sharing.spec.ts",
         "**/shared-reader.spec.ts",
         "**/ask-reuse.spec.ts",
+        "**/dependency-sanitizer.spec.ts",
       ],
       grep: union(...dashboard),
     },
