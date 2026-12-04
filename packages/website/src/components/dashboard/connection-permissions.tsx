@@ -8,6 +8,7 @@ import {
 import { notebookOptions } from "@/lib/notebooks";
 import { NotebookPicker } from "./notebook-picker";
 import { useNotebooks } from "./notebooks-provider";
+import { PreferenceRow } from "./ui/preference-row";
 
 export type PermissionDraft = Omit<ConnectApproval, "name" | "expiresAt">;
 
@@ -17,37 +18,21 @@ const actionLabels = {
   "memory:delete": "Delete notes",
 };
 
-function PermissionSwitch({
-  label,
-  checked,
-  onChange,
-  description,
-}: {
-  label: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  description?: string;
-}) {
-  const id = useId();
+const shortcuts = [
+  { value: Preset.All, label: "All access" },
+  { value: Preset.ReadNotebook, label: "Read one notebook" },
+  { value: Preset.WriteNotebook, label: "Read and write one notebook" },
+] as const;
+
+export function hasNoteAccess(draft: PermissionDraft) {
   return (
-    <label className="ai-preference">
-      <span className="ai-preference-copy">
-        {label}
-        {description && (
-          <span id={id} className="ai-preference-description">
-            {description}
-          </span>
-        )}
-      </span>
-      <input
-        type="checkbox"
-        role="switch"
-        aria-label={label}
-        aria-describedby={description ? id : undefined}
-        checked={checked}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-    </label>
+    draft.capabilities.length > 0 &&
+    !!(
+      draft.personal ||
+      draft.allProjects ||
+      draft.currentProject ||
+      draft.projectIds.length
+    )
   );
 }
 
@@ -113,7 +98,7 @@ export function ConnectionPermissions({
       projectIds: values.filter((value) => value !== "current"),
     });
   }
-  function applyPreset(value: string) {
+  function applyPreset(value: (typeof shortcuts)[number]["value"]) {
     const all = value === Preset.All;
     const target =
       !all && selected.length === 1
@@ -143,51 +128,26 @@ export function ConnectionPermissions({
       : (selected[0] ?? "none");
   return (
     <div className="connection-permissions">
-      <label>
-        Access
-        <select
-          value={preset}
-          onChange={(event) => applyPreset(event.target.value)}
-        >
-          <option value={Preset.All}>All access</option>
-          <option value={Preset.ReadNotebook}>Read one notebook</option>
-          <option value={Preset.WriteNotebook}>
-            Read and write one notebook
-          </option>
-          {preset === Preset.Custom && (
-            <option value={Preset.Custom} disabled>
-              Custom
-            </option>
-          )}
-        </select>
-      </label>
-      <fieldset>
-        <legend>Notes</legend>
-        {capabilities.map((action) => (
-          <PermissionSwitch
-            key={action}
-            label={actionLabels[action]}
-            checked={actions.includes(action)}
-            onChange={(checked) =>
-              change({
-                capabilities: capabilities.filter((c) =>
-                  c === action ? checked : actions.includes(c),
-                ),
-              })
-            }
-          />
-        ))}
+      <fieldset className="permission-shortcuts">
+        <legend>Access{preset === Preset.Custom && <span>Custom</span>}</legend>
+        <div>
+          {shortcuts.map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={value === preset}
+              onClick={() => applyPreset(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </fieldset>
       <fieldset>
-        <legend>Where</legend>
-        <PermissionSwitch
-          label="Personal notes"
-          checked={draft.personal}
-          onChange={(personal) => change({ personal })}
-        />
+        <legend>Notebook access</legend>
         <NotebookPicker
           id={pickerId}
-          label="Notebooks"
+          aria-label="Notebooks"
           value={notebookValue}
           placeholder={
             selected.length ? "1 selected notebook" : "Choose a notebook"
@@ -273,17 +233,43 @@ export function ConnectionPermissions({
             <p>No notebooks available.</p>
           ) : null
         ) : null}
+        <PreferenceRow
+          role="switch"
+          label="Personal notes"
+          checked={draft.personal}
+          onChange={(personal) => change({ personal })}
+        />
+      </fieldset>
+      <fieldset>
+        <legend>Note permissions</legend>
+        {capabilities.map((action) => (
+          <PreferenceRow
+            role="switch"
+            key={action}
+            label={actionLabels[action]}
+            checked={actions.includes(action)}
+            onChange={(checked) =>
+              change({
+                capabilities: capabilities.filter((c) =>
+                  c === action ? checked : actions.includes(c),
+                ),
+              })
+            }
+          />
+        ))}
       </fieldset>
       {oauth && (
         <fieldset>
-          <legend>Extra permissions</legend>
-          <PermissionSwitch
+          <legend>Writing and sharing</legend>
+          <PreferenceRow
+            role="switch"
             label="AI writing tools"
-            description="Sends selected text and nearby context when you use a tool and consent."
+            description="With your consent, writing tools send selected text and nearby context to AI."
             checked={!!draft.writingEnabled}
             onChange={(writingEnabled) => change({ writingEnabled })}
           />
-          <PermissionSwitch
+          <PreferenceRow
+            role="switch"
             label="Share links"
             description="Anyone with a link can view the shared note."
             checked={!!draft.sharingEnabled}

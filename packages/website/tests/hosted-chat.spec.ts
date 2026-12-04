@@ -178,9 +178,7 @@ test("review last use and explicitly approve every scope", async ({
   await expect(
     dialog.getByRole("button", { name: "Approve access" }),
   ).toBeDisabled();
-  await dialog
-    .getByRole("combobox", { name: "Access", exact: true })
-    .selectOption("all");
+  await dialog.getByRole("button", { name: "All access", exact: true }).click();
   expect(writes).toEqual([]);
   await dialog
     .getByRole("button", { name: "Approve access", exact: true })

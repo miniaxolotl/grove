@@ -7,6 +7,7 @@ import {
 import type { AccountSettings } from "@lib/shared/account-settings";
 import type { SpeechVoice } from "@lib/shared/speech-voices";
 import { VoicePreference } from "./voice-chooser";
+import { PreferenceRow } from "./ui/preference-row";
 import Link from "next/link";
 
 const groups: {
@@ -175,42 +176,36 @@ export function AiPreferences({
     return (
       <fieldset className="ai-preference-group" key={id}>
         <legend className={open ? undefined : "sr-only"}>{title}</legend>
-        {features.map(({ key, label, description, provider }) => (
-          <label className="ai-preference" key={key}>
-            <span className="ai-preference-copy">
-              <span className="ai-preference-label">
-                <span id={`${key}-label`}>{label}</span>
-                {provider && availability?.[provider] === false && (
+        {features.map(({ key, label, description, provider }) => {
+          const unavailable = provider && availability?.[provider] === false;
+          return (
+            <PreferenceRow
+              key={key}
+              name={key}
+              label={label}
+              badge={
+                unavailable && (
                   <span className="settings-badge" aria-hidden="true">
                     Unavailable
                   </span>
-                )}
-              </span>
-              <span
-                id={`${key}-description`}
-                className="ai-preference-description"
-              >
-                {description}
-                {provider && availability?.[provider] === false && (
-                  <span className="sr-only">
-                    {" "}
-                    Currently unavailable. Your choice will be saved.
-                  </span>
-                )}
-              </span>
-            </span>
-            <input
-              type="checkbox"
-              name={key}
-              aria-labelledby={`${key}-label`}
-              aria-describedby={`${key}-description`}
-              checked={value[key]}
-              onChange={(event) =>
-                onChange({ ...value, [key]: event.target.checked })
+                )
               }
+              description={
+                <>
+                  {description}
+                  {unavailable && (
+                    <span className="sr-only">
+                      {" "}
+                      Currently unavailable. Your choice will be saved.
+                    </span>
+                  )}
+                </>
+              }
+              checked={value[key]}
+              onChange={(checked) => onChange({ ...value, [key]: checked })}
             />
-          </label>
-        ))}
+          );
+        })}
         {preferenceGroupBehavior[id].voicePreference &&
           value.readAloudEnabled && (
             <VoicePreference

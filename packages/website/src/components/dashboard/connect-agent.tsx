@@ -11,7 +11,7 @@ import {
 import { api, DashboardApiError, errorMessage } from "@/lib/dashboard-api";
 import { CodeBlock } from "@/components/code-block";
 import { LoadError } from "./load-error";
-import { ConnectionPermissions } from "./connection-permissions";
+import { ConnectionPermissions, hasNoteAccess } from "./connection-permissions";
 
 export function ConnectAgent({ id }: { id: string }) {
   const [attempt, setAttempt] = useState<ConnectAttempt | null>(null);
@@ -108,7 +108,6 @@ export function ConnectAgent({ id }: { id: string }) {
               : "Connect your agent"}
             <span className="text-leaf">.</span>
           </h1>
-          <p>Approve access. Grove finishes setup in your terminal.</p>
         </div>
       </div>
       {loading ? (
@@ -296,17 +295,7 @@ function ApprovalForm({
         </p>
       )}
       <div className="connect-form-actions flex flex-wrap gap-3">
-        <button
-          className="app-button"
-          disabled={
-            busy ||
-            !grant.capabilities.length ||
-            (!grant.personal &&
-              !grant.currentProject &&
-              !grant.allProjects &&
-              !grant.projectIds.length)
-          }
-        >
+        <button className="app-button" disabled={busy || !hasNoteAccess(grant)}>
           {busy ? "Connecting…" : `Connect ${agentNames[attempt.agent]}`}
         </button>
         <button
@@ -318,9 +307,6 @@ function ApprovalForm({
           Cancel
         </button>
       </div>
-      <p className="text-xs text-muted">
-        You can change or revoke access at any time.
-      </p>
     </form>
   );
 }

@@ -27,14 +27,18 @@ test("permission shortcuts update the visible draft and submit only the chosen n
     });
   });
   await page.goto(`${base}/app/connect/${initial.id}`);
-  const access = page.getByRole("combobox", { name: "Access", exact: true });
+  const allAccess = page.getByRole("button", {
+    name: "All access",
+    exact: true,
+  });
   const notebooks = page.getByRole("combobox", {
     name: "Notebooks",
     exact: true,
   });
-  await expect(access).toHaveValue("all");
+  await expect(allAccess).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("switch", { name: "Delete notes" }).uncheck();
-  await expect(access).toHaveValue("custom");
+  await expect(allAccess).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByText("Custom", { exact: true })).toBeVisible();
   await expect(page.getByRole("switch", { name: "Share links" })).toBeChecked();
   await notebooks.click();
   await page
@@ -44,13 +48,15 @@ test("permission shortcuts update the visible draft and submit only the chosen n
   await page.getByLabel("Field notebook 205", { exact: true }).check();
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(notebooks).toContainText("2 selected notebooks");
-  await access.selectOption("write-notebook");
+  await page
+    .getByRole("button", { name: "Read and write one notebook" })
+    .press("Enter");
   await expect(notebooks).toContainText("My project");
   await notebooks.click();
   await page
     .getByRole("option", { name: "Field notebook 205", exact: true })
     .click();
-  await access.selectOption("read-notebook");
+  await page.getByRole("button", { name: "Read one notebook" }).click();
   await expect(notebooks).toContainText("Field notebook 205");
   await page.setViewportSize({ width: 390, height: 844 });
   await page
@@ -150,8 +156,8 @@ test("browser setup asks for scoped approval without a Settings visit", async ({
   await expect(name).toHaveValue(connection.name);
   await name.fill("My writing browser");
   await expect(
-    page.getByRole("combobox", { name: "Access", exact: true }),
-  ).toHaveValue("all");
+    page.getByRole("button", { name: "All access", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
   await expect(
     page.getByRole("switch", { name: "AI writing tools" }),
   ).toBeChecked();
@@ -159,9 +165,7 @@ test("browser setup asks for scoped approval without a Settings visit", async ({
   await page
     .locator(".connection-permissions")
     .screenshot({ path: test.info().outputPath("all-access.png") });
-  await page
-    .getByRole("combobox", { name: "Access", exact: true })
-    .selectOption("read-notebook");
+  await page.getByRole("button", { name: "Read one notebook" }).click();
   await expect(page.getByRole("combobox", { name: "Notebooks" })).toBeFocused();
   await expect(page.getByText("No notebooks available.")).toBeVisible();
   await expect(
@@ -302,9 +306,7 @@ test("contextual approval starts with every permission selected, preserves narro
       ).violations,
     ).toEqual([]);
   }
-  await page
-    .getByRole("combobox", { name: "Access", exact: true })
-    .selectOption("read-notebook");
+  await page.getByRole("button", { name: "Read one notebook" }).click();
   await page.getByRole("switch", { name: "Personal notes" }).check();
   await page
     .getByRole("button", { name: "Connect OpenCode", exact: true })
@@ -415,9 +417,7 @@ test("optional projects failure leaves compact approval usable and retries prese
   ).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("approval-320.png") });
   await page.getByLabel("Personal notes", { exact: true }).uncheck();
-  await page
-    .getByRole("combobox", { name: "Access", exact: true })
-    .selectOption("read-notebook");
+  await page.getByRole("button", { name: "Read one notebook" }).click();
   await expect(page.getByRole("alert")).toContainText(
     "Notebooks couldn’t load",
   );

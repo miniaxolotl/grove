@@ -17,6 +17,7 @@ import { ExtensionStoreLinks } from "@/components/extension-store-links";
 import { Button } from "./ui/button";
 import {
   ConnectionPermissions,
+  hasNoteAccess,
   type PermissionDraft,
 } from "./connection-permissions";
 import { useWorkspaceNavigationState } from "./workspace-navigation-state";
@@ -515,8 +516,7 @@ export function BrowserConnectionApproval({ id }: { id: string }) {
       ) : (
         <section className="app-panel">
           <p className="mb-4 text-sm text-muted">
-            Continue only if you just started setup from the Grove extension.
-            Choose which notes this browser can access.
+            Continue only if you started setup in the Grove extension.
           </p>
           <GrantForm
             key={connection.id}
@@ -575,8 +575,7 @@ function GrantForm({
   const [conflict, setConflict] = useState(false);
   const unavailable = conflict || (!!connection && !expectedState);
   const invalidSelection =
-    !draft.capabilities.length ||
-    (!draft.personal && !draft.allProjects && !draft.projectIds.length) ||
+    !hasNoteAccess(draft) ||
     (browserSetup &&
       !draft.capabilities.some(
         (c) => c === "memory:read" || c === "memory:write",
