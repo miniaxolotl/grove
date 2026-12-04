@@ -45,7 +45,7 @@ import {
   uuidSchema,
   type DailyNote,
 } from "@lib/shared/contracts";
-import { applySourceEdits } from "@lib/shared/document-edits";
+import { applySourceEdits, type SourceEdit } from "@lib/shared/document-edits";
 import { compareDocuments } from "@lib/shared/documents";
 import type { RevisionEdit } from "./revision-groups.ts";
 import {
@@ -67,6 +67,7 @@ import {
 import { organizeNote, noteOrderState, noteRank } from "./note-organization.ts";
 import type { GroveLinkPreview } from "@lib/shared/internal-links";
 import { linkPreviewRequestSchema } from "@lib/shared/internal-link-contract";
+import { readSections } from "./linked-sections.ts";
 import { noteTitle, plainExcerpt } from "@lib/shared/search";
 import {
   organizeNotebook,
@@ -567,8 +568,9 @@ export class MemoryService {
     row: MemoryModel,
     deferProcessing = false,
     edit?: RevisionEdit,
+    splices?: SourceEdit[],
   ) {
-    const structured = await documentRevisionValues(trx, row, edit);
+    const structured = await documentRevisionValues(trx, row, edit, splices);
     await trx("memory_revisions")
       .insert({
         accountId: row.accountId,
@@ -1284,6 +1286,7 @@ export class MemoryService {
                       stable(old.source) === stable(row.source),
                   }
                 : undefined,
+              edits,
             );
             created = !input.id;
             return { id: row.id, version: row.version };
@@ -1310,6 +1313,29 @@ export class MemoryService {
       return this.present(trx, row);
     });
   }
+  async linkedSections(principal: Principal, id: string, headingId?: string) {
+    if (principal.type !== "session") throw forbidden();
+    return this.access(principal, "memory:read", async ({ trx, grant }) => {
+      const note = await this.query(trx, grant)
+        .findById(id)
+        .where({ status: "active" })
+        .where((q) =>
+          q.whereNull("expiresAt").orWhere("expiresAt", ">", trx.fn.now()),
+        );
+      if (!note) throw missing();
+      const document = await revisionDocument(trx, id, note.version);
+      if (
+        document.blocks.map((block) => block.source).join("") !== note.content
+      )
+        throw missing();
+      return readSections(
+        document,
+        note.expiresAt?.toISOString() ?? null,
+        headingId,
+      );
+    });
+  }
+
   async linkPreview(
     principal: Principal,
     request: unknown,
