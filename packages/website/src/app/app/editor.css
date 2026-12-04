@@ -1141,3 +1141,7 @@ button.grove-writing-status:hover {
   gap: 8px;
   margin-top: 6px;
 }
+.linked-section-preview {
+  max-block-size: min(32vh, 18rem);
+  overflow: auto;
+}

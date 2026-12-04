@@ -26,14 +26,15 @@ import type {
 import { api, DashboardApiError } from "./dashboard-api";
 import { SessionRefreshError } from "./dashboard-session";
 import { notebookOrder } from "./notebooks";
+import type { SectionIndex, LinkedSection } from "@lib/shared/linked-sections";
 
 type Filters = Omit<MemoryList, "cursor">;
 type Change = { ids?: string[]; scopes?: (string | null)[]; resource?: string };
 const previewResource = (path: unknown) =>
   typeof path === "string"
-    ? /^\/link-previews\/(note|notebook)\/([^/?]+)(?:\?revision=\d+)?$/.exec(
+    ? (/^\/link-previews\/(note|notebook)\/([^/?]+)(?:\?revision=\d+)?$/.exec(
         path,
-      )
+      ) ?? /^\/linked-sections\/(note)\/([^/]+)(?:\/[^/]+)?$/.exec(path))
     : null;
 /** A staged optimistic change. commit() drops the journal; rollback() restores it. */
 export type StagedChange = { commit(): void; rollback(): void };
@@ -372,6 +373,30 @@ export class WorkspaceCache {
               ? 60_000
               : 15_000,
       gcTime: path === "/ask" ? 60_000 : 300_000,
+    });
+  }
+  sectionRead<T extends SectionIndex | LinkedSection>(
+    id: string,
+    heading?: string,
+  ) {
+    const path = `/linked-sections/note/${id}${heading ? `/${heading}` : ""}`;
+    const queryKey = workspaceKeys.resource(path);
+    return queryOptions({
+      queryKey,
+      queryFn: async ({ signal }): Promise<T | null> => {
+        if (this.deleted.has(id)) return null;
+        const value = await this.read<T | null>(path, undefined, signal);
+        if (
+          !value ||
+          (value.expiresAt && Date.parse(value.expiresAt) <= Date.now())
+        )
+          return null;
+        this.client.setQueryData(queryKey, value);
+        this.scheduleExpiry();
+        return value;
+      },
+      staleTime: 0,
+      gcTime: 0,
     });
   }
   linkPreview(input: LinkPreviewRequest) {
