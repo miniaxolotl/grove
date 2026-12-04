@@ -145,10 +145,18 @@ Forward migration **055 `20261130_055_routing_ledger`** adds tenant-isolated
 metadata-only operations/attempts, private credential-domain circuits and global
 usage counters. It defaults to stopped with zero spending limits. Operations pin
 their policy, qualification manifest, aggregate attempt/quality/money bounds and
-deadline; current installation limits can only tighten that admission. Source
+deadline; current installation limits can only tighten that admission.
+Admission and final authorization waits consume that same deadline. Expired work
+cannot start a provider request; cancellation uses only the time remaining after
+those checks, never a fresh copy of the earlier budget. Source
 text, prompts, credentials, upstream errors and hidden reasoning are not ledger
 fields. Known reported usage settles the reservation; missing/partial usage keeps
 it. Reasoning tokens are a subset of reported completion, not an extra charge.
+
+Worker replicas read the API-published revoked-policy list and hashed credential
+domains during admission and final send checks. A stale process cannot keep using
+an earlier environment snapshot after that publication changes. Policy is checked
+again after final source authorization, before handing source text to the provider.
 
 Concurrent reservations are serialized before remote I/O, without holding a SQL
 transaction over a request. Credit/authentication failures block every candidate

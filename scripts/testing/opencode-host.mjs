@@ -10,6 +10,7 @@ import process from "node:process";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { calls, key, startFixture, stopChild } from "./host-fixture.mjs";
+import { hostJson } from "./host-json.mjs";
 
 const exec = promisify(execFile);
 const root = resolve(import.meta.dirname, "../..");
@@ -106,7 +107,7 @@ const url = await new Promise((resolve, reject) => {
   throw error;
 });
 const read = async (path) => {
-  const result = await exec(
+  return hostJson(
     binary,
     [
       "api",
@@ -115,9 +116,8 @@ const read = async (path) => {
       "get",
       `${path}?location[directory]=${encodeURIComponent(directory)}`,
     ],
-    { cwd: directory, env, timeout: 60000, maxBuffer: 1024 * 1024 },
+    { cwd: directory, env },
   );
-  return JSON.parse(result.stdout);
 };
 let fixture;
 try {

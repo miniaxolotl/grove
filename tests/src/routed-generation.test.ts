@@ -408,6 +408,85 @@ test("revocation during additional-attempt admission prevents the final provider
   );
 });
 
+test("authorization that consumes the remaining operation deadline prevents a provider send", async (t) => {
+  const f = await fixture();
+  mode = "normal";
+  const before = sent.length;
+  const realNow = Date.now.bind(Date);
+  let offset = 0,
+    guards = 0;
+  t.mock.method(Date, "now", () => realNow() + offset);
+  try {
+    await assert.rejects(
+      generate(f, {
+        ...f.options(),
+        beforeAttempt: async () => {
+          if (++guards === 2) offset = limits.deadlineMs + 1000;
+        },
+      }),
+      { code: "routing_deadline" },
+    );
+    assert.equal(sent.length, before, "Expired work must not reach a provider");
+    const [attempt] = await owner("routing_attempts").where({
+      accountId: f.accountId,
+    });
+    assert.equal(attempt.outcome, "rejected");
+    assert.equal(Number(attempt.costMicros), 0);
+  } finally {
+    t.mock.restoreAll();
+  }
+});
+
+test("policy revocation during final authorization prevents sending source data", async () => {
+  const f = await fixture();
+  mode = "normal";
+  const before = sent.length;
+  let guards = 0;
+  await assert.rejects(
+    generate(f, {
+      ...f.options(),
+      beforeAttempt: async () => {
+        if (++guards === 2) f.manifest.revokedPolicyRevisions = [1];
+      },
+    }),
+    { code: "routing_policy_revoked" },
+  );
+  assert.equal(
+    sent.length,
+    before,
+    "Revoked policy must stop before the provider receives source text",
+  );
+});
+
+test("provider cancellation uses only the deadline remaining after authorization", async (t) => {
+  const f = await fixture();
+  mode = "normal";
+  const realNow = Date.now.bind(Date);
+  const timeout = AbortSignal.timeout.bind(AbortSignal);
+  let offset = 0,
+    guards = 0;
+  const budgets: number[] = [];
+  t.mock.method(Date, "now", () => realNow() + offset);
+  t.mock.method(AbortSignal, "timeout", (ms: number) => {
+    budgets.push(ms);
+    return timeout(ms);
+  });
+  try {
+    await generate(f, {
+      ...f.options(),
+      beforeAttempt: async () => {
+        if (++guards === 2) offset = limits.deadlineMs - 5000;
+      },
+    });
+    assert(
+      budgets[0] > 0 && budgets[0] <= 5000,
+      "Authorization time must not restart the operation deadline",
+    );
+  } finally {
+    t.mock.restoreAll();
+  }
+});
+
 test("an unknown post-generation validator failure is terminal, not permission for quality escalation", async () => {
   const f = await fixture();
   mode = "normal";

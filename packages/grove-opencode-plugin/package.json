@@ -24,7 +24,8 @@
   "files": [
     "index.js",
     "dist",
-    "README.md"
+    "README.md",
+    "SDK-LICENSES.txt"
   ],
   "engines": {
     "node": ">=22"
@@ -32,11 +33,9 @@
   "scripts": {
     "build": "node ../../scripts/build.mjs opencode"
   },
-  "dependencies": {
-    "@opencode/plugin": "2.0.32",
-    "zod": "~4.6.7"
-  },
   "devDependencies": {
+    "@opencode/plugin": "2.0.32",
+    "zod": "~4.6.7",
     "@lib/shared": "workspace:*",
     "@lib/integration-core": "workspace:*",
     "@tsconfig/node22": "~22.0.2",

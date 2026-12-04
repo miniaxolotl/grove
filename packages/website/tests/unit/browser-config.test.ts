@@ -49,8 +49,28 @@ test("browser routes use named fixture roles, unique readiness and separate unit
   assert.equal(qualification.use?.browserName, "webkit");
   assert.deepEqual(
     qualification.projects?.map((project) => project.name),
-    ["ask-reuse", "workspace", "dashboard", "connections", "public-sharing"],
+    [
+      "dependency-sanitizer",
+      "ask-reuse",
+      "workspace",
+      "dashboard",
+      "connections",
+      "public-sharing",
+    ],
   );
+});
+
+test("canonical WebKit selects the installed sanitizer regression once without dashboard duplication", () => {
+  const sanitizer = qualification.projects?.find(
+    (project) => project.name === "dependency-sanitizer",
+  );
+  assert.equal(sanitizer?.testMatch, "dependency-sanitizer.spec.ts");
+  assert.equal(sanitizer.grep, undefined);
+  const dashboard = qualification.projects?.find(
+    (project) => project.name === "dashboard",
+  );
+  assert.ok(Array.isArray(dashboard?.testIgnore));
+  assert.ok(dashboard.testIgnore.includes("**/dependency-sanitizer.spec.ts"));
 });
 
 test("canonical WebKit runs every Ask reuse case once without broadening other dashboard selectors", () => {

@@ -272,14 +272,43 @@ actual container runtime qualification or establish production readiness.
 
 ## Dependency security resolution
 
-Scoped pnpm overrides select `minimatch` 11.0.4 for affected 7–11.0.0 consumers,
-`glob` 14.0.3 for affected 9–14.0.1 consumers, and `brace-expansion` 5.0.12 for
+Scoped pnpm overrides select `minimatch` 11.0.10 for affected 7–11.0.7 consumers,
+`glob` 14.0.6 for affected 9–14.0.5 consumers, `cross-spawn` 7.1.0 for affected
+7.x consumers, and `brace-expansion` 5.0.12 for
 affected 4.x/5.x consumers. Safe legacy majors keep their existing API. Parent
 ranges currently prevent Dependabot from resolving these fixes on its own.
 Builds use esbuild 0.28.2; TypeScript runners use tsx 4.23.15 and esbuild 0.28.x.
 
-The existing CI contract lane runs `scripts/ci/dependency-security.test.mjs` over
-all locked copies. This gate covers the named advisory ranges, not a clean bill
+`ws` 8.x consumers resolve to 8.23.1, including bounded automatic pong responses.
+PostHog's declared DOMPurify dependency resolves to 3.5.1. The 3.4.18 advisory
+backport still reconstructs a nested-form expression; use the complete upstream
+string-input fix. The template-safety
+regression uses the installed sanitizer in real Chromium/WebKit DOMs and checks
+that reparsing cannot reconstruct removed template expressions. It does not execute
+a template engine or claim this advisory was reachable in Grove.
+`tar` resolves to 7.5.24 for its non-finite PAX-size backport only. Other tar
+advisories remain unresolved: their v8 fixes remove Node stream APIs used by the
+installed ONNX, pacote and node-gyp consumers. Do not force v8, suppress advisories
+or treat the scoped gate as a clean audit. A full repair needs compatible upstream
+consumer migrations and fresh install, native-runtime and archive qualification.
+
+Workspace overrides apply to this repository's installs and bundled code, not to
+dependencies installed separately from a published package. The OpenCode plugin
+bundles the used runtime of its pinned SDK and has no consumer runtime dependencies;
+SDK and Zod declarations are build-only. This avoids reinstalling the SDK's broader,
+unpatched transitive graph in the user's host. Artifact tests install the actual
+tarball offline with an empty cache, require no transitive consumer dependencies,
+check included SDK license notices and exercise setup, skills and private-session
+hooks. Pinned native hosts separately verify loader/runtime compatibility. Continue auditing installed
+artifacts as well as the workspace; bundling is not a clean-audit claim for other
+products or proof of live-host acceptance.
+
+TypeScript Quality runs `scripts/dependencies/*.test.mjs` after frozen dependency
+installation. The security gate parses YAML and SemVer for every locked copy,
+including quoted keys, prereleases and siblings; unverifiable versions fail.
+Regression fixtures execute the actual gate, while runtime cases resolve the
+installed consumers rather than independent test copies. Promotion Admission
+remains dependency-free. This gate covers the named advisory ranges, not a clean bill
 of health for every dependency: continue running `pnpm audit` and reviewing its
 separate findings. Remove overrides only after upstream ranges resolve safely
 and frozen installation, builds, packed artifacts and agent-host tests pass.
