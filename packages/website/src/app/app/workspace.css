@@ -2827,15 +2827,26 @@ html:has(.grove-app) {
     color: HighlightText;
   }
 }
-.connect-summary-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  margin-top: 4px;
+.connection-permissions {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
 }
-.connect-permission-summary {
+.connection-permissions fieldset {
+  min-width: 0;
+}
+.connection-permissions legend {
   font-size: 13px;
-  line-height: 1.5;
+  font-weight: 600;
+}
+.connection-permissions .ai-preference {
+  min-height: 44px;
+  padding: 6px 0;
+}
+.permission-notebooks {
+  max-height: 220px;
+  overflow-y: auto;
+  margin-top: 8px;
 }
 .ask-question-ideas {
   margin-block: 8px;

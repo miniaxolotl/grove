@@ -49,7 +49,14 @@ for (const name of ["Awaiting approval", "Mon assistant", "Connected app"]) {
       .click();
     await expect(dialog).toHaveCount(0);
     expect(writes).toHaveLength(1);
-    expect(writes[0]).toMatchObject({ name, expectedState: pending.state });
+    expect(writes[0]).toMatchObject({
+      name,
+      expectedState: pending.state,
+      writingEnabled: true,
+      sharingEnabled: true,
+      allProjects: true,
+      personal: true,
+    });
   });
 }
 
@@ -171,11 +178,13 @@ test("review last use and explicitly approve every scope", async ({
   await expect(
     dialog.getByRole("button", { name: "Approve access" }),
   ).toBeDisabled();
-  const all = dialog.getByRole("button", { name: "Approve all access" });
-  await expect(all).toHaveAccessibleDescription(
-    /all current and future notebooks, plus AI writing tools and sharing links/,
-  );
-  await all.press("Space");
+  await dialog
+    .getByRole("combobox", { name: "Access", exact: true })
+    .selectOption("all");
+  expect(writes).toEqual([]);
+  await dialog
+    .getByRole("button", { name: "Approve access", exact: true })
+    .press("Space");
   await expect(dialog).toBeHidden();
   await expect(row).toContainText("All notebooks");
   expect(writes).toEqual([
@@ -432,13 +441,11 @@ test("browser approval identifies the exact OAuth client, preserves narrowed cho
   await expect(
     dialog.getByLabel("Delete notes", { exact: true }),
   ).toBeChecked();
-  await expect(
-    dialog.getByLabel("All current and future notebooks", { exact: true }),
-  ).toBeChecked();
+  const notebooks = dialog.getByRole("combobox", { name: "Notebooks" });
+  await expect(notebooks).toHaveText("All current and future notebooks");
   await dialog.getByLabel("Delete notes", { exact: true }).uncheck();
-  await dialog
-    .getByLabel("All current and future notebooks", { exact: true })
-    .uncheck();
+  await notebooks.click();
+  await page.getByRole("option", { name: "None", exact: true }).click();
   await dialog.getByLabel("Save and update notes", { exact: true }).uncheck();
   await dialog.getByLabel("Name", { exact: true }).press("Enter");
   await expect(dialog.getByRole("alert")).toContainText(
@@ -456,7 +463,7 @@ test("browser approval identifies the exact OAuth client, preserves narrowed cho
     .getByRole("status")
     .filter({ hasText: "Access approved" });
   await expect(status).toContainText("Access approved. Return to your chat");
-  await expect(status).toContainText("save and recall");
+  await expect(status).toContainText("retry Grove");
   expect(writes).toBe(2);
 });
 
@@ -492,9 +499,14 @@ test("new API keys select every permission and scope while existing connections 
     "Save and update notes",
     "Delete notes",
     "Personal notes",
-    "All current and future notebooks",
   ])
     await expect(key.getByLabel(name, { exact: true })).toBeChecked();
+  await expect(
+    key.getByRole("combobox", { name: "Notebooks", exact: true }),
+  ).toHaveText("All current and future notebooks");
+  await expect(
+    key.getByRole("switch", { name: "AI writing tools" }),
+  ).toHaveCount(0);
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Edit scope", exact: true }).click();
   const edit = page.getByRole("dialog", { name: "Connection access" });
@@ -503,7 +515,6 @@ test("new API keys select every permission and scope while existing connections 
     "Save and update notes",
     "Delete notes",
     "Personal notes",
-    "All current and future notebooks",
   ])
     await expect(edit.getByLabel(name, { exact: true })).not.toBeChecked();
 });
@@ -567,9 +578,9 @@ test("AI sentence permission is explicit and independent of note scope", async (
   await page.goto(`${base}/app/settings/connections`);
   await page.getByRole("button", { name: "Edit scope", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Connection access" });
-  await expect(dialog.getByLabel("Allow AI writing tools")).not.toBeChecked();
+  await expect(dialog.getByLabel("AI writing tools")).not.toBeChecked();
   await expect(dialog.getByLabel("Read notes", { exact: true })).toBeChecked();
-  await dialog.getByLabel("Allow AI writing tools").check();
+  await dialog.getByLabel("AI writing tools").check();
   await dialog
     .getByRole("button", { name: "Approve access", exact: true })
     .click();
@@ -577,7 +588,7 @@ test("AI sentence permission is explicit and independent of note scope", async (
   expect(saved?.writingEnabled).toBe(true);
   expect(saved?.capabilities).toEqual(["memory:read"]);
   await page.getByRole("button", { name: "Edit scope", exact: true }).click();
-  await expect(dialog.getByLabel("Allow AI writing tools")).toBeChecked();
+  await expect(dialog.getByLabel("AI writing tools")).toBeChecked();
 });
 
 test("stale approval preserves the review, blocks duplicate submissions and requires an explicit refresh", async ({
@@ -625,7 +636,7 @@ test("stale approval preserves the review, blocks duplicate submissions and requ
   await dialog.getByLabel("Name", { exact: true }).fill("My retained review");
   await dialog.getByLabel("Save and update notes", { exact: true }).uncheck();
   await dialog
-    .getByRole("button", { name: "Approve all access" })
+    .getByRole("button", { name: "Approve access", exact: true })
     .evaluate((button) => {
       (button as HTMLButtonElement).click();
       (button as HTMLButtonElement).click();
@@ -634,18 +645,12 @@ test("stale approval preserves the review, blocks duplicate submissions and requ
     dialog.getByRole("button", { name: "Saving…", exact: true }),
   ).toBeDisabled();
   await expect.poll(() => writes).toBe(1);
-  await expect(
-    dialog.getByRole("button", { name: "Approve all access" }),
-  ).toBeDisabled();
   await page.keyboard.press("Escape");
   await expect(dialog).toBeVisible();
   finish();
   await expect(dialog.getByRole("alert")).toContainText(
     "Access changed. Reopen Connections and review permissions.",
   );
-  await expect(
-    dialog.getByRole("button", { name: "Approve all access" }),
-  ).toBeDisabled();
   await expect(
     dialog.getByRole("button", { name: "Approve access" }),
   ).toBeDisabled();

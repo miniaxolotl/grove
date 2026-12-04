@@ -3,10 +3,10 @@ import AxeBuilder from "@axe-core/playwright";
 import type { ConnectAttempt } from "@lib/shared/contracts";
 import { catalogResponse } from "./fixtures/notebook-catalog";
 
-test("approval summary opens contextual access editors without granting access or losing narrowed choices", async ({
+test("permission shortcuts update the visible draft and submit only the chosen notebook", async ({
   page,
 }) => {
-  let approvals = 0;
+  const approvals: unknown[] = [];
   const projects = Array.from({ length: 205 }, (_, index) => ({
     id: `00000000-0000-4000-a000-${String(index + 1).padStart(12, "0")}`,
     name: `Field notebook ${index + 1}`,
@@ -15,7 +15,8 @@ test("approval summary opens contextual access editors without granting access o
   }));
   await page.route("**/api/grove/**", (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path.endsWith("/approve")) approvals++;
+    if (path.endsWith("/approve"))
+      approvals.push(route.request().postDataJSON());
     return route.fulfill({
       json: {
         success: true,
@@ -26,34 +27,49 @@ test("approval summary opens contextual access editors without granting access o
     });
   });
   await page.goto(`${base}/app/connect/${initial.id}`);
-  const summary = page.getByRole("region", {
-    name: "Permission summary",
+  const access = page.getByRole("combobox", { name: "Access", exact: true });
+  const notebooks = page.getByRole("combobox", {
+    name: "Notebooks",
     exact: true,
   });
-  expect(
-    (await summary
-      .getByRole("button", { name: "Edit actions", exact: true })
-      .boundingBox())!.height,
-  ).toBeGreaterThanOrEqual(44);
-  await summary
-    .getByRole("button", { name: "Edit actions", exact: true })
+  await expect(access).toHaveValue("all");
+  await page.getByRole("switch", { name: "Delete notes" }).uncheck();
+  await expect(access).toHaveValue("custom");
+  await expect(page.getByRole("switch", { name: "Share links" })).toBeChecked();
+  await notebooks.click();
+  await page
+    .getByRole("option", { name: "Choose multiple notebooks…" })
     .click();
-  const deleting = page.getByLabel("Delete notes", { exact: true });
-  await expect(page.getByLabel("Read notes", { exact: true })).toBeFocused();
-  await deleting.uncheck();
-  await summary
-    .getByRole("button", { name: "Edit notebooks", exact: true })
-    .click();
-  const all = page.getByLabel("All current and future notebooks", {
-    exact: true,
-  });
-  await expect(all).toBeFocused();
-  await all.uncheck();
+  await page.getByLabel("Field notebook 204", { exact: true }).check();
   await page.getByLabel("Field notebook 205", { exact: true }).check();
-  await expect(deleting).not.toBeChecked();
-  await expect(summary).toContainText("Read notes");
-  await expect(summary).not.toContainText("Delete notes");
-  expect(approvals).toBe(0);
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(notebooks).toContainText("2 selected notebooks");
+  await access.selectOption("write-notebook");
+  await expect(notebooks).toContainText("My project");
+  await notebooks.click();
+  await page
+    .getByRole("option", { name: "Field notebook 205", exact: true })
+    .click();
+  await access.selectOption("read-notebook");
+  await expect(notebooks).toContainText("Field notebook 205");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page
+    .locator(".connection-permissions")
+    .screenshot({ path: test.info().outputPath("one-notebook.png") });
+  expect(approvals).toEqual([]);
+  await page
+    .getByRole("button", { name: "Connect OpenCode", exact: true })
+    .click();
+  await expect.poll(() => approvals.length).toBe(1);
+  expect(approvals[0]).toMatchObject({
+    capabilities: ["memory:read"],
+    personal: false,
+    allProjects: false,
+    currentProject: false,
+    projectIds: [projects[204].id],
+    writingEnabled: false,
+    sharingEnabled: false,
+  });
 });
 
 const base = `http://127.0.0.1:${process.env.DASHBOARD_TEST_PORT || 3101}`;
@@ -61,6 +77,7 @@ const initial: ConnectAttempt = {
   id: "00000000-0000-4000-a000-000000000007",
   connectionId: "00000000-0000-4000-a000-000000000008",
   clientId: "client_example",
+  oauthPermissions: { writingEnabled: true, sharingEnabled: true },
   agent: "opencode",
   project: { name: "My project", identity: "git:github.com/example/project" },
   projectId: null,
@@ -133,15 +150,26 @@ test("browser setup asks for scoped approval without a Settings visit", async ({
   await expect(name).toHaveValue(connection.name);
   await name.fill("My writing browser");
   await expect(
-    page.getByLabel("Delete notes", { exact: true }),
-  ).not.toBeChecked();
+    page.getByRole("combobox", { name: "Access", exact: true }),
+  ).toHaveValue("all");
   await expect(
-    page.getByLabel("All current and future notebooks"),
-  ).not.toBeChecked();
-  await expect(page.getByLabel("Allow AI writing tools")).not.toBeChecked();
-  expect(requests).toBe(0);
+    page.getByRole("switch", { name: "AI writing tools" }),
+  ).toBeChecked();
+  await expect(page.getByRole("switch", { name: "Share links" })).toBeChecked();
+  await page
+    .locator(".connection-permissions")
+    .screenshot({ path: test.info().outputPath("all-access.png") });
+  await page
+    .getByRole("combobox", { name: "Access", exact: true })
+    .selectOption("read-notebook");
+  await expect(page.getByRole("combobox", { name: "Notebooks" })).toBeFocused();
+  await expect(page.getByText("No notebooks available.")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Approve access" }),
+  ).toBeDisabled();
+  await page.getByRole("switch", { name: "Personal notes" }).check();
   const save = page.getByLabel("Save and update notes", { exact: true });
-  await save.uncheck();
+  expect(requests).toBe(0);
   const approve = page.getByRole("button", { name: "Approve access" });
   await approve.click();
   await expect(page.getByRole("alert")).toContainText("Approval not confirmed");
@@ -253,11 +281,12 @@ test("contextual approval starts with every permission selected, preserves narro
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Connect OpenCode.",
   );
-  await expect(page.getByLabel("Unfiled notes", { exact: true })).toBeChecked();
-  await expect(page.getByLabel("This notebook: My project")).toBeChecked();
-  await expect(page.getByLabel("Permission summary")).toHaveText(
-    /Read notesSave and update notesDelete notesAll current and future notebooks/,
-  );
+  await expect(
+    page.getByLabel("Personal notes", { exact: true }),
+  ).toBeChecked();
+  await expect(
+    page.getByRole("combobox", { name: "Notebooks", exact: true }),
+  ).toHaveText("All current and future notebooks");
   for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     expect(
@@ -273,16 +302,10 @@ test("contextual approval starts with every permission selected, preserves narro
       ).violations,
     ).toEqual([]);
   }
-  await page.getByText("Customize access", { exact: true }).click();
-  await expect(page.getByLabel("Delete notes", { exact: true })).toBeChecked();
-  await expect(
-    page.getByLabel("All current and future notebooks", { exact: true }),
-  ).toBeChecked();
-  await page.getByLabel("Delete notes", { exact: true }).uncheck();
   await page
-    .getByLabel("All current and future notebooks", { exact: true })
-    .uncheck();
-  await page.getByLabel("Save and update notes", { exact: true }).uncheck();
+    .getByRole("combobox", { name: "Access", exact: true })
+    .selectOption("read-notebook");
+  await page.getByRole("switch", { name: "Personal notes" }).check();
   await page
     .getByRole("button", { name: "Connect OpenCode", exact: true })
     .click();
@@ -391,16 +414,20 @@ test("optional projects failure leaves compact approval usable and retries prese
     page.getByText("Use the same Grove account", { exact: false }),
   ).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("approval-320.png") });
-  await page.getByLabel("Unfiled notes", { exact: true }).uncheck();
-  await page.getByText("Customize access", { exact: true }).click();
+  await page.getByLabel("Personal notes", { exact: true }).uncheck();
+  await page
+    .getByRole("combobox", { name: "Access", exact: true })
+    .selectOption("read-notebook");
   await expect(page.getByRole("alert")).toContainText(
-    "Other notebooks couldn’t load",
+    "Notebooks couldn’t load",
   );
   fail = false;
-  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Retry notebooks", exact: true })
+    .click();
   await expect(page.getByRole("alert")).toHaveCount(0);
   await expect(
-    page.getByLabel("Unfiled notes", { exact: true }),
+    page.getByLabel("Personal notes", { exact: true }),
   ).not.toBeChecked();
 });
 
@@ -433,13 +460,13 @@ test("a stale tab recovers server state instead of inventing expiration", async 
     });
   });
   await page.goto(`${base}/app/connect/${initial.id}`);
-  await page.getByLabel("Unfiled notes", { exact: true }).uncheck();
+  await page.getByLabel("Personal notes", { exact: true }).uncheck();
   await expect(page.getByRole("status")).toContainText("Reconnecting to Grove");
   await expect(
     page.getByRole("heading", { name: "Connection expired." }),
   ).toHaveCount(0);
   await expect(
-    page.getByLabel("Unfiled notes", { exact: true }),
+    page.getByLabel("Personal notes", { exact: true }),
   ).not.toBeChecked();
   approved = true;
   await expect(
@@ -472,5 +499,7 @@ test("Connections resumes the contextual approval instead of editing its grant",
   await page.goto(`${base}/app/connections`);
   await page.getByRole("link", { name: "Continue setup", exact: true }).click();
   await expect(page).toHaveURL(`${base}/app/connect/${initial.id}`);
-  await expect(page.getByLabel("This notebook: My project")).toBeChecked();
+  await expect(
+    page.getByText("This repository: My project", { exact: false }),
+  ).toBeVisible();
 });
