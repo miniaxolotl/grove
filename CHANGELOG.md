@@ -1,5 +1,15 @@
 # Changelog
 
+## [1.12.1](https://github.com/miniaxolotl/grove/compare/v1.12.0...v1.12.1) (2026-12-04)
+
+
+### Bug Fixes
+
+* **ai:** fence routed sends and preserve native capture bounds ([#395](https://github.com/miniaxolotl/grove/issues/395)) ([1cc7686](https://github.com/miniaxolotl/grove/commit/1cc768631de2cab10e232e8390c62d583024c7fd))
+* **release:** admit protected development source releases ([#400](https://github.com/miniaxolotl/grove/issues/400)) ([35c04db](https://github.com/miniaxolotl/grove/commit/35c04db44a1d5cd034ca2116520bf7b50dd61fb4))
+* **release:** close checker admission and deployment state gaps ([#399](https://github.com/miniaxolotl/grove/issues/399)) ([bb69d74](https://github.com/miniaxolotl/grove/commit/bb69d74705315c4faa11508435c97f39706e0133))
+* **release:** fence source admission and asset writes ([#396](https://github.com/miniaxolotl/grove/issues/396)) ([0b2779d](https://github.com/miniaxolotl/grove/commit/0b2779d0d782084ee2b706bcc757ac4d34300a6d))
+
 ## [1.12.0](https://github.com/miniaxolotl/grove/compare/v1.11.43...v1.12.0) (2026-12-02)
 
 
