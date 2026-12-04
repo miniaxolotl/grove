@@ -1,5 +1,31 @@
 # Webapp writing checks
 
+## Languages and regions — 30 November 2026
+
+| ![German Switzerland writing settings on desktop](regions-settings-1440.png) | ![Paired selectors at 390px with a dark system preference](regions-settings-390.png) | ![Stacked regional controls at 320px](regions-settings-320.png) | ![French Canada guest checker flags the typo but accepts GitHub and Shopify](regions-guest-french-1440.png) |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+
+Local production build `GmneCvy2VoveSehiWLy21` on
+`feat/writing-languages-regions`, with the source and captures committed together.
+Includes the merged product-copy cleanup; earlier pre-integration captures were
+replaced after review. Playwright Chromium, synthetic workspace HTTP responses
+and real bundled workers.
+Viewports: 1440, 390 and 320 × 1000; settings/form crops, not complete pages.
+Grove's webapp currently keeps its light interface even with the tested dark
+system preference; this is not a dark-theme screenshot. The narrow settings page
+scrolls to later controls. No horizontal overflow was observed at these widths.
+
+`writing-locales.spec.ts` verifies remembered regions, independent language words,
+cross-tab opt-outs, blocked-persistence feedback and manual guest checks without
+changing the draft. `enhanced-writing.spec.ts` separately exercises a French
+grammar-only request, the selected locale, agreement explanation, Apply and Undo.
+The guest fixture has one spelling issue; it does not imply French grammar passed.
+
+This is local component/browser evidence, not hosted authentication, physical-device,
+screen-reader or broad linguistic-quality acceptance. The
+[regional qualification](../../../development/writing-regions-2026-11-30.md) records
+engine/runtime coverage and remaining limits. Historical captures below are unchanged.
+
 ## Toolbar review — 26 November 2026
 
 | ![Desktop editor toolbar with spelling and grammar count and restored keyboard focus](toolbar-1440.png) | ![Short phone editor keeps modes and touch actions in two stable rows](toolbar-320.png) | ![Mobile issue list with context and exact or similar corrections](toolbar-review-390.png) | ![Short-screen review scrolls without shrinking its controls](toolbar-review-320.png) |

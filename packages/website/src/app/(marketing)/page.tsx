@@ -57,19 +57,12 @@ export default async function HomePage() {
           <h2 id="for-developers">Get started</h2>
           <div>
             <h3>Write without an account</h3>
-            <p>
-              Paste a paragraph to check spelling and grammar on your device.
-            </p>
             <Link href="/writing" className={styles.link}>
               Try writing checks
             </Link>
           </div>
           <div>
             <h3>Use Grove in other tools</h3>
-            <p>
-              Save a page from your browser or give an AI client access to your
-              notebook.
-            </p>
             <div className={styles.links}>
               <Link href="/install#browser-extension" className={styles.link}>
                 Browser extension setup

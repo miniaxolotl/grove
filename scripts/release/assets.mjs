@@ -174,12 +174,10 @@ async function verifyExisting(existing, wanted, download) {
   );
 }
 
-export async function publishAssets({
+export async function preflightAssets({
   version,
   assets,
   readRelease,
-  upload,
-  updateBody,
   assertCurrent,
   downloadExisting,
 }) {
@@ -197,10 +195,31 @@ export async function publishAssets({
     const existing = existingAsset(initial, asset.name);
     if (existing) await verifyExisting(existing, asset, downloadExisting);
   }
+  await assertCurrent();
+}
+
+export async function publishAssets({
+  version,
+  assets,
+  readRelease,
+  upload,
+  updateBody,
+  assertCurrent,
+  downloadExisting,
+}) {
+  const section = downloadsSection({ version, assets });
+  await preflightAssets({
+    version,
+    assets,
+    readRelease,
+    assertCurrent,
+    downloadExisting,
+  });
   for (const asset of assets) {
     await assertCurrent();
     let existing = existingAsset(await readRelease(), asset.name);
     if (!existing) {
+      await assertCurrent();
       let failure;
       try {
         await upload(asset);
@@ -230,6 +249,7 @@ export async function publishAssets({
       "Release notes update not confirmed",
     );
   }
+  await assertCurrent();
 }
 
 export function assertCoordinatedBrowserSource(previous, candidate) {
@@ -290,8 +310,8 @@ async function main() {
     JSON.parse(git(["show", `${prior}:${manifestPath}`])),
     candidateManifest,
   );
-  if (process.argv[2] === "preflight") return;
-  assert.equal(process.argv.length, 2);
+  const preflight = process.argv[2] === "preflight";
+  assert(preflight ? process.argv.length === 3 : process.argv.length === 2);
   const files = Object.fromEntries(
     await Promise.all(
       [
@@ -337,6 +357,26 @@ async function main() {
     }
     return { ...release, assets: all };
   };
+  const downloadExisting = (asset) =>
+    command(
+      [
+        "api",
+        `repos/${repository}/releases/assets/${asset.id}`,
+        "-H",
+        "Accept: application/octet-stream",
+      ],
+      { encoding: null },
+    );
+  if (preflight) {
+    await preflightAssets({
+      version,
+      assets,
+      readRelease,
+      assertCurrent: guard,
+      downloadExisting,
+    });
+    return;
+  }
   const directory = await mkdtemp(
     join(process.env.CI ? tmpdir() : "/tmp/opencode", "grove-release-assets-"),
   );
@@ -357,16 +397,7 @@ async function main() {
           "--repo",
           repository,
         ]),
-      downloadExisting: (asset) =>
-        command(
-          [
-            "api",
-            `repos/${repository}/releases/assets/${asset.id}`,
-            "-H",
-            "Accept: application/octet-stream",
-          ],
-          { encoding: null },
-        ),
+      downloadExisting,
       updateBody: async (body, { expectedBody }) => {
         const release = await readRelease();
         assert.equal(
@@ -374,6 +405,7 @@ async function main() {
           expectedBody,
           "Release notes changed concurrently; retry without overwriting owner edits",
         );
+        guard();
         command(
           [
             "api",

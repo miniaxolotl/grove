@@ -10,7 +10,7 @@ test("checks a guest draft typed before the page becomes interactive", async ({
     await scripts.promise;
     await route.continue();
   });
-  const input = page.getByRole("textbox", { name: "English text" });
+  const input = page.getByRole("textbox", { name: "Text to check" });
   const draft = "The notebook is ready.";
   try {
     await page.goto("/writing", { waitUntil: "commit" });

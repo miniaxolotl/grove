@@ -7,6 +7,8 @@ import java.io.FilterOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.net.URI;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
@@ -15,6 +17,9 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.SynchronousQueue;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.Executors;
+import org.languagetool.GroveSelectedRules;
+import java.util.List;
 
 /** Keep LT's own check handler and engine; constrain its private HTTP listener. */
 public final class GroveServer extends HTTPServer {
@@ -84,6 +89,9 @@ public final class GroveServer extends HTTPServer {
 
   public static void main(String[] args) {
     try {
+      // Keep preparation inside the existing 180s start period + failure grace
+      // (240s outer health window), including the initial English recovery.
+      long startupDeadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(220);
       HTTPServerConfig config = new HTTPServerConfig(new String[]{"--port", "8081", "--config", "server.properties", "--notLogIP"});
       DatabaseAccess.init(config);
       GroveServer lt = new GroveServer(config);
@@ -111,6 +119,43 @@ public final class GroveServer extends HTTPServer {
         if (attempt < 2) Thread.sleep(250);
       }
       if (!healthy) throw new IllegalStateException("English startup check failed");
+      var preparation = Executors.newSingleThreadExecutor();
+      try {
+        var warm = preparation.submit(() -> {
+          try {
+            for (String locale : List.of("en-US", "en-CA", "en-GB", "en-AU", "en-NZ", "en-ZA", "fr-FR", "fr-CA", "fr-BE", "fr-CH", "de-DE", "de-AT", "de-CH")) GroveSelectedRules.prepare(locale);
+          } catch (IOException e) { throw new IllegalStateException("Regional preparation failed"); }
+        });
+        warm.get(Math.max(1, startupDeadline - System.nanoTime()), TimeUnit.NANOSECONDS);
+      } finally { preparation.shutdownNow(); }
+      long deadline = startupDeadline;
+      for (String locale : List.of("en-US", "en-CA", "en-GB", "en-AU", "en-NZ", "en-ZA", "fr-FR", "fr-CA", "fr-BE", "fr-CH", "de-DE", "de-AT", "de-CH")) {
+        boolean french = locale.startsWith("fr-");
+        boolean german = locale.startsWith("de-");
+        String spelling = french ? "FR_SPELLING_RULE" : german ? (locale.equals("de-CH") ? "SWISS_GERMAN_SPELLER_RULE" : locale.equals("de-AT") ? "AUSTRIAN_GERMAN_SPELLER_RULE" : "GERMAN_SPELLER_RULE") : "MORFOLOGIK_RULE_" + locale.replace('-', '_').toUpperCase(java.util.Locale.ROOT);
+        String rules = spelling + (french ? ",ILS_ONT" : german ? ",DE_AGREEMENT" : ",YOUR_YOU_2,WHO_S_NN_VB,ITS_TO_IT_S,IT_IS,FEWER_LESS,BETWEEN_YOU_AND_I");
+        String text = french ? "L’ordinnateur est prêt. Il sont heureux." : german ? "Der Computter ist bereit. Das ist ein gute Idee." : "The coluor is wrong.";
+        String expected = french ? "ordinateur" : german ? "Computer" : locale.equals("en-US") ? "color" : "colour";
+        boolean prepared = false;
+        for (int attempt = 0; attempt < 3 && System.nanoTime() < deadline; attempt++) {
+          try {
+            HttpRequest warm = HttpRequest.newBuilder(URI.create("http://127.0.0.1:8081/v2/check"))
+              .timeout(Duration.ofSeconds(Math.max(1, Math.min(45, TimeUnit.NANOSECONDS.toSeconds(deadline - System.nanoTime())))))
+              .header("Content-Type", "application/x-www-form-urlencoded")
+              .POST(HttpRequest.BodyPublishers.ofString("language=" + locale + "&enabledOnly=true&enabledRules=" + rules + "&text=" + URLEncoder.encode(text, StandardCharsets.UTF_8))).build();
+            var response = client.send(warm, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() == 200) {
+              for (JsonNode match : new ObjectMapper().readTree(response.body()).path("matches")) {
+                if (match.path("rule").path("id").asText().equals(spelling)) {
+                  for (JsonNode replacement : match.path("replacements")) if (replacement.path("value").asText().equals(expected)) prepared = true;
+                }
+              }
+            }
+            if (prepared) break;
+          } catch (IOException e) { /* Synthetic startup failures never log payloads. */ }
+        }
+        if (!prepared) throw new IllegalStateException("Regional startup check failed");
+      }
       lt.ready = true;
     } catch (Exception e) {
       System.exit(1);

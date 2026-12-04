@@ -59,6 +59,7 @@ import { IconButton } from "./ui/button";
 import { ActionMenu } from "./ui/action-menu";
 import { InspectorDialog } from "./ui/inspector-dialog";
 import { RecordingControl } from "./recording-control";
+import { errorMessage } from "@/lib/dashboard-api";
 import { ReadAloud } from "./speech-controls";
 import {
   noteOutline as noteHeadings,
@@ -236,10 +237,12 @@ export function MarkdownEditor({
       const markdown = await upload(file, controller.signal);
       if (controller.signal.aborted || !view.current) return;
       const editor = view.current;
-      if (editor.state.doc.length + markdown.length + 2 > NOTE_CONTENT_MAX)
-        throw new Error(
+      if (editor.state.doc.length + markdown.length + 2 > NOTE_CONTENT_MAX) {
+        setUploadError(
           "The image uploaded, but the note is full. Shorten it and retry to insert the image.",
         );
+        return;
+      }
       editor.dispatch({
         changes: {
           from: Math.min(
@@ -254,9 +257,7 @@ export function MarkdownEditor({
       setRetryFile(null);
     } catch (error) {
       if (!controller.signal.aborted)
-        setUploadError(
-          error instanceof Error ? error.message : "Image upload failed.",
-        );
+        setUploadError(errorMessage(error, "Upload not confirmed. Try again."));
     } finally {
       if (uploadWork.current === controller) {
         uploadWork.current = null;
@@ -779,7 +780,7 @@ export function MarkdownEditor({
         >
           <SpellCheck size={17} />
           <span className="editor-proofing-count" aria-hidden="true">
-            {proofing.issues.length || ""}
+            {proofing.issues.length > 99 ? "99+" : proofing.issues.length || ""}
           </span>
         </IconButton>
         <input

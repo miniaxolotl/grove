@@ -44,6 +44,9 @@ place the cursor inside it to edit its destination, caption or **Follow the link
 title** choice. Apply is one isolated local Undo step; Cancel/Escape changes no
 source. Validation errors retain the inputs. A changed editor/source/version or
 read-only state requires reopening the dialog rather than applying stale offsets.
+The dialog labels its fields **Link** and **Link text**. It accepts web, email,
+Grove and section links; Markdown exports and shared readers keep readable
+fallback text rather than resolved private titles.
 
 Ordinary note/notebook ID links keep their original destination, revision query
 and section fragment. Explicit Markdown captions stay literal. The optional title
@@ -72,7 +75,8 @@ API leaves the ordinary link usable with unavailable-preview feedback.
 
 Verify with `internal-links.test.ts` and `internal-link-previews.test.ts` against
 real non-owner PostgreSQL roles, plus website `internal-links.spec.ts`,
-`link-editor.spec.ts`, `cache.spec.ts` and `sharing.spec.ts`. Cover held/denied/
+`link-editor.spec.ts`, `sharing.spec.ts` and the browser-free
+`tests/unit/cache.test.ts` contract checks. Cover held/denied/
 expired reads, literal versus title-following captions, private/public separation,
 source changes during editing, Undo and keyboard/focus at desktop/390/short-320.
 The [gallery](design/screenshots/structured-documents/README.md#internal-links--26-november-2026)

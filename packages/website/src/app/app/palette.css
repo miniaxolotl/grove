@@ -62,12 +62,10 @@
   height: 44px;
   font-size: 16px;
 }
-.palette-search button,
-.palette-heading > .app-icon {
+.palette-search .app-search-clear-label {
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 36px;
+  min-height: var(--icon-control-size);
   border-radius: 6px;
   color: var(--color-muted);
 }
@@ -75,7 +73,7 @@
   color: var(--color-forest);
   background: var(--color-sage);
 }
-.palette-search button {
+.palette-search .app-search-clear-label {
   width: auto;
   padding-inline: 8px;
   font-size: 12px;
@@ -428,7 +426,7 @@
   .palette-option {
     min-height: 44px;
   }
-  .palette-search button,
+  .palette-search .app-search-clear-label,
   .palette-heading > .app-icon {
     width: 44px;
     height: 44px;

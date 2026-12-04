@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { englishMessages, type WritingIssue } from "./core.ts";
+import {
+  writingMessage,
+  type WritingIssue,
+  type WritingLocale,
+} from "./core.ts";
 
 export type ReviewState = {
   editorId: string;
@@ -9,6 +13,8 @@ export type ReviewState = {
   canApply: boolean;
   spelling: boolean;
   grammar: boolean;
+  spellingOnly?: boolean;
+  locale?: WritingLocale | null;
   issues: (WritingIssue & { before?: string; after?: string })[];
   feedback?: string;
   site?: string;
@@ -32,7 +38,8 @@ export function reviewSummary(state: ReviewState) {
   if (state.phase === "failed") return "Check failed";
   if (state.phase !== "ready") return "Check writing";
   if (!state.complete && !state.issues.length) return "Partly checked";
-  if (!state.issues.length) return "No issues found";
+  if (!state.issues.length)
+    return state.spellingOnly ? "No spelling issues found" : "No issues found";
   return `${state.issues.length}${state.complete ? "" : "+"} issue${state.issues.length === 1 ? "" : "s"}`;
 }
 export const reviewStyle = `
@@ -214,14 +221,20 @@ export class WritingReview {
     this.summaryText = !state
       ? "Select a supported field on the page to review its writing."
       : state.phase === "ready"
-        ? `${spelling} spelling, ${grammar} grammar${!state.spelling ? "; spelling off" : ""}${!state.grammar ? "; grammar off" : ""}${!state.complete ? ". Checked part of this field; more text is unchecked." : ""}`
+        ? [
+            !state.spelling ? "Spelling off." : "",
+            !state.grammar ? "Grammar off." : "",
+            !state.complete ? "Partly checked. More text is unchecked." : "",
+          ]
+            .filter(Boolean)
+            .join(" ")
         : state.phase === "paused"
           ? "Checks are paused only in this field."
           : state.phase === "failed"
-            ? "Writing check failed. Try again."
+            ? ""
             : state.phase === "disabled"
               ? "Enable spelling or grammar in Writing settings."
-              : "Ready to check this field.";
+              : "";
     this.toggle.checked = !!state && state.phase !== "paused";
     this.toggle.disabled = !state || state.phase === "disabled";
     this.checkButton.disabled =
@@ -380,7 +393,10 @@ export class WritingReview {
       }
       const explanation = document.createElement("p");
       explanation.className = "issue-explanation";
-      explanation.textContent = englishMessages[issue.message];
+      explanation.textContent = writingMessage(
+        issue.message,
+        state?.locale ?? "en-US",
+      );
       const actions = document.createElement("div");
       actions.className = "issue-actions";
       actions.append(
@@ -438,7 +454,9 @@ export class WritingReview {
           : state.phase === "ready"
             ? state.complete
               ? this.filter === "all"
-                ? "No issues found."
+                ? state.spellingOnly
+                  ? "No on-device spelling issues found. Grammar is checked separately."
+                  : "No issues found."
                 : `No ${this.filter} issues.`
               : "No issues in the checked portion. More text is unchecked."
             : state.phase === "paused"

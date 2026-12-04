@@ -86,6 +86,25 @@ try:
                 raise RuntimeError("Timed out: " + expression + "; UI=" + str(script('return {notice:document.getElementById("notice")?.textContent,current:document.querySelector("[aria-current=page]")?.textContent,workspace:document.getElementById("workspace")?.hidden,search:document.querySelector("[data-nav=search]")?.disabled};')))
             time.sleep(.1)
 
+    def click_current(expression):
+        # Firefox can reject an element while serializing its WebDriver handle
+        # if the review finishes updating. Re-locate only that stale target;
+        # retain a real native click and the existing bounded wait.
+        end = time.monotonic() + 10
+        while True:
+            try:
+                element = script(expression)
+                if element:
+                    call("WebDriver:ElementClick", {"id": element["element-6066-11e4-a52e-4f735466cecf"]})
+                    return
+            except RuntimeError as error:
+                detail = error.args[0] if error.args else None
+                if not isinstance(detail, dict) or detail.get("error") != "stale element reference":
+                    raise
+            if time.monotonic() > end:
+                raise RuntimeError("Timed out locating a current native click target")
+            time.sleep(.1)
+
     session = call("WebDriver:NewSession", {"capabilities": {"alwaysMatch": {}}})
     addon = call("Addon:Install", {
         "path": os.path.abspath("packages/browser-extension/dist/grove-firefox.zip"),
@@ -198,7 +217,42 @@ try:
     call("Marionette:SetContext", {"value": "chrome"})
     sidebar = script("return {open:window.SidebarController.isOpen,id:window.SidebarController.currentID};")
     assert sidebar == {"open": True, "id": "grove_usegrove_cloud-sidebar-action"}, sidebar
-    print("PASS Firefox", session["capabilities"]["browserVersion"], "temporary install, offline Harper, separate enhanced consent, bounded manual paragraph and rendered correction, native sidebar, capture/search/reader (synthetic HTTP/auth)")
+    call("Marionette:SetContext", {"value": "chrome"})
+    script("Services.io.offline = true;")
+    call("Marionette:SetContext", {"value": "content"})
+    for locale, text, expected in [
+        ("en-US", "The coluor is wrong.", "color"),
+        ("en-CA", "The coluor is wrong.", "colour"),
+        ("en-GB", "The coluor is wrong.", "colour"),
+        ("en-AU", "The coluor is wrong.", "colour"),
+        ("en-NZ", "The coluor is wrong.", "colour"),
+        ("en-ZA", "The coluor is wrong.", "colour"),
+        ("fr-FR", "L’ordinnateur est prêt.", "ordinateur"),
+        ("fr-CA", "L’ordinnateur est prêt.", "ordinateur"),
+        ("fr-BE", "L’ordinnateur est prêt.", "ordinateur"),
+        ("fr-CH", "L’ordinnateur est prêt.", "ordinateur"),
+        ("de-DE", "Der Computter ist bereit.", "Computer"),
+        ("de-AT", "Der Computter ist bereit.", "Computer"),
+        ("de-CH", "Die Straße ist breit.", "Strasse"),
+    ]:
+        script('document.querySelector("[data-nav=settings]").click();')
+        language = locale[:2]
+        script('const input=document.getElementById("writing-language");input.value=' + json.dumps(language) + ';input.dispatchEvent(new Event("change",{bubbles:true}));')
+        wait_for('document.getElementById("writing-language").value===' + json.dumps(language))
+        wait_for('Array.from(document.getElementById("writing-region").options).some(option=>option.value===' + json.dumps(locale) + ')')
+        script('const input=document.getElementById("writing-region");input.value=' + json.dumps(locale) + ';input.dispatchEvent(new Event("change",{bubbles:true}));')
+        wait_for('document.getElementById("writing-locale-label").textContent.includes(' + json.dumps({"en": "English", "fr": "French", "de": "German"}[language]) + ')')
+        if language != "en":
+            assert script('return document.getElementById("writing-ai-rewrites").disabled;') is True
+        script('document.querySelector("[data-nav=capture]").click();const note=document.getElementById("note");note.focus();note.value=' + json.dumps(text) + ';note.dispatchEvent(new Event("input",{bubbles:true}));')
+        original = "coluor" if language == "en" else "ordinnateur" if language == "fr" else "Straße" if locale == "de-CH" else "Computter"
+        wait_for('Array.from(document.querySelectorAll("[data-grove-writing-ui]")).some(host=>Array.from(host.shadowRoot?.querySelectorAll("mark.spelling")??[]).some(mark=>mark.textContent===' + json.dumps(original) + '))')
+        element = call("WebDriver:FindElement", {"using": "css selector", "value": "#writing-review"})
+        call("WebDriver:ElementClick", {"id": element["value"]["element-6066-11e4-a52e-4f735466cecf"]})
+        wait_for('Array.from(document.querySelectorAll("[data-grove-writing-ui]")).some(host=>Array.from(host.shadowRoot?.querySelectorAll(".issue-label")??[]).some(label=>label.dataset.original===' + json.dumps(original) + '))')
+        click_current('for(const host of document.querySelectorAll("[data-grove-writing-ui]")){const row=Array.from(host.shadowRoot?.querySelectorAll(".issue-label")??[]).find(label=>label.dataset.original===' + json.dumps(original) + ');if(row)return row;}')
+        wait_for('Array.from(document.querySelectorAll("[data-grove-writing-ui]")).some(host=>host.shadowRoot?.textContent.includes(' + json.dumps(expected) + '))')
+    print("PASS Firefox", session["capabilities"]["browserVersion"], "temporary install, 13 offline regional spelling choices, separate enhanced consent, bounded manual paragraph, native sidebar, capture/search/reader (synthetic HTTP/auth)")
     call("Marionette:Quit", {"flags": ["eAttemptQuit"]})
 finally:
     try:

@@ -68,6 +68,14 @@ async function forward(
     /^(?:import-batches|import-batches\/[0-9a-f-]+(?:\/(?:prepare|confirm|cancel|suggest|placement|conversation|notes\/[0-9a-f-]+))?)$/.test(
       path,
     );
+  const importSuggestionRoute =
+    request.method === "GET"
+      ? /^import-suggestions\/[0-9a-f-]+$/.test(path)
+      : request.method === "POST" &&
+        /^import-suggestions\/[0-9a-f-]+\/cancel$/.test(path);
+  const conversationCancelRoute =
+    request.method === "POST" &&
+    /^conversations\/[0-9a-f-]+\/turns\/[0-9a-f-]+\/cancel$/.test(path);
   const chatDocumentFile =
     /^conversations\/[0-9a-f-]+\/documents\/[0-9a-f-]+(?:\/original)?$/.test(
       path,
@@ -91,6 +99,8 @@ async function forward(
     !chatDocumentRoute &&
     !noteDocumentRoute &&
     !importRoute &&
+    !importSuggestionRoute &&
+    !conversationCancelRoute &&
     !billing &&
     !admin &&
     !proofing &&
@@ -104,7 +114,7 @@ async function forward(
     !/^memories\/[0-9a-f-]+\/(?:edit|organize)$/.test(path) &&
     !/^(ask-tools|conversations\/[0-9a-f-]+\/tools)$/.test(path) &&
     path !== "conversations/search" &&
-    !/^files\/(?:search|storage|locations)$/.test(path) &&
+    !/^files\/(?:search|storage|locations|preview)$/.test(path) &&
     !/^(projects\/(?:catalog|[0-9a-f-]+\/organize)|assistance(?:\/[0-9a-f-]+(?:\/(?:apply|undo|review))?)?|notebook-visits|exports|imports|tasks(?:\/[0-9a-f-]+(?:\/(?:cancel|retry|download))?)?)$/.test(
       path,
     )

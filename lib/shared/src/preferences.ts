@@ -1,4 +1,32 @@
 /** Dependency-free account preferences shared by the API, worker and website. */
+export enum AiPreferenceGroup {
+  Organization = "organization",
+  Relationships = "relationships",
+  Summaries = "summaries",
+  Ask = "ask",
+  Agents = "agents",
+  Speech = "speech",
+}
+
+type GroupBehavior = {
+  initiallyOpen: boolean;
+  voicePreference: boolean;
+  permissionHelp: boolean;
+};
+const ordinaryGroup: GroupBehavior = {
+  initiallyOpen: false,
+  voicePreference: false,
+  permissionHelp: false,
+};
+export const preferenceGroupBehavior = {
+  [AiPreferenceGroup.Organization]: ordinaryGroup,
+  [AiPreferenceGroup.Relationships]: ordinaryGroup,
+  [AiPreferenceGroup.Summaries]: ordinaryGroup,
+  [AiPreferenceGroup.Ask]: { ...ordinaryGroup, initiallyOpen: true },
+  [AiPreferenceGroup.Agents]: { ...ordinaryGroup, permissionHelp: true },
+  [AiPreferenceGroup.Speech]: { ...ordinaryGroup, voicePreference: true },
+} as const satisfies Record<AiPreferenceGroup, GroupBehavior>;
+
 export const organizationPreferences = [
   "titlesTagsEnabled",
   "classificationEnabled",

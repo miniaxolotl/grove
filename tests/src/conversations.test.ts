@@ -45,6 +45,13 @@ before(async () => {
   };
   admin = createDatabase(target(url));
   await admin.migrate.latest();
+  // A retained prior-month ledger must not define this month's test allowance.
+  await admin("research_global_usage").insert({
+    month: admin.raw(
+      "(date_trunc('month',now() AT TIME ZONE 'UTC')-interval '1 month')::date",
+    ),
+    microdollars: 0,
+  });
   db = createDatabase(target(process.env.TEST_DATABASE_URL!));
   workerDb = createDatabase(target(process.env.TEST_WORKER_DATABASE_URL!));
 });
@@ -60,6 +67,536 @@ const deferred = () => {
   });
   return { promise, resolve };
 };
+
+test("durable turn acceptance commits one position and opaque work before any planner or answer send", async () => {
+  const { ConversationJobs, conversationHandlers } =
+    await import("../../lib/memory/src/conversation-jobs.ts");
+  const { runTask } = await import("../../lib/memory/src/task-runner.ts");
+  const f = await fixture();
+  await f.save("Garden seeds need water.");
+  const chat = await f.create();
+  const input = turn("Find garden notes");
+  const jobs = new ConversationJobs(f.service);
+  const accepted = await jobs.request(f.principal, chat.id, input);
+  assert.equal(accepted.version, 1);
+  assert.equal(accepted.turns[0].status, "pending");
+  assert.equal(accepted.turns[0].work?.status, "queued");
+  assert.equal(f.behavior.calls.length, 0);
+  assert.deepEqual(
+    (await admin("background_tasks").where({ id: input.id }).first()).payload,
+    { commandId: input.id },
+  );
+  assert(
+    !JSON.stringify(
+      await admin("conversation_commands").where({ id: input.id }).first(),
+    ).includes(input.query),
+  );
+  assert.equal((await jobs.request(f.principal, chat.id, input)).version, 1);
+  const worker = new MemoryService(
+    workerDb,
+    f.service.cursorSecret,
+    undefined,
+    f.service.providers,
+  );
+  await runTask(workerDb, conversationHandlers(worker), { id: input.id });
+  const result = await f.service.conversations.get(f.principal, chat.id);
+  assert.equal(result.version, 1);
+  assert.equal(result.turns[0].status, "ready");
+  assert.equal(result.turns[0].work?.status, "completed");
+  assert.equal(f.behavior.calls.length, 2);
+  assert.equal(
+    (await jobs.request(f.principal, chat.id, input)).turns[0].status,
+    "ready",
+  );
+  await runTask(workerDb, conversationHandlers(worker), { id: input.id });
+  assert.equal(f.behavior.calls.length, 2);
+});
+
+test("durable Ask effort survives acceptance and worker replay for both stages", async () => {
+  const { ConversationJobs, conversationHandlers } =
+    await import("../../lib/memory/src/conversation-jobs.ts");
+  const f = await fixture();
+  await f.save("Garden seeds need water.");
+  for (const effort of ["quick", "thorough"] as const) {
+    const chat = await f.create();
+    const input = { ...turn("Find garden notes"), effort };
+    const jobs = new ConversationJobs(f.service);
+    const accepted = await jobs.request(f.principal, chat.id, input);
+    assert.equal(accepted.turns[0].effort, effort);
+    await assert.rejects(
+      jobs.request(f.principal, chat.id, { ...input, effort: "balanced" }),
+      (e: unknown) => (e as { code: string }).code === "conversation_changed",
+    );
+    const before = f.behavior.calls.length;
+    const worker = new MemoryService(
+      workerDb,
+      f.service.cursorSecret,
+      undefined,
+      f.service.providers,
+    );
+    await runTask(workerDb, conversationHandlers(worker), { id: input.id });
+    const result = await f.service.conversations.get(f.principal, chat.id);
+    assert.equal(result.turns[0].effort, effort);
+    assert.equal(result.turns[0].status, "ready");
+    assert.deepEqual(
+      f.behavior.calls.slice(before).map((call) => call.effort),
+      [effort, effort],
+    );
+    await jobs.request(f.principal, chat.id, input);
+    assert.equal(f.behavior.calls.length, before + 2);
+  }
+});
+
+test("durable turn cancellation and preference cutovers cannot revive queued work", async () => {
+  const { ConversationJobs, conversationHandlers } =
+    await import("../../lib/memory/src/conversation-jobs.ts");
+  const { runTask } = await import("../../lib/memory/src/task-runner.ts");
+  for (const change of ["cancel", "preference", "delete"] as const) {
+    const f = await fixture(),
+      chat = await f.create(),
+      input = turn("Garden notes");
+    const jobs = new ConversationJobs(f.service);
+    await jobs.request(f.principal, chat.id, input);
+    if (change === "cancel") await jobs.cancel(f.principal, chat.id, input.id);
+    else if (change === "delete")
+      await f.service.conversations.remove(f.principal, chat.id);
+    else {
+      await f.service.settings(f.principal, { askEnabled: false });
+      await f.service.settings(f.principal, { askEnabled: true });
+    }
+    await runTask(
+      workerDb,
+      conversationHandlers(
+        new MemoryService(
+          workerDb,
+          f.service.cursorSecret,
+          undefined,
+          f.service.providers,
+        ),
+      ),
+      { id: input.id },
+    );
+    assert.equal(f.behavior.calls.length, 0);
+    assert.equal(
+      (await admin("conversation_commands").where({ id: input.id }).first())
+        .status,
+      "cancelled",
+    );
+    if (change !== "delete")
+      assert.equal(
+        (await jobs.request(f.principal, chat.id, input)).turns[0].work?.status,
+        "cancelled",
+      );
+  }
+});
+
+test("a reclaimed dispatched turn is uncertain and never allocates or sends a second reply", async () => {
+  const { ConversationJobs, conversationHandlers } =
+    await import("../../lib/memory/src/conversation-jobs.ts");
+  const { runTask } = await import("../../lib/memory/src/task-runner.ts");
+  const f = await fixture(),
+    chat = await f.create(),
+    input = turn("Garden notes");
+  const jobs = new ConversationJobs(f.service);
+  await jobs.request(f.principal, chat.id, input);
+  await admin("conversation_commands")
+    .where({ id: input.id })
+    .update({ providerStartedAt: admin.fn.now(), status: "processing" });
+  await runTask(
+    workerDb,
+    conversationHandlers(
+      new MemoryService(
+        workerDb,
+        f.service.cursorSecret,
+        undefined,
+        f.service.providers,
+      ),
+    ),
+    { id: input.id },
+  );
+  const result = await jobs.request(f.principal, chat.id, input);
+  assert.equal(result.version, 1);
+  assert.equal(result.turns[0].work?.status, "uncertain");
+  assert.equal(result.turns[0].status, "failed");
+  assert.equal(f.behavior.calls.length, 0);
+});
+
+test("durable planner and answer share pinned routing admission and validate evidence before accepting a candidate", async () => {
+  const { ConversationJobs, conversationHandlers } =
+    await import("../../lib/memory/src/conversation-jobs.ts");
+  const { generationRoutingManifestSchema } =
+    await import("@lib/shared/models");
+  const f = await fixture();
+  await f.save("Garden seeds need water.");
+  const chat = await f.create(),
+    input = turn("Garden notes");
+  const limits = {
+    maxAttempts: 4,
+    maxQualityEscalations: 1,
+    maxBudgetMicros: 1000,
+    maxAccountDailyMicros: 10000,
+    maxInstallationDailyMicros: 100000,
+    deadlineMs: 180000,
+  };
+  const manifest = generationRoutingManifestSchema.parse({
+    revision: "conversation-routing-fixture",
+    limits,
+    qualifications: [],
+  });
+  const original = f.service.providers.generation!;
+  const stages: string[] = [];
+  f.service.providers.generation = {
+    ...original,
+    routingAdmission: async () => ({
+      ...limits,
+      snapshot: { policy: manifest.policy, manifest },
+    }),
+    cacheIdentity: async (_account, operation) => {
+      assert.equal(operation, `turn:${input.id}`);
+      return "policy-fixture-v1";
+    },
+    async generate(schema, instructions, sources, options) {
+      assert.equal(options?.routing?.operationId, `turn:${input.id}`);
+      stages.push(options!.routing!.task);
+      await options!.beforeAttempt!();
+      assert(
+        (await admin("conversation_commands").where({ id: input.id }).first())
+          .providerStartedAt,
+      );
+      const value = await original.generate(
+        schema,
+        instructions,
+        sources,
+        options,
+      );
+      assert.equal(typeof options?.validateGeneration, "function");
+      options!.validateGeneration!(value);
+      if (options!.routing!.task === "ask_answer")
+        assert.throws(() =>
+          options!.validateGeneration!({
+            ...value,
+            statements: [
+              { text: "Invented", sources: [{ id: randomUUID(), version: 1 }] },
+            ],
+          }),
+        );
+      return value;
+    },
+  };
+  const jobs = new ConversationJobs(f.service);
+  await jobs.request(f.principal, chat.id, input);
+  assert.equal(
+    (
+      await admin("routing_operations").where({
+        accountId: f.principal.accountId,
+      })
+    ).length,
+    1,
+  );
+  await runTask(
+    workerDb,
+    conversationHandlers(
+      new MemoryService(
+        workerDb,
+        f.service.cursorSecret,
+        undefined,
+        f.service.providers,
+      ),
+    ),
+    { id: input.id },
+  );
+  assert.equal(
+    (await f.service.conversations.get(f.principal, chat.id)).turns[0].status,
+    "ready",
+  );
+  assert.deepEqual(stages, ["ask_planner", "ask_answer"]);
+});
+
+test("HTTP turn acceptance is asynchronous and a committed stop prevents a delayed acceptance", async () => {
+  const { ConversationJobs } =
+    await import("../../lib/memory/src/conversation-jobs.ts");
+  const f = await fixture(),
+    chat = await f.create(),
+    input = turn("Garden notes");
+  const app = createApp({
+    memories: f.service,
+    auth: { principal: async () => f.principal },
+    origin: "https://api.example.test",
+    siteUrl: "https://example.test",
+    issuer: "https://clerk.example.test",
+    webhookSecret: "test",
+    ready: async () => {},
+  });
+  const response = await app.request(`/v1/conversations/${chat.id}/turns`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  assert.equal(response.status, 202);
+  assert.equal(f.behavior.calls.length, 0);
+  const delayed = turn("Later garden question");
+  await new ConversationJobs(f.service).cancel(
+    f.principal,
+    chat.id,
+    delayed.id,
+  );
+  await assert.rejects(
+    new ConversationJobs(f.service).request(f.principal, chat.id, {
+      ...delayed,
+      expectedVersion: 1,
+    }),
+  );
+  assert.equal(
+    (await f.service.conversations.get(f.principal, chat.id)).version,
+    1,
+  );
+});
+
+test("failed durable turn admission rolls back the position, action, command and routing snapshot together", async () => {
+  const { ConversationJobs } =
+    await import("../../lib/memory/src/conversation-jobs.ts");
+  const { generationRoutingManifestSchema } =
+    await import("@lib/shared/models");
+  const f = await fixture(),
+    other = await fixture(),
+    chat = await f.create(),
+    input = turn("Garden notes");
+  const limits = {
+    maxAttempts: 4,
+    maxQualityEscalations: 1,
+    maxBudgetMicros: 1000,
+    maxAccountDailyMicros: 10000,
+    maxInstallationDailyMicros: 100000,
+    deadlineMs: 180000,
+  };
+  const manifest = generationRoutingManifestSchema.parse({
+    revision: "rollback-conversation-fixture",
+    limits,
+    qualifications: [],
+  });
+  f.service.providers.generation!.routingAdmission = async () => ({
+    ...limits,
+    snapshot: { policy: manifest.policy, manifest },
+  });
+  await admin("background_tasks").insert({
+    id: input.id,
+    accountId: other.principal.accountId,
+    kind: "export",
+    dedupeKey: input.id,
+  });
+  await assert.rejects(
+    new ConversationJobs(f.service).request(f.principal, chat.id, input),
+  );
+  assert.equal(
+    (await f.service.conversations.get(f.principal, chat.id)).version,
+    0,
+  );
+  for (const table of [
+    "conversation_turns",
+    "conversation_commands",
+    "routing_operations",
+    "action_usage",
+  ])
+    assert.equal(
+      (await admin(table).where({ accountId: f.principal.accountId })).length,
+      0,
+    );
+  assert.equal(f.behavior.calls.length, 0);
+});
+
+test("lost task leases and cancellation during an answer fence publication and retain uncertain dispatch", async () => {
+  const { ConversationJobs, conversationHandlers } =
+    await import("../../lib/memory/src/conversation-jobs.ts");
+  for (const change of ["lease", "cancel", "revoke"] as const) {
+    const f = await fixture(),
+      chat = await f.create(),
+      input = turn("Garden notes");
+    const jobs = new ConversationJobs(f.service);
+    const principal = {
+      ...f.principal,
+      sessionId: randomUUID(),
+      sessionExpiresAt: Date.now() + 60000,
+    };
+    await jobs.request(principal, chat.id, input);
+    f.behavior.wait = async () => {
+      if (change === "lease")
+        await admin("background_tasks")
+          .where({ id: input.id })
+          .update({ leaseUntil: admin.raw("now()-interval '1 second'") });
+      else if (change === "cancel")
+        await jobs.cancel(principal, chat.id, input.id);
+      else
+        await admin("session_revocations").insert({ id: principal.sessionId });
+    };
+    const handlers = conversationHandlers(
+      new MemoryService(
+        workerDb,
+        f.service.cursorSecret,
+        undefined,
+        f.service.providers,
+      ),
+    );
+    await runTask(workerDb, handlers, { id: input.id });
+    assert.equal(
+      (await f.service.conversations.get(f.principal, chat.id)).turns[0].result,
+      null,
+    );
+    if (change === "lease") {
+      await admin("background_tasks").where({ id: input.id }).update({
+        status: "pending",
+        leaseId: null,
+        leaseUntil: null,
+        dueAt: admin.fn.now(),
+      });
+      await runTask(workerDb, handlers, { id: input.id });
+      assert.equal(
+        (await f.service.conversations.get(f.principal, chat.id)).turns[0].work
+          ?.status,
+        "uncertain",
+        JSON.stringify({
+          command: await admin("conversation_commands")
+            .where({ id: input.id })
+            .first(),
+          task: await admin("background_tasks").where({ id: input.id }).first(),
+          calls: f.behavior.calls.length,
+        }),
+      );
+    }
+    assert.equal(f.behavior.calls.length, 2);
+  }
+});
+
+test("turn expiry erases session metadata and account cleanup erases command tombstones without deleting retained chat history", async () => {
+  const { ConversationJobs, expireConversationCommands } =
+    await import("../../lib/memory/src/conversation-jobs.ts");
+  const f = await fixture(),
+    chat = await f.create(),
+    input = turn("Garden notes");
+  const jobs = new ConversationJobs(f.service);
+  await assert.rejects(
+    jobs.request(
+      {
+        ...f.principal,
+        sessionId: randomUUID(),
+        sessionExpiresAt: Date.now() - 1,
+      },
+      chat.id,
+      input,
+    ),
+  );
+  assert.equal(
+    (await f.service.conversations.get(f.principal, chat.id)).version,
+    0,
+  );
+  await jobs.request(
+    {
+      ...f.principal,
+      sessionId: randomUUID(),
+      sessionExpiresAt: Date.now() + 60000,
+    },
+    chat.id,
+    input,
+  );
+  await admin("conversation_commands")
+    .where({ id: input.id })
+    .update({
+      createdAt: admin.raw("now()-interval '2 minutes'"),
+      expiresAt: admin.raw("now()-interval '1 minute'"),
+    });
+  assert(
+    (await workerDb.raw("SELECT grove_schedule_cleanup() AS scheduled")).rows[0]
+      .scheduled > 0,
+  );
+  await tenant(workerDb, f.principal.accountId, (trx) =>
+    expireConversationCommands(trx),
+  );
+  assert.equal(
+    (await f.service.conversations.get(f.principal, chat.id)).turns[0].work
+      ?.status,
+    "expired",
+  );
+  assert.equal(
+    (await admin("conversation_commands").where({ id: input.id }).first())
+      .sessionId,
+    null,
+  );
+  await jobs.cancel(f.principal, chat.id, randomUUID());
+  await f.service.deleteAccount(f.principal);
+  const cleanup = await admin("background_tasks")
+    .where({ accountId: f.principal.accountId, kind: "account_cleanup" })
+    .first();
+  for (let step = 0; step < 25; step++)
+    await runTask(
+      workerDb,
+      cleanupHandlers(workerDb, async () => {}),
+      { id: cleanup.id },
+    );
+  for (const table of [
+    "conversation_commands",
+    "conversation_command_cancellations",
+  ])
+    assert.equal(
+      (await admin(table).where({ accountId: f.principal.accountId })).length,
+      0,
+    );
+  assert.equal(
+    (await admin("conversation_turns").where({ id: input.id }).first())
+      .question,
+    input.query,
+  );
+});
+
+test("the answer send hook rechecks naturally expired evidence even without a content-version update", async () => {
+  const { ConversationJobs, conversationHandlers } =
+    await import("../../lib/memory/src/conversation-jobs.ts");
+  const f = await fixture(),
+    note = await f.save("Garden seeds need water."),
+    chat = await f.create(),
+    input = turn("Garden notes");
+  const original = f.service.providers.generation!;
+  let prevented = false;
+  f.service.providers.generation = {
+    ...original,
+    async generate(schema, instructions, sources, options) {
+      if (!Object.is(schema, conversationPlanSchema)) {
+        await admin("memories")
+          .where({ id: note.id })
+          .update({
+            retentionDays: 1,
+            expiresAt: admin.raw("now()-interval '1 second'"),
+            purgeAt: admin.raw("now()+interval '60 days'"),
+          });
+        try {
+          await options!.beforeAttempt!();
+        } catch (error) {
+          prevented = true;
+          throw error;
+        }
+      }
+      return original.generate(schema, instructions, sources, options);
+    },
+  };
+  await new ConversationJobs(f.service).request(f.principal, chat.id, input);
+  await runTask(
+    workerDb,
+    conversationHandlers(
+      new MemoryService(
+        workerDb,
+        f.service.cursorSecret,
+        undefined,
+        f.service.providers,
+      ),
+    ),
+    { id: input.id },
+  );
+  assert.equal(prevented, true);
+  assert.equal(f.behavior.calls.length, 1);
+  assert.equal(
+    (await f.service.conversations.get(f.principal, chat.id)).turns[0].result,
+    null,
+  );
+});
+
 async function fixture() {
   const subject = `chat_${randomUUID()}`;
   const { rows } = await db.raw("SELECT * FROM grove_account(?)", [subject]);
@@ -79,6 +616,7 @@ async function fixture() {
       sources: Source[];
       context: unknown;
       instructions: string;
+      effort?: string;
     }[],
     schemas: [] as { safeParse: (value: unknown) => { success: boolean } }[],
     wait: undefined as (() => Promise<void>) | undefined,
@@ -102,6 +640,7 @@ async function fixture() {
           sources,
           context: options?.context,
           instructions,
+          effort: options?.effort,
         });
         behavior.schemas.push(schema);
         if (Object.is(schema, conversationPlanSchema))
@@ -2343,7 +2882,11 @@ test("research reservations serialize across accounts and successful tools are r
     extract: async () => [],
   };
   const used = Number(
-    (await admin("research_global_usage").first())?.microdollars ?? 0,
+    (
+      await admin("research_global_usage")
+        .whereRaw("month=date_trunc('month',now() AT TIME ZONE 'UTC')::date")
+        .first()
+    )?.microdollars ?? 0,
   );
   for (const f of [a, b]) {
     f.service.research = { exa: provider };
@@ -3009,6 +3552,7 @@ test("conversation HTTP routes validate bodies, paginate privately and export sa
         token === "owner" ? principal.subject : `other_${principal.subject}`,
       type: "session",
       sessionId: `session_${token}`,
+      sessionExpiresAt: Date.now() + 60000,
     }),
   });
   const app = createApp({
@@ -3071,8 +3615,23 @@ test("conversation HTTP routes validate bodies, paginate privately and export sa
       context: exportedContext,
     }),
   });
-  assert.equal(sent.status, 200);
-  assert.equal((await sent.json()).data.turns.length, 1);
+  assert.equal(sent.status, 202);
+  const accepted = (await sent.json()).data;
+  assert.equal(accepted.turns.length, 1);
+  const { conversationHandlers } =
+    await import("../../lib/memory/src/conversation-jobs.ts");
+  await runTask(
+    workerDb,
+    conversationHandlers(
+      new MemoryService(
+        workerDb,
+        service.cursorSecret,
+        undefined,
+        service.providers,
+      ),
+    ),
+    { id: accepted.turns[0].id },
+  );
   const foreign = await app.request(`/v1/conversations/${chat.id}`, {
     headers: { authorization: "Bearer other" },
   });

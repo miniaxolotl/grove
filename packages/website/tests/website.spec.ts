@@ -21,9 +21,12 @@ test("a guest can check writing without sending text or opening an account", asy
   await page.goto("/");
   await page.getByRole("link", { name: "Try writing checks" }).click();
   await expect(page).toHaveURL(/\/writing$/);
-  const input = page.getByRole("textbox", { name: "English text" });
+  const input = page.getByRole("textbox", { name: "Text to check" });
   await input.fill(text);
   await page.getByRole("button", { name: "Check writing" }).click();
+  await expect(
+    page.locator(".guest-writing-form > p[role='status']").last(),
+  ).toHaveText("2 issues found.", { timeout: 30000 });
   await expect(
     page
       .getByRole("list", { name: "Writing suggestions" })
@@ -434,7 +437,7 @@ test("social metadata, crawler routes, and generated images are usable", async (
   expect(application.installUrl).toBe(`${siteURL}/sign-up`);
   await expect(page.locator('meta[name="description"]')).toHaveAttribute(
     "content",
-    "An AI notebook for study and thoughtful work. Keep notes, PDFs and short recordings together, ask source-linked questions and listen back. Start free.",
+    "Keep notes, PDFs and short recordings together. Ask questions, check the linked notes and listen back. Start free with Grove.",
   );
 
   const image = await request.get("/opengraph-image");

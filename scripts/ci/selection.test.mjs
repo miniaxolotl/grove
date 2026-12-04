@@ -32,7 +32,7 @@ test("repository policy covers every workflow job and shared bundles", () => {
   ].map((match) => match[1]);
   assert.deepEqual(
     jobs.sort(),
-    ["changes", "promotion", "ci-gate", ...actual.jobs].sort(),
+    ["changes", "documentation", "promotion", "ci-gate", ...actual.jobs].sort(),
   );
   for (const path of [
     "pnpm-lock.yaml",
@@ -46,7 +46,7 @@ test("repository policy covers every workflow job and shared bundles", () => {
     extension: false,
     contracts: false,
     "contracts-quality": false,
-    image: false,
+    image: true,
   });
   assert.deepEqual(
     classify(actual, ["packages/grove-claude-plugin/skills/memory/SKILL.md"]),
@@ -139,6 +139,84 @@ test("only admission-gated promotions reuse full independent source validation",
     selectEvent(policy, "pull_request_target", "production", false, []),
   );
 });
+test("test-only PR paths run their owners while source and unknown inputs remain conservative", () => {
+  const actual = JSON.parse(
+    readFileSync(new URL("./job-policy.json", import.meta.url), "utf8"),
+  );
+  const selected = (paths) =>
+    Object.entries(classify(actual, paths))
+      .filter(([, enabled]) => enabled)
+      .map(([job]) => job)
+      .sort();
+  for (const path of [
+    "tests/src/browser-drafts.test.ts",
+    "tests/src/fixtures/harper-checker.ts",
+    "tests/src/scale/note-order-migration.test.ts",
+    "tests/artifacts.test.ts",
+    "tests/browser-extension-artifacts.test.ts",
+    "tests/browser-extension-runtime.test.mjs",
+  ])
+    assert.deepEqual(
+      selected([path]),
+      ["contracts", "contracts-quality"],
+      path,
+    );
+  for (const path of [
+    "tests/browser-extension-host.test.mjs",
+    "tests/browser-extension-margin.test.mjs",
+    "tests/browser-extension-smoke.test.mjs",
+  ])
+    assert.deepEqual(
+      selected([path]),
+      ["contracts-quality", "extension"],
+      path,
+    );
+  assert.deepEqual(
+    selected([
+      "tests/src/browser-drafts.test.ts",
+      "packages/browser-extension/src/drafts.ts",
+    ]),
+    ["contracts", "contracts-quality", "extension"],
+  );
+  for (const path of [
+    "tests/unknown-fixture.mjs",
+    "tests/browser-extension-host.test.mjs.backup",
+    "scripts/ci/selection.test.mjs",
+    "scripts/ci/job-policy.json",
+    "scripts/release/promotion.test.mjs",
+    "scripts/documentation/check.test.mjs",
+    "ops/held-operator/authority.test.mjs",
+    "pnpm-lock.yaml",
+    "package.json",
+    "tests/src/package.json",
+    ".github/workflows/ci.yml",
+  ])
+    assert.deepEqual(selected([path]), [...actual.jobs].sort(), path);
+  // A rename is classified from both removed and added paths, not just the new
+  // narrow owner. Manifest/source changes and unknown paths retain the union.
+  for (const paths of [
+    [],
+    ["tests/src/old.test.ts", "unowned/new.test.ts"],
+    ["tests/src/a.test.ts", "lib/shared/src/contracts.ts"],
+  ])
+    assert.deepEqual(selected(paths), [...actual.jobs].sort());
+  for (const event of ["push", "workflow_dispatch"])
+    assert.ok(
+      Object.values(
+        selectEvent(actual, event, "development", false, [
+          "tests/src/a.test.ts",
+        ]),
+      ).every(Boolean),
+    );
+  for (const rule of [
+    { jobs: ["website"] },
+    { path: "", jobs: ["website"] },
+    { path: "site/a", prefix: "site/", jobs: ["website"] },
+    { path: "site/a", jobs: [] },
+    { path: "site/a", jobs: ["unknown"] },
+  ])
+    assert.throws(() => classify({ ...policy, rules: [rule] }, ["site/a"]));
+});
 test("diff reads both sides of renames and deletions and rejects malformed identities", () => {
   let args;
   assert.deepEqual(
@@ -160,6 +238,7 @@ test("gate accepts only exact inventory, successful selected jobs and explicit s
       outputs: { selection: JSON.stringify({ website: true, server: false }) },
     },
     promotion: { result: "success" },
+    documentation: { result: "success" },
     website: { result: "success" },
     server: { result: "skipped" },
   };
@@ -169,7 +248,13 @@ test("gate accepts only exact inventory, successful selected jobs and explicit s
     copy.website.result = state;
     assert.throws(() => evaluateGate(policy, copy));
   }
-  for (const key of ["website", "server", "changes", "promotion"]) {
+  for (const key of [
+    "website",
+    "server",
+    "changes",
+    "documentation",
+    "promotion",
+  ]) {
     const copy = globalThis.structuredClone(needs);
     delete copy[key];
     assert.throws(() => evaluateGate(policy, copy));

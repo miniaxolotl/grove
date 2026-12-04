@@ -347,11 +347,6 @@ export class WritingToolsController {
       menu.append(button);
     }
     this.card.append(menu);
-    const allowance = document.createElement("p");
-    allowance.className = "footnote";
-    allowance.textContent =
-      "Rewrites use your monthly allowance: 100 on Free, 1,000 on Pro. Local spelling and grammar checks are unlimited.";
-    this.card.append(allowance);
     if (!availability.available || !availability.authorized) {
       const reason = document.createElement("p");
       reason.className = "footnote";

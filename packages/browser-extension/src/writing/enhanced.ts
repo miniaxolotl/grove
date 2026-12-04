@@ -52,6 +52,9 @@ export async function checkEnhanced(
       notice: "Enhanced checks need a paragraph under 1,500 characters.",
     };
   const response = await send({
+    ...(settings.locale && settings.locale !== "en-US"
+      ? { locale: settings.locale }
+      : {}),
     text: block.text,
     revision,
     rules: {
@@ -87,9 +90,8 @@ export async function checkEnhanced(
   });
   return {
     issues,
-    notice: result.complete
-      ? ""
-      : "Enhanced check is incomplete. Local checks are ready.",
+    checked: result.complete,
+    notice: result.complete ? "" : "Enhanced check is incomplete.",
   };
 }
 

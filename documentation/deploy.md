@@ -130,9 +130,11 @@ providers/dimensions never silently fall back. See [models](models.md).
 4. Require strict `CI Gate` and resolved conversations; promotion uses a **merge
    commit**, never bypass/force. [Release conventions](release-conventions.md) owns
    naming/version policy; [pipeline conventions](pipeline-conventions.md) owns CI.
-5. Production **Deploy** admits exact released source, migrates the reviewed schema
-   transactionally, probes its required database
-   schema with both runtime roles, preflights every npm tarball,
+5. Production **Deploy** admits exact released source and qualifies provider,
+   artifact and image inputs before migrations, as defined in the
+   [preflight contract](pipeline-conventions.md#before-production-migrations).
+   It then migrates the reviewed schema transactionally, probes its required database
+   schema with both runtime roles, rechecks every npm tarball,
    publishes coordinated packages and all four component images to GHCR and Docker
    Hub, then deploys API/worker by immutable digest. See the [image contract](development/container-images.md)
    for component names, compatibility aliases, runtime configuration and retries.

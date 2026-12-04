@@ -26,6 +26,10 @@ env:
   ONNXRUNTIME_NODE_INSTALL_CUDA: skip
 
 jobs:
+  documentation:
+    name: Documentation
+    uses: ./.github/workflows/documentation.yml
+
   changes:
     name: Change Classification
     runs-on: ubuntu-latest
@@ -72,6 +76,7 @@ jobs:
     needs:
       [
         changes,
+        documentation,
         promotion,
         website,
         website-quality,
@@ -170,6 +175,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint:website
       - run: pnpm check-types:website
+      - run: pnpm test:website:unit
 
   extension:
     name: Browser Extension
@@ -224,7 +230,8 @@ jobs:
         run: docker compose --file docker-compose.ci.yml up --detach --wait
       - run: pnpm build
       - run: pnpm test:db:setup
-      - run: pnpm test
+      - id: tests
+        run: pnpm test
       - run: pnpm test:artifacts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -235,6 +242,19 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - run: pnpm test:agents
+      - name: Record sanitized disposable-service failure evidence
+        if: ${{ failure() || cancelled() }}
+        env:
+          DIAGNOSTIC_RESULTS: ${{ toJSON(steps.*.conclusion) }}
+        run: node scripts/ci/failure-receipt.mjs
+      - name: Preserve sanitized contract diagnostics
+        if: ${{ failure() || cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: contracts-failure-${{ github.sha }}-${{ github.run_attempt }}
+          path: failure-receipt.json
+          retention-days: 14
+          if-no-files-found: warn
       - name: Tear down disposable CI test services
         if: ${{ always() }}
         run: docker compose --file docker-compose.ci.yml down --volumes
@@ -269,7 +289,17 @@ jobs:
           test "${#operator_tests[@]}" -gt 0
           node --test --test-concurrency=1 "${operator_tests[@]}"
       - run: node --test tests/digitalocean.test.mjs
-      - run: node --test scripts/release/*.test.mjs
+      - run: node --test scripts/dependencies/*.test.mjs
+      - name: Verify release helpers owned by Quality
+        run: |
+          shopt -s nullglob
+          release_tests=()
+          for file in scripts/release/*.test.mjs; do
+            [[ "$file" != scripts/release/promotion.test.mjs ]] || continue
+            release_tests+=("$file")
+          done
+          test "${#release_tests[@]}" -gt 0
+          node --test "${release_tests[@]}"
       - run: pnpm check-types
 
   image:
@@ -289,13 +319,23 @@ jobs:
           node-version: "24.21.0"
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - id: images
+        env:
+          SELECTION_JSON: ${{ needs.changes.outputs.selection }}
+        run: node scripts/ci/selection.mjs image-scope
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        if: steps.images.outputs.scope == 'full'
         with:
           context: .
           push: false
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Rehearse private LanguageTool readiness, overload and restart
+        if: steps.images.outputs.scope == 'full'
         run: bash ops/languagetool/verify.sh
       - name: Build and exercise API, MCP and standalone Website runtimes
+        if: steps.images.outputs.scope == 'full'
         run: bash scripts/testing/verify-images.sh
+      - name: Build and exercise standalone Website runtime
+        if: steps.images.outputs.scope == 'website'
+        run: bash scripts/testing/verify-images.sh website

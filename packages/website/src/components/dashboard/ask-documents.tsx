@@ -5,17 +5,19 @@ import { useQuery } from "@tanstack/react-query";
 import { Paperclip, FileText, X } from "lucide-react";
 import type { DocumentList } from "@lib/shared/conversation-documents";
 import { useWorkspaceCache } from "./workspace-cache";
-import { errorMessage } from "@/lib/dashboard-api";
+import { DashboardApiError, errorMessage } from "@/lib/dashboard-api";
 import { Dialog } from "./dialog";
 import { ImportNotesPanel } from "./import-notes-button";
 import "./ask-documents.css";
 
 export function AskDocuments({
+  regionId,
   conversationId,
   ensureChat,
   disabled,
   onState,
 }: {
+  regionId?: string;
   conversationId?: string;
   ensureChat: () => Promise<string>;
   disabled: boolean;
@@ -48,9 +50,13 @@ export function AskDocuments({
     (!!conversationId && (!query.data || !!query.error)) ||
     uploadPending ||
     list.some((d) => d.status !== "ready");
+  const preparing =
+    busy ||
+    (!!conversationId && query.isPending) ||
+    list.some((d) => d.status === "pending");
   useEffect(() => {
-    onState({ busy, blocked, count: list.length });
-  }, [onState, busy, blocked, list.length]);
+    onState({ busy: preparing, blocked, count: list.length });
+  }, [onState, preparing, blocked, list.length]);
   useEffect(() => () => controller.current?.abort(), []);
   const previousChat = useRef(conversationId);
   useEffect(() => {
@@ -117,8 +123,14 @@ export function AskDocuments({
         );
         const result = await response.json();
         if (!response.ok || !result.success)
-          throw new Error(
-            result.error?.message ?? "Upload failed. Retry or remove the file.",
+          throw new DashboardApiError(
+            typeof result.error?.code === "string"
+              ? result.error.code
+              : "upload_failed",
+            typeof result.error?.message === "string"
+              ? result.error.message
+              : "Upload failed",
+            response.status,
           );
       }
       retry.current = null;
@@ -132,7 +144,10 @@ export function AskDocuments({
       await cache.client.cancelQueries(documents);
       await cache.client.invalidateQueries(documents);
     } catch (e) {
-      if (!request.signal.aborted) setError(errorMessage(e));
+      if (!request.signal.aborted)
+        setError(
+          errorMessage(e, "Upload not confirmed. Retry or remove the file."),
+        );
     } finally {
       running.current = false;
       setBusy(false);
@@ -191,6 +206,9 @@ export function AskDocuments({
   return (
     <div
       className="ask-documents"
+      id={regionId}
+      tabIndex={-1}
+      aria-label="Documents and upload status"
       onDragOver={(e) => {
         if (!disabled) e.preventDefault();
       }}
@@ -255,7 +273,9 @@ export function AskDocuments({
                   {doc.status === "pending"
                     ? "Reading…"
                     : doc.status === "failed"
-                      ? "Could not read this file. Remove it to continue."
+                      ? doc.retryable
+                        ? "Could not read this file. Retry or remove it to continue."
+                        : "Could not read this file. Remove it to continue."
                       : doc.pages && /\.pdf$/i.test(doc.filename)
                         ? `${doc.pages} page${doc.pages === 1 ? "" : "s"}`
                         : "Ready"}
@@ -336,8 +356,8 @@ export function AskDocuments({
       )}
       {!!list.length && (
         <p className="ask-document-hint">
-          Send or Save retains private originals; Remove revokes access.
-          Passages go to your AI provider. No library notes are saved without
+          Send or Save keeps private originals, even after removal or chat
+          deletion. Passages go to your AI provider. Saving notes needs
           confirmation.
         </p>
       )}
@@ -347,8 +367,7 @@ export function AskDocuments({
           <p>
             Ask for a summary, study notes or a notebook to review generated
             notes. “Save document text” imports all extracted text instead.
-            Unsent uploads expire after 24 hours. Accepted originals stay
-            private and retained, including after removal or chat deletion.
+            Unsent uploads expire after 24 hours.
           </p>
         </details>
       )}

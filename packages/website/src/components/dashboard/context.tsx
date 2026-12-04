@@ -254,18 +254,12 @@ export function MemoryContext({
           <BriefPanel key={refresh} projectId={projectId} />
           {project ? (
             <aside className="context-guide">
-              <h2>The story so far</h2>
-              <p>
-                A short summary of your notebook, with links back to the notes.
-              </p>
               <button
                 className="text-button"
                 onClick={() => setView("memories")}
               >
                 Browse notes
               </button>
-              <h3>Work in progress?</h3>
-              <p>Jot down where you left off, so it’s easy to return.</p>
               <button
                 className="text-button"
                 onClick={() => setView("handoffs")}
@@ -285,9 +279,6 @@ export function MemoryContext({
                 <p>
                   Choose which agents can read your personal notes in
                   Connections.
-                </p>
-                <p>
-                  You can edit any note. This overview follows your changes.
                 </p>
                 <Link href="/app/settings/connections" className="text-button">
                   Manage agent access
@@ -339,9 +330,7 @@ export function MemoryContext({
             <dd>{project.identity}</dd>
           </dl>
           <p>
-            Agents use these stable references to share the same project across
-            sessions. A project’s name can change without breaking its
-            connections.
+            Stable references for agents, even when the notebook is renamed.
           </p>
         </details>
       )}

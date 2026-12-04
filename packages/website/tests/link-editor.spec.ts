@@ -33,11 +33,9 @@ for (const width of [1440, 390, 320]) {
       exact: true,
     });
     await expect(
-      insert.getByRole("textbox", { name: "Label", exact: true }),
+      insert.getByRole("textbox", { name: "Link text", exact: true }),
     ).toHaveValue("caption");
-    await insert
-      .getByRole("textbox", { name: "Destination", exact: true })
-      .fill(href);
+    await insert.getByRole("textbox", { name: "Link", exact: true }).fill(href);
     await expect(
       insert.getByRole("checkbox", { name: "Follow the linked title" }),
     ).not.toBeChecked();
@@ -71,10 +69,10 @@ for (const width of [1440, 390, 320]) {
     await editor.press("Control+k");
     const edit = page.getByRole("dialog", { name: "Edit link", exact: true });
     await expect(
-      edit.getByRole("textbox", { name: "Destination", exact: true }),
+      edit.getByRole("textbox", { name: "Link", exact: true }),
     ).toHaveValue(href);
     await edit
-      .getByRole("textbox", { name: "Label", exact: true })
+      .getByRole("textbox", { name: "Link text", exact: true })
       .fill("A literal caption");
     await edit
       .getByRole("button", { name: "Update link", exact: true })
@@ -88,7 +86,7 @@ for (const width of [1440, 390, 320]) {
       .toBe(linked.replace("[caption]", "[A literal caption]"));
     await editor.press("Control+k");
     await edit
-      .getByRole("textbox", { name: "Label", exact: true })
+      .getByRole("textbox", { name: "Link text", exact: true })
       .fill("Do not apply this");
     await page.keyboard.press("Escape");
     await expect(editor).toBeFocused();
@@ -110,7 +108,7 @@ test("link dialog validates destinations without discarding inputs and marks onl
   await editor.press("Control+k");
   const dialog = page.getByRole("dialog", { name: "Insert link", exact: true });
   const destination = dialog.getByRole("textbox", {
-    name: "Destination",
+    name: "Link",
     exact: true,
   });
   await destination.fill("javascript:alert(1)");
@@ -118,12 +116,12 @@ test("link dialog validates destinations without discarding inputs and marks onl
     .getByRole("button", { name: "Insert link", exact: true })
     .click();
   await expect(dialog.getByRole("alert")).toContainText(
-    "supported destination",
+    "Enter a web, email, Grove or section link.",
   );
   await expect(destination).toHaveValue("javascript:alert(1)");
   await destination.fill(href);
   await dialog
-    .getByRole("textbox", { name: "Label", exact: true })
+    .getByRole("textbox", { name: "Link text", exact: true })
     .fill("Linked source");
   await dialog
     .getByRole("checkbox", { name: "Follow the linked title" })
@@ -150,11 +148,9 @@ test("a source refresh while Link is open preserves inputs but refuses stale sel
   await editor.press("Control+End");
   await editor.press("Control+k");
   const dialog = page.getByRole("dialog", { name: "Insert link", exact: true });
+  await dialog.getByRole("textbox", { name: "Link", exact: true }).fill(href);
   await dialog
-    .getByRole("textbox", { name: "Destination", exact: true })
-    .fill(href);
-  await dialog
-    .getByRole("textbox", { name: "Label", exact: true })
+    .getByRole("textbox", { name: "Link text", exact: true })
     .fill("Preserve this input");
   const current = state.records.get(note.id)!;
   current.content = "# Link work\n\nUpdated by another writer.";
@@ -167,7 +163,7 @@ test("a source refresh while Link is open preserves inputs but refuses stale sel
     .click();
   await expect(dialog.getByRole("alert")).toContainText("The note changed");
   await expect(
-    dialog.getByRole("textbox", { name: "Label", exact: true }),
+    dialog.getByRole("textbox", { name: "Link text", exact: true }),
   ).toHaveValue("Preserve this input");
   await expectSource(editor, current.content);
 });

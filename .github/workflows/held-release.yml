@@ -29,10 +29,12 @@ permissions:
 concurrency:
   group: production-release
   cancel-in-progress: false
+  queue: max
 jobs:
   candidate:
     if: github.repository == 'miniaxolotl/grove' && github.ref == 'refs/heads/production' && github.ref_protected == true && github.actor == 'miniaxolotl'
     runs-on: ubuntu-latest
+    timeout-minutes: 50
     outputs:
       sha: ${{ steps.source.outputs.sha }}
       tag: ${{ steps.source.outputs.tag }}
@@ -58,7 +60,6 @@ jobs:
     timeout-minutes: 40
     environment: production
     env:
-      GH_TOKEN: ${{ github.token }}
       RELEASE_SOURCE_SHA: ${{ needs.candidate.outputs.sha }}
       RELEASE_TAG: ${{ needs.candidate.outputs.tag }}
       HELD_PHASE: ${{ inputs.phase }}
@@ -67,9 +68,7 @@ jobs:
       HELD_PREVIOUS_RUN: ${{ inputs.previous_run }}
       HELD_PREVIOUS_ATTEMPT: ${{ inputs.previous_attempt }}
       HELD_COMMAND: ${{ inputs.command }}
-      DIGITALOCEAN_ACCESS_TOKEN: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
       DIGITALOCEAN_APP_ID: ${{ vars.DIGITALOCEAN_APP_ID }}
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
       ONNXRUNTIME_NODE_INSTALL_CUDA: skip
@@ -91,6 +90,10 @@ jobs:
           token: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
           version: 2.0.0
       - id: record
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGITALOCEAN_ACCESS_TOKEN: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
+          VERCEL_TOKEN: ${{ inputs.phase == 'website' && secrets.VERCEL_TOKEN || '' }}
         run: node scripts/release/held-phase.mjs
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

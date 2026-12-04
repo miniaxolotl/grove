@@ -21,7 +21,7 @@ import {
   queuePair,
   scheduleRelationships,
 } from "../../lib/memory/src/relationship-jobs.ts";
-import type { GenerationProvider } from "@lib/ai";
+import type { GenerationProvider, InferenceOptions } from "@lib/ai";
 import { relationshipCases } from "../fixtures/relationship-quality.ts";
 import {
   advanceNotebookProfile,
@@ -976,6 +976,59 @@ test("a dismissal committed during reassessment survives publication and fences 
       dismissed: false,
     }),
     { code: "relationship_changed" },
+  );
+});
+
+test("relationship workers qualify judgments separately and reauthorize the exact source pair before every send", async () => {
+  const f = await fixture();
+  const a = await f.service.remember(
+    f.principal,
+    input("October Kyoto trip: reserve train seats."),
+  );
+  const b = await f.service.remember(
+    f.principal,
+    input("October Kyoto trip: reserve lodging."),
+  );
+  await tenant(db, f.principal.accountId, (trx) =>
+    queuePair(
+      trx,
+      f.principal.accountId,
+      "note",
+      a.id,
+      b.id,
+      currentRelationshipProfile(f.service.providers)!,
+    ),
+  );
+  const job = await admin("jobs")
+    .where({ accountId: f.principal.accountId, kind: "note_relationship" })
+    .first();
+  let seen: InferenceOptions | undefined;
+  f.worker.providers.generation!.generate = async (...args) => {
+    seen = args[3];
+    assert.equal(typeof seen?.beforeAttempt, "function");
+    await seen!.beforeAttempt!();
+    await f.service.remember(
+      f.principal,
+      input("October Kyoto trip: lodging changed.", {
+        id: a.id,
+        expectedVersion: a.version,
+      }),
+    );
+    await assert.rejects(seen!.beforeAttempt!());
+    return groundedGenerator()(...args);
+  };
+  await admin("jobs").where({ id: job.id }).update({ dueAt: admin.fn.now() });
+  await f.worker.runJob(job.id);
+  assert.equal(typeof seen?.beforeAttempt, "function");
+  assert.equal(seen?.routing?.task, "relationship_judgment");
+  assert(seen?.routing?.operationId.startsWith(`relationship:${job.id}:`));
+  assert.equal(
+    (
+      await admin("memory_relationships").where({
+        accountId: f.principal.accountId,
+      })
+    ).length,
+    0,
   );
 });
 

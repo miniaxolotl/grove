@@ -1,4 +1,7 @@
-import { createHarperClient } from "@lib/shared/writing-client";
+import {
+  createHarperClient,
+  WritingCheckSuperseded,
+} from "@lib/shared/writing-client";
 import type { WritingSettings } from "./core.ts";
 import { nativeBrowser as host } from "../webextension.ts";
 
@@ -14,11 +17,12 @@ export async function checkInWorker(text: string, settings: WritingSettings) {
   const current = client;
   try {
     return await current.check(text, settings);
-  } catch {
+  } catch (error) {
+    if (error instanceof WritingCheckSuperseded) throw error;
     if (client === current) {
       client = undefined;
       current.dispose();
     }
-    throw new Error("Local writing checks are unavailable.");
+    throw new Error("Local writing checks are unavailable.", { cause: error });
   }
 }

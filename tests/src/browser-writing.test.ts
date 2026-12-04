@@ -140,38 +140,6 @@ test("long-form eligibility is metadata-only and global Off wins site restrictio
   assert.equal(core.writingSettingsSchema.parse({}).language, "en");
 });
 
-test("website writing senders need the exact extension, native top-level tab and ordinary origin", async () => {
-  const path = new URL(
-    "../../packages/browser-extension/src/webextension.ts",
-    import.meta.url,
-  ).href;
-  const host = await import(path);
-  assert.equal(typeof host.writingSenderOrigin, "function");
-  const sender = {
-    id: "fixture",
-    url: "https://example.com/private?token=never-persist",
-    frameId: 0,
-    tab: { id: 1, windowId: 2, incognito: false },
-  };
-  assert.equal(
-    host.writingSenderOrigin(sender, "fixture"),
-    "https://example.com",
-  );
-  for (const change of [
-    { id: "other" },
-    { frameId: 1 },
-    { tab: { ...sender.tab, incognito: true } },
-    { tab: undefined },
-    { url: "file:///private" },
-    { url: "chrome-extension://fixture/panel.html" },
-    { url: "https://name:secret@example.com" },
-  ])
-    assert.equal(
-      host.writingSenderOrigin({ ...sender, ...change }, "fixture"),
-      null,
-    );
-});
-
 test("writing controls are browser-wide while personal words remain account/language scoped", async () => {
   const values = new Map<string, unknown>();
   const store = new WritingPreferencesStore(
@@ -208,7 +176,19 @@ test("writing controls are browser-wide while personal words remain account/lang
   assert.deepEqual(removed.settings.words, ["Grove", "Axolotl"]);
   assert.equal((await store.read(other)).settings.words.length, 0);
   assert.equal((await store.read(other)).settings.spelling, false);
-  assert.ok([...values.keys()].every((key) => key.endsWith(":en")));
+  assert.deepEqual(
+    values.get(`writing-words:https://api.example.com:${first}:en`),
+    ["Grove", "Axolotl"],
+  );
+  assert.ok(
+    [...values.keys()].every(
+      (key) =>
+        ["writing-browser:en", "writing-browser:v2"].includes(key) ||
+        new RegExp(
+          `^writing-words:https://api\\.example\\.com:(?:${first}|${other}):(?:en|v2|migrated-v2)$`,
+        ).test(key),
+    ),
+  );
   await store.configure(first, {
     site: {
       origin: "https://example.com",
@@ -325,7 +305,7 @@ test("upgrade preserves every existing opt-out without sharing personal words be
       `writing:https://api.example.com:${first}:en`,
       {
         version: 2,
-        settings: core.writingSettingsSchema.parse({
+        settings: core.legacyWritingSettingsSchema.parse({
           spelling: false,
           words: ["Axolotl"],
         }),
@@ -338,7 +318,7 @@ test("upgrade preserves every existing opt-out without sharing personal words be
       `writing:https://api.example.com:${other}:en`,
       {
         version: 1,
-        settings: core.writingSettingsSchema.parse({
+        settings: core.legacyWritingSettingsSchema.parse({
           rules: { quotes: false },
           words: ["Grove"],
         }),

@@ -11,6 +11,11 @@ notebook with cited answers. **Get started** links to extension and AI tool setu
 and to [Notebook examples](https://grovenote.app/examples), where visitors can
 try the separate library and Ask examples without signing in. The homepage keeps
 signup, the feature list, pricing and FAQ without repeating the setup steps.
+Shared descriptions and FAQ answers come from `src/content/site.ts`, including
+the structured-data FAQ. They keep Ask approval, deletion/restore limits,
+processing/encryption and answer uncertainty explicit without narrating setup.
+Writing and contact pages remove repeated account/address instructions while
+retaining unsaved-text, private-content and ownership-verification warnings.
 It uses the approved Space Grotesk family and does not wait for scroll-triggered
 reveals. The opening reads “Your AI notebook”; its default sample is a seminar
 note, not a claim that a dedicated study mode or flashcard feature is available.

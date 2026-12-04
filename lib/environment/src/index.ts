@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { billingLimits, resourceLimits } from "@lib/shared/billing";
+import { generationRoutingManifestSchema } from "@lib/shared/models";
 
 const origin = z.url().transform((value, ctx) => {
   const url = new URL(value);
@@ -174,6 +175,22 @@ const serverSchema = z.object({
     .min(256)
     .max(16384)
     .default(4096),
+  GENERATION_ROUTING_MANIFEST: z
+    .string()
+    .max(65536)
+    .transform((value, ctx) => {
+      try {
+        return JSON.parse(value) as unknown;
+      } catch {
+        ctx.addIssue({
+          code: "custom",
+          message: "Use a valid routing manifest JSON object",
+        });
+        return z.NEVER;
+      }
+    })
+    .pipe(generationRoutingManifestSchema)
+    .optional(),
   DEEPINFRA_API_KEY: z.string().optional(),
   MINIMAX_API_KEY: z.string().optional(),
   OPENAI_API_KEY: z.string().optional(),
@@ -185,6 +202,10 @@ const serverSchema = z.object({
     .enum(["alloy", "echo", "fable", "onyx", "nova", "shimmer"])
     .default("alloy"),
   MINIMAX_TTS_ENABLED: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+  MIMO_TTS_ENABLED: z
     .enum(["true", "false"])
     .default("false")
     .transform((value) => value === "true"),
@@ -301,6 +322,10 @@ const serverSchema = z.object({
     .string()
     .regex(/^[0-9a-f]{64}$/i)
     .optional(),
+  ASK_STAGING_KEY: z
+    .string()
+    .regex(/^[0-9a-f]{64}$/i)
+    .optional(),
   WRITING_PROVIDER_NOTICE: z.string().trim().min(20).max(1000).optional(),
   SHARE_LINK_KEY: z
     .string()
@@ -308,6 +333,21 @@ const serverSchema = z.object({
     .optional(),
 });
 export const serverEnvironmentSchema = serverSchema.superRefine((env, ctx) => {
+  if (
+    env.ASK_STAGING_KEY &&
+    [
+      env.CURSOR_SECRET,
+      env.SHARE_LINK_KEY,
+      env.MODEL_SETTINGS_KEY,
+      env.WRITING_STAGING_KEY,
+      env.DELETION_RECEIPT_KEY,
+    ].some((key) => key?.toLowerCase() === env.ASK_STAGING_KEY!.toLowerCase())
+  )
+    ctx.addIssue({
+      code: "custom",
+      path: ["ASK_STAGING_KEY"],
+      message: "Use a dedicated Ask staging key, not another service key",
+    });
   if (
     env.DELETION_RECEIPT_KEY &&
     [

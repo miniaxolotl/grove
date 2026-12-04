@@ -145,7 +145,7 @@ export function NotebookTools() {
           inert={view !== 1}
         >
           <p className={styles.title}>From recording to notes</p>
-          <p>Prepared transcript excerpt, not live transcription.</p>
+          <p>Sample transcript, not live transcription.</p>
           <div className={styles.transcript}>
             <span>00:04</span>
             <p>Recall the idea before checking your notes.</p>
@@ -156,10 +156,6 @@ export function NotebookTools() {
             <span>00:19</span>
             <p>Bring one question to the next seminar.</p>
           </div>
-          <p className={styles.note}>
-            In Grove, record a short voice note and keep its transcript with
-            your notes.
-          </p>
         </div>
         <div
           className={styles.panel}

@@ -7,6 +7,7 @@ import { parseArgs, TextEncoder } from "node:util";
 import process from "node:process";
 import { zipSync } from "fflate";
 import { resolveBrowserVersions } from "./release/browser-versions.mjs";
+import { writingDataAssets } from "./writing-data-assets.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 
@@ -101,6 +102,7 @@ export async function buildBrowserExtension({
     size,
   }));
   const packages = [];
+  const dictionaries = await writingDataAssets(root);
   const wasmInput =
     "lib/shared/node_modules/harper.js/dist/harper_wasm_slim_bg.wasm";
   const wasm = await readFile(join(root, wasmInput));
@@ -253,6 +255,7 @@ export async function buildBrowserExtension({
           }),
     };
     const files = {
+      ...dictionaries.files,
       "harper.wasm": wasm,
       "harper-worker.js": worker.outputFiles[0].contents,
       ...(target === "firefox"
@@ -297,7 +300,7 @@ export async function buildBrowserExtension({
       );
     }
     files["THIRD-PARTY-NOTICES.txt"] = new TextEncoder().encode(
-      notices.join("\n\n---\n\n"),
+      [...notices, dictionaries.notices].join("\n\n---\n\n"),
     );
     for (const [name, path] of Object.entries(assets))
       files[name] = await readFile(join(root, path));
@@ -318,7 +321,9 @@ export async function buildBrowserExtension({
       sourceVersion: manifest.version,
       config,
       sha256: createHash("sha256").update(zip).digest("hex"),
-      inputs: [...inputs, wasmInput].sort(),
+      inputs: [
+        ...new Set([...inputs, wasmInput, ...dictionaries.inputs]),
+      ].sort(),
       files: Object.fromEntries(
         Object.keys(files)
           .sort()

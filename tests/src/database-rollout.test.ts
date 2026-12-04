@@ -15,13 +15,34 @@ import {
   type RolloutDependencies,
 } from "../../scripts/release/database-rollout.mjs";
 
-const baseline = migrations.slice(
-  0,
-  migrations.findIndex((m) => m.name === "20261127_049_note_capacity"),
+// Exercise the reviewed online batch, not every future registry entry. A new
+// migration is not automatically authorized for rolling API/worker overlap.
+const reviewed = migrations.filter(
+  (migration) => migration.name <= "20261129_053_browser_proofing_consent",
 );
-const pending = migrations
+const baseline = reviewed.slice(
+  0,
+  reviewed.findIndex((m) => m.name === "20261127_049_note_capacity"),
+);
+const pending = reviewed
   .slice(baseline.length)
   .map((migration) => migration.name);
+
+// Historical online-batch verification, not current-source readiness. New source
+// requires later manual cutovers; routing-readiness.test.ts verifies that gate.
+async function probeReviewedBatch(db: Knex) {
+  await db.raw(
+    "SELECT source_from,source_to FROM memory_embedding_chunks LIMIT 0",
+  );
+  await db.raw("SELECT note_order_version FROM accounts LIMIT 0");
+  await db.raw(
+    "SELECT account_id,scope,memory_id,rank FROM note_order_positions LIMIT 0",
+  );
+  await db.raw(
+    "SELECT scope,version,generation,automatic,revoked_at FROM proofing_consents LIMIT 0",
+  );
+  await assert.rejects(probeDatabase(db), { code: "42P01" });
+}
 
 async function fixture(
   run: (f: {
@@ -70,7 +91,7 @@ async function fixture(
     const dependencies = {
       assertCurrent: () => {},
       assertSource: () => {},
-      registry: migrations,
+      registry: reviewed,
       connect: (
         value: string,
         options: Parameters<typeof createDatabase>[1],
@@ -81,7 +102,14 @@ async function fixture(
         // This explicitly owned loopback fixture has no TLS. The production
         // connection is never given this adapter; its TLS checks remain mandatory.
         local.search = "";
-        return createDatabase(local.href, { ...options, ssl: false });
+        const db = createDatabase(local.href, { ...options, ssl: false });
+        db.client.config.migrations = {
+          migrationSource: {
+            ...migrationSource,
+            getMigrations: async () => reviewed,
+          },
+        };
+        return db;
       },
     };
     await run({ owner, runtime, worker, env, dependencies });
@@ -166,8 +194,8 @@ test("automatic 048→053 preserves populated authored rows, consents, history, 
       (await owner("knex_migrations").orderBy("id")).slice(0, baseline.length),
       before.history,
     );
-    await probeDatabase(runtime);
-    await probeDatabase(worker);
+    await probeReviewedBatch(runtime);
+    await probeReviewedBatch(worker);
     assert.equal(
       (await tenant(runtime, otherId, (trx) => trx("memories"))).length,
       0,
@@ -189,9 +217,27 @@ test("automatic 048→053 preserves populated authored rows, consents, history, 
   });
 });
 
+test("unreviewed speech/routing cutovers stop automatic rollout without touching retained history or owner locks", async () => {
+  await fixture(async ({ owner, env, dependencies }) => {
+    assert(
+      migrations.some(
+        (migration) => migration.name === "20261130_054_speech_cutover",
+      ),
+    );
+    const history = await owner("knex_migrations").orderBy("id");
+    await assert.rejects(
+      rolloutMigrations(env, { ...dependencies, registry: migrations }),
+      /retained migration history and Knex lock/,
+    );
+    assert.deepEqual(await owner("knex_migrations").orderBy("id"), history);
+    assert.equal((await owner("knex_migrations_lock").first()).isLocked, 0);
+    assert.equal(await owner.schema.hasTable("routing_control"), false);
+  });
+});
+
 test("DDL failure rolls back the entire pending batch and durable history before a safe retry", async () => {
   await fixture(async ({ owner, env, dependencies }) => {
-    const failed = migrations.map((migration) =>
+    const failed = reviewed.map((migration) =>
       migration.name === pending[1]
         ? {
             ...migration,
@@ -269,8 +315,8 @@ test("busy runtime and foreign-key parent tables yield before DDL, release parti
         assert.equal(waits, 1, table);
         assert.equal(result.attempts, 2);
         assert.deepEqual(result.applied, pending);
-        await probeDatabase(runtime);
-        await probeDatabase(worker);
+        await probeReviewedBatch(runtime);
+        await probeReviewedBatch(worker);
         assert.equal((await owner("knex_migrations_lock").first()).isLocked, 0);
       } finally {
         if (!released) await writer.rollback();
@@ -321,8 +367,8 @@ test("the first admission lock queues behind a short worker transaction instead 
       if (error) throw error;
       assert.equal(result!.attempts, 1);
       assert.deepEqual(result!.applied, pending);
-      await probeDatabase(runtime);
-      await probeDatabase(worker);
+      await probeReviewedBatch(runtime);
+      await probeReviewedBatch(worker);
       assert.equal((await owner("knex_migrations_lock").first()).isLocked, 0);
     } finally {
       if (!released) await writer.rollback();
@@ -342,7 +388,7 @@ test("a real PostgreSQL deadlock rolls back the batch before a bounded fresh-tra
     let attempts = 0;
     let released = false;
     const retries: string[] = [];
-    const registry = migrations.map((migration) =>
+    const registry = reviewed.map((migration) =>
       migration.name === pending[0]
         ? {
             ...migration,
@@ -400,7 +446,7 @@ test("a real PostgreSQL deadlock rolls back the batch before a bounded fresh-tra
       assert.equal(result.attempts, 2);
       assert.equal(attempts, 2);
       assert.deepEqual(result.applied, pending);
-      await probeDatabase(runtime);
+      await probeReviewedBatch(runtime);
       assert.equal(
         (await rolloutMigrations(env, dependencies)).status,
         "unchanged",

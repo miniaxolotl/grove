@@ -6,12 +6,20 @@
   "main": "./src/index.ts",
   "types": "./src/index.ts",
   "exports": {
+    "./browser-panel": "./src/browser-panel.ts",
+    "./editor-actions": "./src/editor-actions.ts",
+    "./reader-actions": "./src/reader-actions.ts",
+    "./speech-kind": "./src/speech-kind.ts",
     "./proofing-contract": "./src/proofing-contract.ts",
     "./writing-assistance": "./src/writing-assistance.ts",
     "./writing-core": "./src/writing-core.ts",
     "./writing-client": "./src/writing-client.ts",
+    "./writing-assets": "./src/writing-assets.ts",
     "./writing-harper-worker": "./src/writing-harper-worker.ts",
     "./writing-settings": "./src/writing-settings.ts",
+    "./writing-preferences": "./src/writing-preferences.ts",
+    "./writing-locales": "./src/writing-locales.ts",
+    "./writing-enhanced-profile": "./src/writing-enhanced-profile.ts",
     "./markdown": "./src/markdown.ts",
     "./web-capture": "./src/web-capture.ts",
     "./files": "./src/files.ts",
@@ -45,6 +53,7 @@
     "./jobs": "./src/jobs.ts",
     "./conversations": "./src/conversations.ts",
     "./ask-tools": "./src/ask-tools.ts",
+    "./ask-effort": "./src/ask-effort.ts",
     "./agent-media": "./src/agent-media.ts",
     "./conversation-history": "./src/conversation-history.ts",
     "./relationships": "./src/relationships.ts",
@@ -62,7 +71,8 @@
     "mdast-util-gfm": "3.1.0",
     "micromark-extension-gfm": "3.0.0",
     "harper.js": "3.2.0",
-    "zod": "~4.1.8"
+    "hunspell-asm": "4.0.2",
+    "zod": "~4.6.7"
   },
   "devDependencies": {
     "@lib/eslint-config": "workspace:*",

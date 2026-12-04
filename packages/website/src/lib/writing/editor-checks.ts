@@ -1,5 +1,6 @@
 import type { EditorView, ViewUpdate } from "@codemirror/view";
 import { Transaction } from "@codemirror/state";
+import { resolveWritingLocale } from "@lib/shared/writing-locales";
 import {
   dictionaryWordKey,
   writingRules,
@@ -207,6 +208,17 @@ export class EditorChecks {
   checkLocal = async (scope: "document" | "paragraph" = "document") => {
     clearTimeout(this.timer);
     if (this.stopped || this.composing || this.view.state.readOnly) return;
+    if (
+      !this.settings.spelling &&
+      !resolveWritingLocale(this.settings.locale)?.localGrammar
+    ) {
+      this.local = [];
+      this.state.status = "idle";
+      this.state.notice =
+        "On-device spelling is off. Grammar needs Enhanced grammar.";
+      this.paint();
+      return;
+    }
     if (this.pendingLocal) {
       this.queued = scope;
       return;
@@ -335,7 +347,14 @@ export class EditorChecks {
         await this.enhanced.request(
           "check",
           "POST",
-          { text, revision: rev, rules },
+          {
+            text,
+            revision: rev,
+            rules,
+            ...(this.settings.locale && this.settings.locale !== "en-US"
+              ? { locale: this.settings.locale }
+              : {}),
+          },
           signal,
           manual ? "manual" : "automatic",
         ),

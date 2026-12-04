@@ -1,0 +1,43 @@
+Grove local spelling assets
+
+Grove's application code and authored New Zealand supplement remain MIT. These
+separately licensed data and native components are not relicensed by Grove.
+
+French: Grammalecte French classique 7.5, distributed by dictionary-fr 3.0.0.
+MPL-2.0. Copyright Olivier R. and contributors. See licenses/fr.txt and
+licenses/MPL-2.0.txt. The compressed AFF/DIC files contain the unmodified source.
+One shared dictionary serves France, Canada, Belgium and Switzerland; this is not
+four independently maintained dictionaries.
+
+German DE/AT/CH: igerman98 + frami, version 20161207+frami20170109, distributed
+by LanguageTool 6.8, commit e807fcde6a6506191e1470744d2345da28c26be6.
+GPL-2.0-or-3.0. Copyright Björn Jacke and Franz Michael Baumann.
+See licenses/de-*.txt, licenses/*frami_README.txt and licenses/COPYING_GPLv*.txt.
+The compressed AFF/DIC files contain the unmodified, editable dictionary source.
+
+South African English: LibreOffice dictionaries commit
+79195b017e6d70151337856c59e7d13d311d6630. LGPL-2.1.
+See licenses/en-ZA.txt for authorship, component notices and the full license.
+The compressed AFF/DIC files contain the unmodified source.
+
+New Zealand English: elastic/hunspell commit
+cc1e74c4ca711f0625f6b73f883197794379aa97, dictionary 0.9 beta Build 06SEP03.
+LGPL-2.1 with the included WordNet notice. See licenses/en-NZ-*.txt.
+Grove converts the declared ISO8859-1 text to UTF-8 and changes SET to UTF-8;
+no lexical entries or affix rules are changed. Original bytes are supplied in
+sources/en-NZ.*.original.gz. en-NZ-supplement.json is separate MIT-authored data.
+
+Hunspell native 1.6.2: LGPL-2.1-or-later (also offered upstream under GPL/MPL).
+Copyright Hunspell authors; see licenses/hunspell-COPYING*.txt and the complete
+sources/hunspell-1.6.2.tar.gz archive, native commit
+2730ad3d32d839f439ba7f286e3600cd9294a978. The WASM build comes from
+docker-hunspell-wasm fc6a952fd11ae95f4bce4118c1b41f5bee3d91d1, distributed in
+hunspell-asm 4.0.2. Its original build/preprocessor/CI recipe and wrapper source
+are included in sources/hunspell-wasm-build.tar.gz and
+sources/hunspell-asm-4.0.2.tar.gz; see licenses/hunspell-asm-MIT.txt.
+Grove calls the native C interface directly; it does not bundle the upstream
+JavaScript loader or its transitive packages. Source and build material is
+provided alongside the binary, not by an expiring download offer.
+
+See README.md for source hashes, conversion and rebuild instructions. The files
+in manifest.json identify exact upstream source locations and archive revisions.

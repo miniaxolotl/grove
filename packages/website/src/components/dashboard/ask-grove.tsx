@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   useCallback,
+  useId,
 } from "react";
 import type {
   DocumentList,
@@ -54,6 +55,10 @@ import { SearchField } from "./ui/search-field";
 import { deferredFeature } from "./deferred-feature";
 import { useWorkspaceSearch } from "./workspace-search";
 import { AskComposer } from "./ask-composer";
+import { AskCopyAnswer } from "./ask-copy-answer";
+import { documentLocation } from "@/lib/ask-answer";
+import { askEffortSchema, type AskEffort } from "@lib/shared/ask-effort";
+import { Select } from "./ui/select";
 import {
   AskSourcePicker,
   SelectedSources,
@@ -101,6 +106,18 @@ function reconcileReply(
     ],
   };
 }
+const durablePending = (turn: ConversationTurn) =>
+  turn.status === "pending" &&
+  !!turn.work &&
+  ["queued", "processing", "backoff", "recovering"].includes(turn.work.status);
+const replyStatus: Partial<
+  Record<NonNullable<ConversationTurn["work"]>["status"], string>
+> = {
+  queued: "Reply queued",
+  processing: "Preparing your reply…",
+  backoff: "Waiting to try again…",
+  recovering: "Recovering your reply…",
+};
 
 export function AskGrove({
   projectId,
@@ -146,6 +163,10 @@ export function AskGrove({
     session?.mode ?? "answer",
   );
   const [draft, setDraft] = useState(session?.draft ?? "");
+  const [composerFocus, setComposerFocus] = useState(0);
+  const [effort, setEffort] = useState<AskEffort>(
+    session?.effort ?? "balanced",
+  );
   const [sources, setSources] = useState<SourceSelection | undefined>(
     session?.sources,
   );
@@ -165,13 +186,23 @@ export function AskGrove({
   useResourceTitle(
     !embedded ? (conversation?.title ?? "Ask Grove") : undefined,
   );
-  const [pending, setPending] = useState(false);
+  const [sending, setPending] = useState(false);
+  const pending = sending || !!conversation?.turns.some(durablePending);
+  const stoppedTurns = useRef(new Set<string>());
+  const statusFocus = useRef<string | null>(null);
   const [actionError, setError] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [refreshTurn, setRefreshTurn] = useState<ConversationTurn>();
+  const [handoffOpen, setHandoffOpen] = useState(false);
+  const [handoffScope, setHandoffScope] = useState<"current" | "all">(
+    "current",
+  );
+  const documentsId = useId();
   const conversationDrafts = useRef(session?.conversationDrafts ?? {});
   const reviewFromStart = useRef(false);
   const [actionBusy, setActionBusy] = useState<string>();
   const [toolsBusy, setToolsBusy] = useState(false);
+  const toolsTrigger = useRef<HTMLButtonElement>(null);
   const toolsRunning = useRef(false);
   const [toolsError, setToolsError] = useState("");
   const [toolsNotice, setToolsNotice] = useState("");
@@ -191,7 +222,7 @@ export function AskGrove({
       (!unconfirmed || pending) &&
       !actionBusy &&
       !toolsBusy,
-    refetchInterval: pending ? 2000 : false,
+    refetchInterval: (q) => (!q.state.error && pending ? 2000 : false),
   });
   const [seenChat, setSeenChat] = useState<Conversation>();
   if (chatQuery.data !== seenChat) {
@@ -200,6 +231,7 @@ export function AskGrove({
       chatQuery.data &&
       (!unconfirmed || pending) &&
       (!pending ||
+        !unconfirmed ||
         (chatQuery.data.version >= (conversation?.version ?? 0) &&
           chatQuery.data.turns.some((turn) => turn.id === unconfirmed?.id))) &&
       chatQuery.data.id === conversationId
@@ -211,7 +243,12 @@ export function AskGrove({
     [403, 404].includes(chatQuery.error.status);
   if (unavailable && conversation && !pending) setConversation(undefined);
   const error =
-    actionError || (chatQuery.error ? errorMessage(chatQuery.error) : "");
+    actionError ||
+    (!pending &&
+    chatQuery.error &&
+    !conversation?.turns.some((turn) => turn.work && turn.status !== "ready")
+      ? errorMessage(chatQuery.error)
+      : "");
   const [query, setQuery] = useState(session?.query ?? "");
   const [stopped, setStopped] = useState(session?.searchStopped ?? false);
   const searchInput = useRef<HTMLInputElement>(null);
@@ -244,6 +281,17 @@ export function AskGrove({
   const request = useRef<AbortController | null>(null);
   const running = useRef(false);
   const conversationElement = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (
+      statusFocus.current &&
+      conversation?.turns.some(
+        (turn) => turn.id === statusFocus.current && turn.status === "ready",
+      )
+    ) {
+      statusFocus.current = null;
+      conversationElement.current?.focus({ preventScroll: true });
+    }
+  }, [conversation]);
   const following = useRef(true);
   const [showLatest, setShowLatest] = useState(false);
   const creation = useRef<string | undefined>(session?.conversationId);
@@ -258,6 +306,7 @@ export function AskGrove({
       includePersonal,
       mode,
       draft,
+      effort,
       sources,
       rejected,
       query,
@@ -273,6 +322,7 @@ export function AskGrove({
     includePersonal,
     mode,
     draft,
+    effort,
     sources,
     rejected,
     query,
@@ -350,9 +400,12 @@ export function AskGrove({
     setPendingTools(undefined);
     setError("");
     setSelected(null);
+    setRefreshTurn(undefined);
+    setHandoffOpen(false);
     if (clearDraft) {
       const scratch = conversationDrafts.current.new;
       setDraft(scratch?.draft ?? "");
+      setEffort(scratch?.effort ?? "balanced");
       setSources(scratch?.sources);
       setRejected(scratch?.rejected);
       if (scratch?.scope) {
@@ -362,9 +415,10 @@ export function AskGrove({
     }
   }
   function rememberDraft(id: string) {
-    if (draft || unconfirmed || sources || rejected)
+    if (draft || unconfirmed || sources || rejected || effort !== "balanced")
       conversationDrafts.current[id] = {
         draft,
+        effort,
         unconfirmed,
         scope,
         includePersonal,
@@ -373,26 +427,34 @@ export function AskGrove({
       };
     else delete conversationDrafts.current[id];
   }
-  function stop() {
+  async function stop() {
+    const turn =
+      conversation?.turns.findLast((t) => t.status === "pending") ??
+      unconfirmed;
+    const id = conversation?.id ?? conversationId;
+    if (turn && id) stoppedTurns.current.add(turn.id);
     request.current?.abort();
     request.current = null;
     running.current = false;
     setPending(false);
-    setConversation(
-      (chat) =>
-        chat && {
-          ...chat,
-          turns: chat.turns.map((turn) =>
-            turn.status === "pending"
-              ? {
-                  ...turn,
-                  status: "failed",
-                  error: "Reply stopped. Try again when you’re ready.",
-                }
-              : turn,
-          ),
-        },
-    );
+    if (!turn || !id) return;
+    setActionBusy(turn.id);
+    try {
+      const result = await api<Conversation>(
+        `/conversations/${id}/turns/${turn.id}/cancel`,
+        {},
+      );
+      setConversation(result);
+      setUnconfirmed(undefined);
+      cache.client.setQueryData(
+        cache.resource<Conversation>(`/conversations/${id}`).queryKey,
+        result,
+      );
+    } catch (error) {
+      setError(errorMessage(error));
+    } finally {
+      setActionBusy(undefined);
+    }
   }
   async function openChat(
     id: string,
@@ -421,14 +483,24 @@ export function AskGrove({
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
           id,
         )
-      )
-        throw new Error(
-          "This conversation link is invalid. Open History or start a new conversation.",
+      ) {
+        // Use the same identity/draft cleanup as other failed opens. Returning
+        // here would leave Retry and the composer bound to the previous chat.
+        throw new DashboardApiError(
+          "conversation_link_invalid",
+          "Invalid conversation link",
+          0,
         );
-      const chat = await api<Conversation>(
+      }
+      const resource = cache.resource<Conversation>(`/conversations/${id}`);
+      // An explicit open/reload must not reuse a fresh snapshot. Cancel only
+      // this resource's old query so its late response cannot undo the read.
+      await cache.client.cancelQueries({
+        queryKey: resource.queryKey,
+        exact: true,
+      });
+      const chat = await cache.readFresh<Conversation>(
         `/conversations/${id}`,
-        undefined,
-        undefined,
         signal,
       );
       if (signal.aborted) return;
@@ -443,8 +515,11 @@ export function AskGrove({
       setToolsError("");
       setToolsNotice("");
       if (id !== conversationId) {
+        setRefreshTurn(undefined);
+        setHandoffOpen(false);
         rememberDraft(conversationId ?? "new");
         setDraft(conversationDrafts.current[id]?.draft ?? "");
+        setEffort(conversationDrafts.current[id]?.effort ?? "balanced");
         setSources(conversationDrafts.current[id]?.sources);
         setRejected(conversationDrafts.current[id]?.rejected);
       }
@@ -476,6 +551,7 @@ export function AskGrove({
           setConversation(undefined);
           setUnconfirmed(conversationDrafts.current[id]?.unconfirmed);
           setDraft(conversationDrafts.current[id]?.draft ?? "");
+          setEffort(conversationDrafts.current[id]?.effort ?? "balanced");
           setSources(conversationDrafts.current[id]?.sources);
           setRejected(conversationDrafts.current[id]?.rejected);
         }
@@ -500,7 +576,13 @@ export function AskGrove({
       toolsError ||
       toolsRunning.current ||
       documentState.busy ||
-      documentState.blocked
+      documentState.blocked ||
+      (!retry && (conversation?.version ?? 0) >= 100) ||
+      (!retry &&
+        !refresh &&
+        !!sources &&
+        !sources.context.notes.length &&
+        !sources.context.notebooks.length)
     )
       return;
     following.current = true;
@@ -514,6 +596,9 @@ export function AskGrove({
       id: retry?.id ?? crypto.randomUUID(),
       query: question,
       format: retry?.format ?? format,
+      ...((refresh ? refresh.effort : retry ? retry.effort : effort)
+        ? { effort: refresh ? refresh.effort : retry ? retry.effort : effort }
+        : {}),
       expectedVersion: retry?.expectedVersion ?? conversation?.version ?? 0,
       ...(refresh || retry?.refreshSources ? { refreshSources: true } : {}),
       ...((refresh ? refresh.context : retry ? retry.context : sources?.context)
@@ -534,6 +619,7 @@ export function AskGrove({
       : retry
         ? selectionFor(retry)
         : sources;
+    let staged = false;
     try {
       let chat = conversation;
       if (!chat) {
@@ -568,6 +654,7 @@ export function AskGrove({
         id: input.id,
         question,
         format: input.format,
+        ...(input.effort ? { effort: input.effort } : {}),
         expectedVersion: input.expectedVersion,
         context: input.context,
         status: "pending",
@@ -578,6 +665,7 @@ export function AskGrove({
         documentsVersion: input.documentsVersion,
       };
       setUnconfirmed(turn);
+      staged = true;
       setConversation({
         ...chat,
         version: input.expectedVersion + 1,
@@ -596,13 +684,20 @@ export function AskGrove({
         controller.signal,
       );
       if (!controller.signal.aborted) {
+        if (stoppedTurns.current.has(input.id)) return;
         setConversation(result);
         setUnconfirmed(undefined);
+        cache.client.setQueryData(
+          cache.resource<Conversation>(`/conversations/${id}`).queryKey,
+          result,
+        );
       }
     } catch (e) {
       if (!controller.signal.aborted) {
         const message = errorMessage(e);
-        setError(message);
+        // Once the turn exists, its recovery panel owns the failure. Creation
+        // and pre-turn attachment failures still belong to the action area.
+        setError(staged ? "" : message);
         if (
           e instanceof DashboardApiError &&
           e.code === "context_unavailable" &&
@@ -678,7 +773,7 @@ export function AskGrove({
   async function configureTools(tools: AskTools) {
     if (toolsRunning.current || loading || actionBusy) return;
     toolsRunning.current = true;
-    if (pending) stop();
+    if (pending) await stop();
     setToolsBusy(true);
     setToolsError("");
     setToolsNotice("");
@@ -739,7 +834,9 @@ export function AskGrove({
   const visibleSearch = searchReady
     ? {
         result: searchQuery.data,
-        error: searchQuery.error ? errorMessage(searchQuery.error) : undefined,
+        error: searchQuery.error
+          ? errorMessage(searchQuery.error, "Search is currently unavailable.")
+          : undefined,
       }
     : undefined;
   const historyButton = (
@@ -870,6 +967,30 @@ export function AskGrove({
                 </span>
               </div>
             ) : null}
+            {conversation &&
+              (conversation.turns.filter((t) => t.status === "ready").length >=
+                8 ||
+                conversation.version >= 90) && (
+                <div className="ask-continuity">
+                  <details>
+                    <summary>Conversation context</summary>
+                    <p>
+                      Replies can use the last eight completed answers. Restate
+                      older details or choose their source notes.
+                    </p>
+                  </details>
+                  {conversation.version >= 90 && conversation.version < 100 && (
+                    <button
+                      type="button"
+                      className="text-button"
+                      disabled={pending || !!actionBusy || toolsBusy}
+                      onClick={() => setHandoffOpen(true)}
+                    >
+                      Continue in a new conversation
+                    </button>
+                  )}
+                </div>
+              )}
             <div
               className="ask-conversation"
               ref={conversationElement}
@@ -958,10 +1079,12 @@ export function AskGrove({
                               pending ||
                               !!actionBusy ||
                               !!draft.trim() ||
-                              !!sources
+                              !!sources ||
+                              conversation.version >= 100
                             }
                             onClick={() => {
                               setDraft(turn.question);
+                              setEffort(turn.effort ?? "balanced");
                               setSources(selectionFor(turn));
                               setSourcePicker("notes");
                             }}
@@ -985,6 +1108,86 @@ export function AskGrove({
                           onUndo={() => void apply(turn, true)}
                         />
                       )}
+                      {turn.status === "ready" && turn.result && (
+                        <div className="ask-answer-actions">
+                          <AskCopyAnswer
+                            result={turn.result}
+                            question={index + 1}
+                            disabled={pending || loading || !!actionBusy}
+                            load={async (signal) => {
+                              // Recheck access, including pruned source evidence, on
+                              // explicit copy. Never fall back to an old snapshot.
+                              try {
+                                await cache.client.cancelQueries({
+                                  queryKey: cache.resource<Conversation>(
+                                    `/conversations/${conversation.id}`,
+                                  ).queryKey,
+                                  exact: true,
+                                });
+                                const current =
+                                  await cache.readFresh<Conversation>(
+                                    `/conversations/${conversation.id}`,
+                                    signal,
+                                  );
+                                signal.throwIfAborted();
+                                following.current = false;
+                                setConversation((previous) =>
+                                  previous?.id === current.id &&
+                                  previous.version <= current.version &&
+                                  JSON.stringify(previous) !==
+                                    JSON.stringify(current)
+                                    ? current
+                                    : previous,
+                                );
+                                return (
+                                  current.turns.find(
+                                    (t) =>
+                                      t.id === turn.id && t.status === "ready",
+                                  )?.result ?? undefined
+                                );
+                              } catch (error) {
+                                if (
+                                  !signal.aborted &&
+                                  error instanceof DashboardApiError &&
+                                  [403, 404].includes(error.status)
+                                ) {
+                                  setConversation((previous) =>
+                                    previous?.id === conversation.id
+                                      ? undefined
+                                      : previous,
+                                  );
+                                  setError(
+                                    "This conversation is no longer available.",
+                                  );
+                                }
+                                throw error;
+                              }
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="text-button"
+                            aria-label={`Revise question ${index + 1}`}
+                            disabled={
+                              pending ||
+                              loading ||
+                              !!actionBusy ||
+                              !!draft.trim() ||
+                              !!sources ||
+                              conversation.version >= 100
+                            }
+                            title="Edit as a new question. Send or clear your current draft first."
+                            onClick={() => {
+                              setDraft(turn.question);
+                              setEffort(turn.effort ?? "balanced");
+                              setSources(selectionFor(turn));
+                              setComposerFocus((value) => value + 1);
+                            }}
+                          >
+                            Revise question
+                          </button>
+                        </div>
+                      )}
                       {turn.result?.usage ? (
                         <p className="ask-answer-note">
                           {turn.result.usage.status === "cached"
@@ -1001,16 +1204,19 @@ export function AskGrove({
                       turn.result &&
                       !turn.result.proposal &&
                       !turn.result.organization &&
-                      !turn.result.lifecycle &&
-                      index === conversation.turns.length - 1 ? (
+                      !turn.result.lifecycle ? (
                         <button
                           type="button"
                           className="text-button"
                           disabled={
-                            pending || loading || !!actionBusy || toolsBusy
+                            pending ||
+                            loading ||
+                            !!actionBusy ||
+                            toolsBusy ||
+                            conversation.version >= 100
                           }
                           title="Read current notes and refresh web sources. Fresh work uses one Ask action."
-                          onClick={() => void ask(turn.format, undefined, turn)}
+                          onClick={() => setRefreshTurn(turn)}
                         >
                           Refresh sources
                         </button>
@@ -1023,58 +1229,99 @@ export function AskGrove({
                           saved notes.
                         </p>
                       )}
-                      {turn.status === "pending" && pending && (
+                      {turn.work && turn.status !== "ready" && (
+                        <div
+                          className="ask-pending ask-work-status"
+                          role="status"
+                        >
+                          <span
+                            className={
+                              turn.status === "failed" ? "ask-error" : undefined
+                            }
+                          >
+                            {chatQuery.error
+                              ? "Reply status unavailable."
+                              : turn.status === "failed"
+                                ? turn.error
+                                : replyStatus[turn.work.status]}
+                          </span>
+                          <button
+                            type="button"
+                            className="text-button"
+                            aria-disabled={chatQuery.isFetching}
+                            onFocus={() => {
+                              statusFocus.current = turn.id;
+                            }}
+                            onBlur={() => {
+                              statusFocus.current = null;
+                            }}
+                            onClick={() => {
+                              if (!chatQuery.isFetching)
+                                void chatQuery.refetch();
+                            }}
+                          >
+                            Check status
+                          </button>
+                        </div>
+                      )}
+                      {!turn.work && turn.status === "pending" && pending && (
                         <p className="ask-pending" role="status">
                           {researchActivityLabel(turn.toolRuns)}
                         </p>
                       )}
-                      {(turn.status === "failed" ||
-                        (turn.status === "pending" && !pending)) && (
-                        <div className="ask-error">
-                          <p>
-                            {turn.error ||
-                              "This reply is still in progress. Reopen the conversation to check it."}
-                          </p>
-                          {index === conversation.turns.length - 1 && (
+                      {!turn.work &&
+                        (turn.status === "failed" ||
+                          (turn.status === "pending" && !pending)) && (
+                          <div className="ask-error">
+                            <p>
+                              {turn.error ||
+                                "This reply is still in progress. Reopen the conversation to check it."}
+                            </p>
+                            {index === conversation.turns.length - 1 &&
+                              !turn.work && (
+                                <button
+                                  className="text-button"
+                                  disabled={pending || !!actionBusy}
+                                  onClick={() => void ask(turn.format, turn)}
+                                >
+                                  Try again
+                                </button>
+                              )}
                             <button
                               className="text-button"
                               disabled={pending || !!actionBusy}
-                              onClick={() => void ask(turn.format, turn)}
+                              onClick={() => void openChat(conversation.id)}
                             >
-                              Try again
+                              Reload conversation
                             </button>
-                          )}
-                          <button
-                            className="text-button"
-                            disabled={pending || !!actionBusy}
-                            onClick={() => void openChat(conversation.id)}
-                          >
-                            Reload conversation
-                          </button>
-                        </div>
-                      )}
+                          </div>
+                        )}
                     </div>
                   </section>
                 ))
               )}
             </div>
-            {showLatest && (
+            {!!conversation?.turns.length && (
               <div className="ask-reading-controls">
-                <button
-                  type="button"
-                  className="ask-latest"
-                  onClick={() => {
-                    following.current = true;
-                    setShowLatest(false);
-                    conversationElement.current?.focus({ preventScroll: true });
-                    conversationElement.current?.scrollTo({
-                      top: conversationElement.current.scrollHeight,
-                      behavior: "instant",
-                    });
-                  }}
-                >
-                  <ArrowDown size={16} /> Latest reply
-                </button>
+                {showLatest && (
+                  <button
+                    type="button"
+                    className="ask-latest"
+                    onClick={() => {
+                      following.current = true;
+                      setShowLatest(false);
+                      conversationElement.current?.focus({
+                        preventScroll: true,
+                      });
+                      conversationElement.current?.scrollTo({
+                        top: conversationElement.current.scrollHeight,
+                        behavior: "instant",
+                      });
+                    }}
+                  >
+                    <ArrowDown size={16} /> Latest reply
+                  </button>
+                )}
               </div>
             )}
             {error && (
@@ -1117,6 +1364,7 @@ export function AskGrove({
               </div>
             )}
             <AskDocuments
+              regionId={documentsId}
               conversationId={conversationId}
               ensureChat={async () => {
                 if (conversationId) return conversationId;
@@ -1134,6 +1382,7 @@ export function AskGrove({
               onState={documentChanged}
             />
             <AskComposer
+              focusRequest={composerFocus}
               value={draft}
               onChange={setDraft}
               onSend={(format) => void ask(format)}
@@ -1142,14 +1391,92 @@ export function AskGrove({
               disabled={
                 loading || !!actionBusy || (!!conversationId && !conversation)
               }
-              sendDisabled={
-                toolsBusy ||
-                !!toolsError ||
-                documentState.busy ||
-                documentState.blocked ||
-                (!!sources &&
-                  !sources.context.notes.length &&
-                  !sources.context.notebooks.length)
+              blocker={
+                loading
+                  ? { kind: "opening", message: "Opening conversation…" }
+                  : actionBusy
+                    ? {
+                        kind: "action_pending",
+                        message: "Finishing your change…",
+                      }
+                    : conversationId && !conversation
+                      ? {
+                          kind: "unavailable",
+                          message: "Open this conversation before sending.",
+                          action: {
+                            label: "Review conversation",
+                            run: () =>
+                              conversationElement.current
+                                ?.querySelector<HTMLButtonElement>(
+                                  ".ask-welcome button",
+                                )
+                                ?.focus(),
+                          },
+                        }
+                      : (conversation?.version ?? 0) >= 100
+                        ? {
+                            kind: "conversation_full",
+                            message: "This conversation is full.",
+                            action: {
+                              label: "Continue in a new conversation",
+                              run: () => setHandoffOpen(true),
+                            },
+                          }
+                        : toolsBusy
+                          ? {
+                              kind: "tools_pending",
+                              message: "Saving tool choices before sending…",
+                            }
+                          : toolsError
+                            ? {
+                                kind: "tools_unconfirmed",
+                                message: "Tool choices aren’t confirmed.",
+                                action: {
+                                  label: "Review tools",
+                                  run: () => {
+                                    const trigger = toolsTrigger.current;
+                                    trigger?.focus();
+                                    if (
+                                      trigger?.getAttribute("aria-expanded") !==
+                                      "true"
+                                    )
+                                      trigger?.click();
+                                  },
+                                },
+                              }
+                            : documentState.busy || documentState.blocked
+                              ? {
+                                  kind: documentState.busy
+                                    ? "documents_pending"
+                                    : "documents_blocked",
+                                  message: documentState.busy
+                                    ? "Preparing attachments before sending…"
+                                    : "Attachments need attention before sending.",
+                                  action: {
+                                    label: "Review attachments",
+                                    run: () => {
+                                      const region =
+                                        document.getElementById(documentsId);
+                                      const control =
+                                        region?.querySelector<HTMLElement>(
+                                          ".app-error button:not(:disabled), .ask-document-list button:not(:disabled)",
+                                        );
+                                      (control ?? region)?.focus();
+                                    },
+                                  },
+                                }
+                              : sources &&
+                                  !sources.context.notes.length &&
+                                  !sources.context.notebooks.length
+                                ? {
+                                    kind: "sources_empty",
+                                    message: "No sources selected.",
+                                    action: {
+                                      label: "Choose sources",
+                                      run: () => setSourcePicker("notes"),
+                                    },
+                                  }
+                                : undefined
               }
               onMention={(kind, value, start, end) => {
                 mention.current = { value, start, end };
@@ -1170,6 +1497,20 @@ export function AskGrove({
               }
               tools={
                 <>
+                  <Select
+                    aria-label="Answer effort"
+                    className="ask-effort"
+                    value={effort}
+                    onValueChange={(value) =>
+                      setEffort(askEffortSchema.parse(value))
+                    }
+                    disabled={pending || loading || !!actionBusy}
+                    options={[
+                      { value: "quick", label: "Quick" },
+                      { value: "balanced", label: "Balanced" },
+                      { value: "thorough", label: "Thorough" },
+                    ]}
+                  />
                   <button
                     type="button"
                     className="text-button ask-sources-button"
@@ -1184,6 +1525,7 @@ export function AskGrove({
                     <AtSign size={16} /> <span>Sources</span>
                   </button>
                   <AskToolMenu
+                    triggerRef={toolsTrigger}
                     tools={effectiveTools}
                     available={capabilities.data?.available}
                     busy={
@@ -1372,6 +1714,97 @@ export function AskGrove({
           }}
         />
       )}
+      {refreshTurn && (
+        <Dialog title="Refresh sources" close={() => setRefreshTurn(undefined)}>
+          <div className="app-form">
+            <p>
+              Create a new reply using this question, its selected notes,
+              current attachments and tool choices. Fresh work uses one Ask
+              action. Your draft and earlier answer stay unchanged.
+            </p>
+            <p>{refreshTurn.question}</p>
+            <div className="flex flex-wrap gap-3">
+              <Button
+                variant="secondary"
+                data-autofocus
+                onClick={() => setRefreshTurn(undefined)}
+              >
+                Cancel
+              </Button>
+              <Button
+                disabled={pending || loading || !!actionBusy || toolsBusy}
+                onClick={() => {
+                  const turn = refreshTurn;
+                  setRefreshTurn(undefined);
+                  void ask(turn.format, undefined, turn);
+                }}
+              >
+                Create fresh reply
+              </Button>
+            </div>
+          </div>
+        </Dialog>
+      )}
+      {handoffOpen && (
+        <Dialog
+          title="Continue in a new conversation"
+          close={() => setHandoffOpen(false)}
+        >
+          <div className="app-form">
+            <p>
+              Only your unsent question and effort move. Answers, selected
+              sources and attachments stay in this conversation.
+            </p>
+            <fieldset>
+              <legend>Where should the new conversation look?</legend>
+              <label>
+                <input
+                  type="radio"
+                  name="handoff-scope"
+                  checked={handoffScope === "current"}
+                  onChange={() => setHandoffScope("current")}
+                />{" "}
+                Keep current notebook scope
+              </label>
+              <label>
+                <input
+                  type="radio"
+                  name="handoff-scope"
+                  checked={handoffScope === "all"}
+                  onChange={() => setHandoffScope("all")}
+                />{" "}
+                All notes
+              </label>
+            </fieldset>
+            {conversationDrafts.current.new?.draft && (
+              <p>
+                A new-conversation draft already exists. Open it first; this
+                draft stays here.
+              </p>
+            )}
+            <Button
+              disabled={pending || !!actionBusy || toolsBusy}
+              onClick={() => {
+                const existing = !!conversationDrafts.current.new?.draft;
+                reset(existing);
+                if (!existing) {
+                  setSources(undefined);
+                  setRejected(undefined);
+                  if (handoffScope === "all") {
+                    setScope("all");
+                    setPersonal(false);
+                  }
+                }
+                setHandoffOpen(false);
+              }}
+            >
+              {conversationDrafts.current.new?.draft
+                ? "Open existing draft"
+                : "Continue with draft"}
+            </Button>
+          </div>
+        </Dialog>
+      )}
     </>
   );
 }
@@ -1410,14 +1843,14 @@ function Answer({
             );
             return source ? (
               <button
+                type="button"
                 className="ask-citation"
                 key={ref.id}
+                aria-label={`Read document ${result.documentSources!.indexOf(source) + 1}: ${source.filename}, ${documentLocation(source)}, version ${source.version}`}
+                title={`${source.filename} · ${documentLocation(source)}`}
                 onClick={() => onOpenDocument(source)}
               >
-                {source.filename}
-                {/\.pdf$/i.test(source.filename)
-                  ? ` · p. ${source.pageStart}`
-                  : ` · part ${source.ordinal + 1}`}
+                Document {result.documentSources!.indexOf(source) + 1}
               </button>
             ) : null;
           })}
@@ -1441,16 +1874,19 @@ function Answer({
         <p className="ask-statement" key={index}>
           {statement.text}
           {statement.sources.map((reference) => {
-            const source = result.sources.find((s) => s.id === reference.id);
+            const source = result.sources.find(
+              (s) => s.id === reference.id && s.version === reference.version,
+            );
             return source ? (
               <button
+                type="button"
                 key={reference.id}
                 className="ask-citation"
-                aria-label={`Read source ${result.sources.indexOf(source) + 1}`}
+                aria-label={`Read note ${result.sources.indexOf(source) + 1}: ${memoryTitle(source)}, version ${source.version}`}
                 title={memoryTitle(source)}
                 onClick={() => onOpen(reference)}
               >
-                {result.sources.indexOf(source) + 1}
+                Note {result.sources.indexOf(source) + 1}
               </button>
             ) : (
               <small key={reference.id} className="ask-answer-note">
@@ -1476,10 +1912,10 @@ function Answer({
                 target="_blank"
                 rel="noopener noreferrer"
                 title={source.title}
-                aria-label={`Open web source ${source.title}`}
+                aria-label={`Open web ${result.webSources!.indexOf(source) + 1}: ${source.title}`}
               >
                 <Globe size={12} />
-                {result.webSources!.indexOf(source) + 1}
+                Web {result.webSources!.indexOf(source) + 1}
               </a>
             ) : null;
           })}
@@ -1631,9 +2067,10 @@ function Answer({
             {result.webSources.length === 1 ? "source" : "sources"}
           </summary>
           <ol className="ask-source-list ask-web-sources">
-            {result.webSources.map((source) => (
+            {result.webSources.map((source, index) => (
               <li key={source.url}>
                 <a href={source.url} target="_blank" rel="noopener noreferrer">
+                  <span className="source-number">Web {index + 1}</span>
                   <span>
                     <strong>{source.title}</strong>
                     <small>
@@ -1646,6 +2083,28 @@ function Answer({
                   </span>
                   <ArrowUpRight size={15} />
                 </a>
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
+      {!!result.documentSources?.length && (
+        <details className="ask-sources">
+          <summary>Document passages · {result.documentSources.length}</summary>
+          <ol className="ask-source-list">
+            {result.documentSources.map((source, index) => (
+              <li key={`${source.id}:${source.version}`}>
+                <button type="button" onClick={() => onOpenDocument(source)}>
+                  <span className="source-number">Document {index + 1}</span>
+                  <span>
+                    <strong>{source.filename}</strong>
+                    <small>
+                      {documentLocation(source)} · version {source.version}
+                    </small>
+                    <p>{source.content}</p>
+                  </span>
+                  <ArrowUpRight size={15} />
+                </button>
               </li>
             ))}
           </ol>
@@ -1673,7 +2132,10 @@ function SourceList({
       {sources.map((source, index) => (
         <li key={source.id}>
           <button onClick={() => onOpen(source)}>
-            <span className="source-number">{index + 1}</span>
+            <span className="source-number">
+              {query === undefined ? "Note " : ""}
+              {index + 1}
+            </span>
             <span>
               <strong>
                 <SearchTitle
@@ -1683,12 +2145,14 @@ function SourceList({
                   evidence={matches?.[source.id]}
                 />
               </strong>
-              {cited && (
+              {query === undefined && (
                 <small>
                   Version {source.version} ·{" "}
-                  {cited.has(`${source.id}:${source.version}`)
+                  {cited?.has(`${source.id}:${source.version}`)
                     ? "Cited in answer"
-                    : "Provided, not cited"}
+                    : cited
+                      ? "Provided, not cited"
+                      : "Note evidence"}
                 </small>
               )}
               {query !== undefined && (
@@ -1732,7 +2196,7 @@ function ContextDetails({ turn }: { turn: ConversationTurn }) {
       </p>
       <details>
         <summary>
-          Selected scope · {context.notes.length}{" "}
+          Sources · {context.notes.length}{" "}
           {context.notes.length === 1 ? "note" : "notes"},{" "}
           {context.notebooks.length}{" "}
           {context.notebooks.length === 1 ? "notebook" : "notebooks"}
@@ -1760,19 +2224,17 @@ function ContextDetails({ turn }: { turn: ConversationTurn }) {
           ))}
         </ul>
         <p className="ask-context-summary">
-          Citations identify supporting notes, not every note provided to the
-          model.
+          Citations show supporting notes, not every note used for the answer.
         </p>
       </details>
       {coverage && (
         <p className="ask-context-summary">
-          {coverage.provided} of {coverage.eligible} selected-scope notes
-          provided as evidence.
+          Used {coverage.provided} of {coverage.eligible} selected notes.
           {coverage.partial
             ? " Partial coverage; not a complete notebook review."
             : ""}
           {coverage.notebookEligible > 0 && coverage.notebookProvided === 0
-            ? " Pinned notes filled the budget; no additional notebook notes were provided."
+            ? " Selected notes took all the space; no additional notebook notes were used."
             : ""}
         </p>
       )}

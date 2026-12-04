@@ -4,6 +4,7 @@ import { randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { createDatabase, tenant, type Knex } from "@lib/database";
 import { rememberSchema } from "@lib/shared/contracts";
+import { generationRoutingManifestSchema } from "@lib/shared/models";
 import {
   MemoryService,
   sessionPrincipal,
@@ -148,6 +149,460 @@ test("upload IDs cannot be rebound to another batch", async () => {
     ),
     (failure) => (failure as { code?: string }).code === "operation_conflict",
   );
+});
+
+test("suggestion acceptance queues only an opaque ID, commits its routing snapshot and survives response loss without another send", async () => {
+  const suggestions = await import(
+    new URL("../../lib/memory/src/import-suggestion-jobs.ts", import.meta.url)
+      .href
+  ).catch(() => ({}));
+  assert.equal(typeof suggestions.ImportSuggestions, "function");
+  const f = await fixture(),
+    batchId = randomUUID(),
+    fileId = randomUUID();
+  await f.subject.create(f.principal, { id: batchId });
+  await f.subject.upload(
+    f.principal,
+    batchId,
+    fileId,
+    "oak.txt",
+    Buffer.from("Oak roots need damp mulch."),
+  );
+  await f.drain(
+    (await f.subject.prepare(f.principal, batchId, randomUUID())).taskId,
+  );
+  let calls = 0;
+  const limits = {
+    maxAttempts: 4,
+    maxQualityEscalations: 1,
+    maxBudgetMicros: 1000,
+    maxAccountDailyMicros: 10000,
+    maxInstallationDailyMicros: 100000,
+    deadlineMs: 180000,
+  };
+  const manifest = generationRoutingManifestSchema.parse({
+    revision: "durable-import-test",
+    limits,
+    qualifications: [],
+  });
+  f.service.providers.generation = {
+    profile: "durable-import-fixture",
+    routingAdmission: async () => ({
+      ...limits,
+      snapshot: { policy: manifest.policy, manifest },
+    }),
+    async generate(schema, _instructions, _sources, options) {
+      calls++;
+      assert(
+        (
+          await admin("import_suggestion_commands")
+            .where({ id: input.id })
+            .first()
+        ).providerStartedAt,
+        "legacy transports need durable dispatch marking even without calling the per-send hook",
+      );
+      assert.equal(
+        options?.routing?.operationId,
+        `import-suggestion:${input.id}`,
+      );
+      assert.equal(options?.routing?.task, "document_organization");
+      await options!.beforeAttempt!();
+      return schema.parse({ groups: [] });
+    },
+  };
+  const input = {
+    id: randomUUID(),
+    expectedVersion: (await f.subject.get(f.principal, batchId)).version,
+  };
+  const commands = new suggestions.ImportSuggestions(f.service);
+  const queued = await commands.request(f.principal, batchId, input);
+  assert.equal(queued.status, "queued");
+  assert.equal(calls, 0);
+  assert.equal(
+    (await admin("routing_operations").where({ accountId: f.account.id }))
+      .length,
+    1,
+  );
+  assert.deepEqual(
+    (await admin("background_tasks").where({ id: input.id }).first()).payload,
+    { commandId: input.id },
+  );
+  assert.equal(
+    (await commands.request(f.principal, batchId, input)).id,
+    input.id,
+  );
+  const workerService = new MemoryService(
+    worker,
+    f.service.cursorSecret,
+    undefined,
+    f.service.providers,
+  );
+  await runTask(worker, suggestions.importSuggestionHandlers(workerService), {
+    id: input.id,
+  });
+  assert.equal(calls, 1);
+  assert.equal((await commands.get(f.principal, input.id)).status, "completed");
+  await runTask(worker, suggestions.importSuggestionHandlers(workerService), {
+    id: input.id,
+  });
+  assert.equal(
+    (await commands.request(f.principal, batchId, input)).status,
+    "completed",
+  );
+  assert.equal(calls, 1);
+  await assert.rejects(
+    commands.request(f.principal, batchId, {
+      ...input,
+      expectedVersion: input.expectedVersion + 1,
+    }),
+    /request|changed/i,
+  );
+  const other = await fixture();
+  await assert.rejects(commands.get(other.principal, input.id));
+});
+
+test("queued suggestion cancellation and disable/re-enable cannot resurrect provider work", async () => {
+  const { ImportSuggestions, importSuggestionHandlers } =
+    await import("../../lib/memory/src/import-suggestion-jobs.ts");
+  for (const change of ["cancel", "preference", "edit"] as const) {
+    const f = await fixture(),
+      id = randomUUID();
+    await f.subject.create(f.principal, { id });
+    await f.subject.upload(
+      f.principal,
+      id,
+      randomUUID(),
+      "oak.txt",
+      Buffer.from("Oak roots need damp mulch."),
+    );
+    await f.drain(
+      (await f.subject.prepare(f.principal, id, randomUUID())).taskId,
+    );
+    let calls = 0;
+    f.service.providers.generation = {
+      profile: "queued-suggestion-test",
+      async generate(schema) {
+        calls++;
+        return schema.parse({ groups: [] });
+      },
+    };
+    const commands = new ImportSuggestions(f.service);
+    const input = {
+      id: randomUUID(),
+      expectedVersion: (await f.subject.get(f.principal, id)).version,
+    };
+    await commands.request(f.principal, id, input);
+    if (change === "cancel") await commands.cancel(f.principal, input.id);
+    else if (change === "preference") {
+      await f.service.settings(f.principal, { filingEnabled: false });
+      await f.service.settings(f.principal, { filingEnabled: true });
+    } else
+      await f.subject.place(f.principal, id, {
+        expectedVersion: input.expectedVersion,
+        destination: { name: "My choice", parentId: null },
+      });
+    const workerService = new MemoryService(
+      worker,
+      f.service.cursorSecret,
+      undefined,
+      f.service.providers,
+    );
+    await runTask(worker, importSuggestionHandlers(workerService), {
+      id: input.id,
+    });
+    assert.equal(calls, 0);
+    assert.equal(
+      (await commands.get(f.principal, input.id)).status,
+      "cancelled",
+    );
+    assert.equal(
+      (await commands.request(f.principal, id, input)).status,
+      "cancelled",
+    );
+  }
+});
+
+test("a reclaimed dispatched suggestion is uncertain rather than sending uploaded prose twice", async () => {
+  const { ImportSuggestions, importSuggestionHandlers } =
+    await import("../../lib/memory/src/import-suggestion-jobs.ts");
+  const f = await fixture(),
+    batchId = randomUUID();
+  await f.subject.create(f.principal, { id: batchId });
+  await f.subject.upload(
+    f.principal,
+    batchId,
+    randomUUID(),
+    "oak.txt",
+    Buffer.from("Oak roots need damp mulch."),
+  );
+  await f.drain(
+    (await f.subject.prepare(f.principal, batchId, randomUUID())).taskId,
+  );
+  let calls = 0;
+  f.service.providers.generation = {
+    profile: "lease-suggestion-test",
+    async generate(schema, _instructions, _sources, options) {
+      calls++;
+      await options!.beforeAttempt!();
+      await admin("background_tasks")
+        .where({ id: input.id })
+        .update({ leaseUntil: admin.raw("now()-interval '1 second'") });
+      await assert.rejects(options!.beforeAttempt!());
+      return schema.parse({ groups: [] });
+    },
+  };
+  const input = {
+    id: randomUUID(),
+    expectedVersion: (await f.subject.get(f.principal, batchId)).version,
+  };
+  const commands = new ImportSuggestions(f.service);
+  await commands.request(f.principal, batchId, input);
+  const workerService = new MemoryService(
+    worker,
+    f.service.cursorSecret,
+    undefined,
+    f.service.providers,
+  );
+  const handlers = importSuggestionHandlers(workerService);
+  await runTask(worker, handlers, { id: input.id });
+  assert.equal(
+    (await commands.get(f.principal, input.id)).status,
+    "recovering",
+  );
+  await admin("background_tasks").where({ id: input.id }).update({
+    status: "pending",
+    leaseId: null,
+    leaseUntil: null,
+    dueAt: admin.fn.now(),
+  });
+  await runTask(worker, handlers, { id: input.id });
+  assert.equal((await commands.get(f.principal, input.id)).status, "uncertain");
+  assert.equal(calls, 1);
+  assert.equal(
+    (await f.subject.get(f.principal, batchId)).version,
+    input.expectedVersion,
+  );
+});
+
+test("suggestion acceptance and cleanup enforce session expiry, current sources and private metadata retention", async () => {
+  const {
+    ImportSuggestions,
+    importSuggestionHandlers,
+    expireImportSuggestions,
+  } = await import("../../lib/memory/src/import-suggestion-jobs.ts");
+  const f = await fixture(),
+    batchId = randomUUID();
+  await f.subject.create(f.principal, { id: batchId });
+  await f.subject.upload(
+    f.principal,
+    batchId,
+    randomUUID(),
+    "oak.txt",
+    Buffer.from("Oak roots need damp mulch."),
+  );
+  await f.drain(
+    (await f.subject.prepare(f.principal, batchId, randomUUID())).taskId,
+  );
+  let calls = 0;
+  f.service.providers.generation = {
+    profile: "expiry-suggestion-test",
+    async generate(schema) {
+      calls++;
+      return schema.parse({ groups: [] });
+    },
+  };
+  const commands = new ImportSuggestions(f.service),
+    input = {
+      id: randomUUID(),
+      expectedVersion: (await f.subject.get(f.principal, batchId)).version,
+    };
+  await assert.rejects(
+    commands.request(
+      {
+        ...f.principal,
+        sessionId: "expired-session",
+        sessionExpiresAt: Date.now() - 1,
+      },
+      batchId,
+      input,
+    ),
+  );
+  assert.equal(
+    await admin("import_suggestion_commands").where({ id: input.id }).first(),
+    undefined,
+  );
+  await commands.request(
+    {
+      ...f.principal,
+      sessionId: "current-session",
+      sessionExpiresAt: Date.now() + 60000,
+    },
+    batchId,
+    input,
+  );
+  const row = await admin("import_suggestion_commands")
+    .where({ id: input.id })
+    .first();
+  assert(new Date(row.expiresAt).getTime() <= Date.now() + 60000);
+  await admin("import_suggestion_commands")
+    .where({ id: input.id })
+    .update({
+      createdAt: admin.raw("now()-interval '2 minutes'"),
+      expiresAt: admin.raw("now()-interval '1 minute'"),
+    });
+  const scheduled = await worker.raw(
+    "SELECT grove_schedule_cleanup() AS scheduled",
+  );
+  assert(scheduled.rows[0].scheduled > 0);
+  await tenant(worker, f.account.id, (trx) => expireImportSuggestions(trx));
+  assert.equal((await commands.get(f.principal, input.id)).status, "expired");
+  assert.equal(
+    (await admin("import_suggestion_commands").where({ id: input.id }).first())
+      .sessionId,
+    null,
+  );
+  await runTask(
+    worker,
+    importSuggestionHandlers(
+      new MemoryService(
+        worker,
+        f.service.cursorSecret,
+        undefined,
+        f.service.providers,
+      ),
+    ),
+    { id: input.id },
+  );
+  assert.equal(calls, 0);
+  assert.equal(
+    (await f.subject.get(f.principal, batchId)).notes[0].content,
+    "Oak roots need damp mulch.",
+  );
+});
+
+test("an import edit during suggestion inference preserves the manual destination and fences publication", async () => {
+  const { ImportSuggestions, importSuggestionHandlers } =
+    await import("../../lib/memory/src/import-suggestion-jobs.ts");
+  const f = await fixture(),
+    batchId = randomUUID(),
+    fileId = randomUUID();
+  await f.subject.create(f.principal, { id: batchId });
+  await f.subject.upload(
+    f.principal,
+    batchId,
+    fileId,
+    "oak.txt",
+    Buffer.from("Oak roots need damp mulch."),
+  );
+  await f.drain(
+    (await f.subject.prepare(f.principal, batchId, randomUUID())).taskId,
+  );
+  let calls = 0;
+  f.service.providers.generation = {
+    profile: "edit-suggestion-test",
+    async generate(schema, _instructions, _sources, options) {
+      calls++;
+      await options!.beforeAttempt!();
+      await f.subject.place(f.principal, batchId, {
+        expectedVersion: input.expectedVersion,
+        destination: { name: "My choice", parentId: null },
+      });
+      await assert.rejects(options!.beforeAttempt!());
+      return schema.parse({
+        groups: [
+          {
+            files: [fileId],
+            destination: [],
+            name: ["AI choice"],
+            reason: "Plant care",
+            evidence: [{ id: fileId, version: 1, quote: "Oak roots" }],
+          },
+        ],
+      });
+    },
+  };
+  const input = {
+    id: randomUUID(),
+    expectedVersion: (await f.subject.get(f.principal, batchId)).version,
+  };
+  const commands = new ImportSuggestions(f.service);
+  await commands.request(f.principal, batchId, input);
+  await runTask(
+    worker,
+    importSuggestionHandlers(
+      new MemoryService(
+        worker,
+        f.service.cursorSecret,
+        undefined,
+        f.service.providers,
+      ),
+    ),
+    { id: input.id },
+  );
+  assert.equal(calls, 1);
+  assert.equal((await commands.get(f.principal, input.id)).status, "cancelled");
+  assert.deepEqual(
+    (await f.subject.get(f.principal, batchId)).notes[0].destination,
+    { name: "My choice", parentId: null },
+  );
+});
+
+test("real worker session checks admit a current import session and fence its revocation", async () => {
+  const { ImportSuggestions, importSuggestionHandlers } =
+    await import("../../lib/memory/src/import-suggestion-jobs.ts");
+  for (const revoked of [false, true]) {
+    const f = await fixture(),
+      batchId = randomUUID();
+    await f.subject.create(f.principal, { id: batchId });
+    await f.subject.upload(
+      f.principal,
+      batchId,
+      randomUUID(),
+      "oak.txt",
+      Buffer.from("Oak roots need damp mulch."),
+    );
+    await f.drain(
+      (await f.subject.prepare(f.principal, batchId, randomUUID())).taskId,
+    );
+    let calls = 0;
+    f.service.providers.generation = {
+      profile: "session-suggestion-test",
+      async generate(schema) {
+        calls++;
+        return schema.parse({ groups: [] });
+      },
+    };
+    const principal = {
+      ...f.principal,
+      sessionId: randomUUID(),
+      sessionExpiresAt: Date.now() + 60000,
+    };
+    const input = {
+      id: randomUUID(),
+      expectedVersion: (await f.subject.get(f.principal, batchId)).version,
+    };
+    const jobs = new ImportSuggestions(f.service);
+    await jobs.request(principal, batchId, input);
+    if (revoked)
+      await admin("session_revocations").insert({ id: principal.sessionId });
+    await runTask(
+      worker,
+      importSuggestionHandlers(
+        new MemoryService(
+          worker,
+          f.service.cursorSecret,
+          undefined,
+          f.service.providers,
+        ),
+      ),
+      { id: input.id },
+    );
+    assert.equal(calls, revoked ? 0 : 1);
+    assert.equal(
+      (await jobs.get(f.principal, input.id)).status,
+      revoked ? "cancelled" : "completed",
+    );
+  }
 });
 
 test("review pagination preserves source segment order and excludes whitespace-only notes", async () => {
@@ -731,6 +1186,59 @@ test("HTTP import uploads authenticate first and enforce actual bytes and SHA-25
   );
 });
 
+test("HTTP suggestions acknowledge durable acceptance without executing a model and expose scoped observation", async () => {
+  const f = await fixture(),
+    id = randomUUID();
+  await f.subject.create(f.principal, { id });
+  await f.subject.upload(
+    f.principal,
+    id,
+    randomUUID(),
+    "oak.txt",
+    Buffer.from("Oak roots need damp mulch."),
+  );
+  await f.drain(
+    (await f.subject.prepare(f.principal, id, randomUUID())).taskId,
+  );
+  let calls = 0;
+  f.service.providers.generation = {
+    profile: "http-suggestion-test",
+    async generate(schema) {
+      calls++;
+      return schema.parse({ groups: [] });
+    },
+  };
+  const app = createApp({
+    memories: f.service,
+    media: f.storage,
+    auth: { principal: async () => f.principal },
+    origin: "https://api.example.test",
+    siteUrl: "https://example.test",
+    issuer: "https://clerk.example.test",
+    webhookSecret: "test",
+    ready: async () => {},
+  });
+  const input = {
+    id: randomUUID(),
+    expectedVersion: (await f.subject.get(f.principal, id)).version,
+  };
+  const response = await app.request(`/v1/import-batches/${id}/suggest`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  assert.equal(response.status, 202);
+  assert.equal(calls, 0);
+  assert.equal((await response.json()).data.status, "queued");
+  const status = await app.request(`/v1/import-suggestions/${input.id}`);
+  assert.equal(status.status, 200);
+  assert.equal((await status.json()).data.status, "queued");
+  assert.equal(
+    (await f.subject.get(f.principal, id)).suggestionCommandId,
+    input.id,
+  );
+});
+
 test("optional topic suggestions organize draft files only and recheck the filing preference", async () => {
   const f = await fixture(),
     id = randomUUID(),
@@ -838,7 +1346,7 @@ test("original attempts are tracked before storage failure and cancelled workers
   );
 });
 
-test("expired staging is cleared without deleting retained originals or imported notes", async () => {
+test("expired unconfirmed uploads deny access and clear staged bytes", async () => {
   const f = await fixture(),
     id = randomUUID();
   await f.subject.create(f.principal, { id });

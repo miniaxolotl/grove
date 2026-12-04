@@ -165,9 +165,8 @@ export function ProjectForm({
             />
           </label>
           <p>
-            Agents use this reference to recognize the same project across
-            repositories and worktrees. Grove creates one automatically when you
-            leave it blank.
+            Optional reference for agents. Leave blank to create one
+            automatically.
           </p>
         </details>
       )}

@@ -87,9 +87,15 @@ export function assertUnchangedApp(previous, current) {
     previous?.id &&
       current?.id === previous.id &&
       isDeepStrictEqual(previous.spec, current.spec) &&
-      previous.active_deployment?.id === current.active_deployment?.id &&
-      previous.in_progress_deployment?.id ===
-        current.in_progress_deployment?.id,
+      [
+        "active_deployment",
+        "pending_deployment",
+        "in_progress_deployment",
+      ].every(
+        (key) =>
+          previous[key]?.id === current[key]?.id &&
+          previous[key]?.phase === current[key]?.phase,
+      ),
     "App configuration or deployment changed during rollout preflight; revalidate before writing",
   );
 }
@@ -99,6 +105,7 @@ export function assertActiveDeployment(app, deploymentId, digest, ltDigest) {
     app?.active_deployment?.phase === "ACTIVE" &&
       findDeployment([app.active_deployment], digest, [], ltDigest)?.id ===
         deploymentId &&
+      !app.pending_deployment &&
       (!app.in_progress_deployment?.id ||
         app.in_progress_deployment.id === deploymentId),
     "Rollout is no longer the active verified provider generation",
@@ -304,6 +311,22 @@ export function updateImageSpec(
   if (ltDigest !== undefined) {
     imageDigest(ltDigest);
     if (existing) {
+      // A new regional image must not OOM an accepted 1 GiB service. Sizing is
+      // an operator/cost decision: reject instead of silently resizing it.
+      assert(
+        new Set([
+          "apps-s-1vcpu-2gb",
+          "apps-s-2vcpu-4gb",
+          "apps-d-1vcpu-2gb",
+          "apps-d-1vcpu-4gb",
+          "apps-d-2vcpu-4gb",
+          "apps-d-2vcpu-8gb",
+          "apps-d-4vcpu-8gb",
+          "apps-d-4vcpu-16gb",
+          "apps-d-8vcpu-32gb",
+        ]).has(existing.instance_size_slug),
+        "Regional LanguageTool requires at least 2 GiB; obtain operator approval and resize before replacing its image",
+      );
       if (coordinated)
         assert.equal(
           existing.image.repository,
@@ -322,7 +345,7 @@ export function updateImageSpec(
         },
         internal_ports: [8081],
         instance_count: 1,
-        instance_size_slug: "apps-s-1vcpu-1gb-fixed",
+        instance_size_slug: "apps-s-1vcpu-2gb",
         health_check: {
           http_path: "/ready",
           port: 8081,
@@ -335,6 +358,15 @@ export function updateImageSpec(
     privateChecker(spec);
   }
   return spec;
+}
+
+function sourceTaggedChecker(image) {
+  return (
+    !image.digest &&
+    (image.repository === "grove"
+      ? /^languagetool-sha-[a-f0-9]{40}$/.test(image.tag)
+      : /^sha-[a-f0-9]{40}$/.test(image.tag))
+  );
 }
 
 // Only the protected release path may replace a saved source-tagged checker.
@@ -357,10 +389,7 @@ export function releaseImageSpec(current, digest, ltDigest) {
     );
     if (image.tag !== undefined) {
       assert(
-        !image.digest &&
-          (image.repository === "grove"
-            ? /^languagetool-sha-[a-f0-9]{40}$/.test(image.tag)
-            : /^sha-[a-f0-9]{40}$/.test(image.tag)),
+        sourceTaggedChecker(image),
         "Only a source-tagged checker may be adopted by a release",
       );
     } else imageDigest(image.digest);
@@ -385,7 +414,9 @@ export function assertReleaseCheckerState(app) {
       app.active_deployment?.phase === "ACTIVE",
     "Release checker rollout requires a settled active app",
   );
-  const active = privateChecker(app.active_deployment.spec);
+  const active = privateChecker(app.active_deployment.spec, {
+    allowSourceTag: true,
+  });
   if (!active) {
     for (const spec of [app.spec, app.active_deployment.spec])
       assert(
@@ -399,11 +430,13 @@ export function assertReleaseCheckerState(app) {
   }
 }
 
-function privateChecker(spec) {
+function privateChecker(spec, { allowSourceTag = false } = {}) {
   const parts =
     spec?.services?.filter((part) => part.name === "languagetool") ?? [];
   if (!parts.length) return undefined;
   const [part] = parts;
+  const sourceTagged =
+    allowSourceTag && part.image && sourceTaggedChecker(part.image);
   assert(
     parts.length === 1 &&
       part.image?.registry_type === "DOCKER_HUB" &&
@@ -412,7 +445,7 @@ function privateChecker(spec) {
       !spec.services.some(
         (s) => s.name === "api" && s.image?.digest === part.image.digest,
       ) &&
-      !part.image.tag &&
+      (!part.image.tag || sourceTagged) &&
       !part.image.deploy_on_push?.enabled &&
       !part.run_command &&
       !part.git &&
@@ -421,7 +454,7 @@ function privateChecker(spec) {
       !part.bitbucket,
     "Unexpected LanguageTool component or image source",
   );
-  imageDigest(part.image.digest);
+  if (!sourceTagged) imageDigest(part.image.digest);
   assert(
     !spec.envs?.length &&
       !part.envs?.length &&

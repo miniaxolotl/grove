@@ -49,10 +49,11 @@
 }
 .notebook-disclosure.app-icon,
 .notebook-disclosure-spacer {
-  flex: 0 0 22px;
-  width: 22px;
-  min-height: 28px;
-  padding: 2px;
+  flex: 0 0 var(--icon-control-size);
+  width: var(--icon-control-size);
+  height: var(--icon-control-size);
+  min-height: var(--icon-control-size);
+  padding: 0;
 }
 .notebook-disclosure > svg {
   transition: transform 130ms;
@@ -85,10 +86,6 @@
   margin-left: 0;
   padding-left: 0;
   border-left: 0;
-}
-.notebook-tree-actions .app-icon {
-  min-height: 32px;
-  width: 32px;
 }
 .notebook-organization-hint {
   color: #626e66;
@@ -176,9 +173,6 @@
   .notebook-tree-actions {
     gap: 0;
     padding-right: 0;
-  }
-  .notebook-tree-actions .app-icon {
-    width: 30px;
   }
   .notebook-breadcrumbs li > a,
   .notebook-breadcrumbs li > span {

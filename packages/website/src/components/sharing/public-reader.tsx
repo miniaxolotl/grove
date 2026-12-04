@@ -95,6 +95,7 @@ export function PublicReader({
     undefined,
   );
   const sequence = useRef(0);
+  const focusSequence = useRef(0);
   const cooldown = useRef(0);
   const retryHref = useRef(path);
   const listController = useRef<AbortController | null>(null);
@@ -234,6 +235,7 @@ export function PublicReader({
       return;
     }
     const request = ++sequence.current;
+    const focusRequest = focusSequence.current;
     setPendingId(undefined);
     listController.current?.abort();
     setListingBusy(false);
@@ -288,7 +290,14 @@ export function PublicReader({
       if (notebookPanel.current && matchMedia("(max-width: 800px)").matches)
         notebookPanel.current.open = false;
       requestAnimationFrame(() => {
-        if (request !== sequence.current) return;
+        // A newer outline/section action owns focus and scroll, even if this
+        // navigation's restoration frame was delayed until after that action.
+        if (
+          request !== sequence.current ||
+          focusRequest !== focusSequence.current ||
+          !isActiveSurface(host.current)
+        )
+          return;
         const position = history
           ? positions.current.get(target.url.href)
           : null;
@@ -435,6 +444,7 @@ export function PublicReader({
       return;
     }
     if (push) {
+      focusSequence.current++;
       savePosition();
       window.history.pushState(null, "", hash);
     }
@@ -448,6 +458,7 @@ export function PublicReader({
     jumpHash(`#${heading.id}`, true);
   }
   function openOutline() {
+    focusSequence.current++;
     if (outlinePanel.current) {
       outlinePanel.current.open = true;
       outlinePanel.current
@@ -606,6 +617,16 @@ export function PublicReader({
       }
     />
   );
+  const findButton = (
+    <button
+      className="shared-find"
+      onClick={() => setPalette("search")}
+      aria-label="Find a note"
+    >
+      <Search size={17} aria-hidden="true" />
+      <span>Find a note</span>
+    </button>
+  );
   return (
     <div
       className="shared-workspace"
@@ -712,14 +733,7 @@ export function PublicReader({
               </nav>
             </details>
           )}
-          <button
-            className="shared-find"
-            onClick={() => setPalette("search")}
-            aria-label="Find a note"
-          >
-            <Search size={17} aria-hidden="true" />
-            <span>Find a note</span>
-          </button>
+          {data.note && findButton}
         </>
       )}
       <article
@@ -777,13 +791,15 @@ export function PublicReader({
               <h1 id={titleAnchor} tabIndex={-1}>
                 {title || "Untitled note"}
               </h1>
-              <div className="shared-heading-details">
-                {data.note && (
+              {data.note ? (
+                <div className="shared-heading-details">
                   <time dateTime={data.note.updatedAt}>
                     Updated {dateFormat.format(new Date(data.note.updatedAt))}
                   </time>
-                )}
-              </div>
+                </div>
+              ) : data.kind === "notebook" ? (
+                findButton
+              ) : null}
             </header>
             {data.note && (
               <div className="shared-section-missing" role="status">
@@ -873,6 +889,11 @@ export function PublicReader({
                 )
               }
             />
+            {outlineQuery && !visibleHeadings.length && (
+              <p className="shared-empty" role="status">
+                No matching headings.
+              </p>
+            )}
             <div className="shared-copy-status" role="status">
               {copyStatus}
             </div>

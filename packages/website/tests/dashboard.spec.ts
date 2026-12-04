@@ -257,7 +257,10 @@ test("local Writing settings work when account settings are unavailable", async 
     exact: true,
   });
   await expect(spelling).toBeChecked();
-  await spelling.uncheck();
+  // Preference persistence is serialized across tabs; observe its committed
+  // state before reloading instead of requiring a synchronous React update.
+  await spelling.click();
+  await expect(spelling).not.toBeChecked();
   await page.reload();
   await expect(spelling).not.toBeChecked();
   await expect(

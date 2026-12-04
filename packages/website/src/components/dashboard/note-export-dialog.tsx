@@ -172,7 +172,12 @@ export default function NoteExportDialog({
                       downloadNote(blob, `grove-note-${snapshot.noteId}.tar`);
                     } catch (error) {
                       if (!controller.signal.aborted && active.current)
-                        setError(errorMessage(error));
+                        setError(
+                          errorMessage(
+                            error,
+                            "Archive unavailable. Refresh the note and try again.",
+                          ),
+                        );
                     } finally {
                       work.current = null;
                       if (active.current) setPreparing(false);
@@ -211,7 +216,7 @@ export default function NoteExportDialog({
                 onClick={() => void pdf()}
               >
                 <FileText size={17} />
-                {preparing ? "Preparing PDF…" : "PDF (.pdf)"}
+                PDF (.pdf)
               </button>
               <button
                 type="button"
@@ -225,9 +230,9 @@ export default function NoteExportDialog({
             </div>
             {snapshot.content.includes("grove-media:") && (
               <p className="text-sm text-muted">
-                Markdown keeps internal attachment references. Save changes and
-                choose Note with media for portable original files, or PDF for
-                embedded images. Original image metadata is retained.
+                Markdown doesn’t include attachments. Choose Note with media for
+                originals, or PDF for embedded images. Image metadata is
+                retained.
               </p>
             )}
             {snapshot.content.length > 100_000 && (
@@ -240,11 +245,7 @@ export default function NoteExportDialog({
         ) : (
           !error && <p role="status">Opening the latest note…</p>
         )}
-        {preparing && (
-          <p role="status">
-            Preparing your document. You can cancel at any time.
-          </p>
-        )}
+        {preparing && <p role="status">Preparing export…</p>}
         {prepared && (
           <div className="app-notice">
             <button

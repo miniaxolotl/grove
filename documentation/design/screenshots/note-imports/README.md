@@ -1,5 +1,24 @@
 # Note and PDF import review
 
+## Durable suggestion recovery
+
+Synthetic `oak.txt` in the real import components, based on `092b9fce` plus durable
+suggestion work. Chromium dashboard fixture with production CSS/build
+`G_pzCBKojGp4JsRzQrXZt`; API replies are fixtures, not a live provider. The status
+surface distinguishes queued/working, offline and uncertain results without replacing
+the review editor. Its destination summary follows the preserved local draft.
+
+| Desktop · 1440 × 900 | Narrow phone · 320 × 900 |
+| --- | --- |
+| ![Uncertain suggestion status with manual recovery and a preserved local note draft](suggestions-1440.png) | ![The same scoped status and local draft on a narrow phone](suggestions-320.png) |
+
+The scoped suite covers 1440/768/390/320px: one accepted POST, status-only recovery,
+delayed completion, unchanged local text/destination, fixed editor position through
+status changes, no overflow and no Axe A/AA violations. Captures at all four widths
+were reviewed. Deterministic backend fixtures separately verify HTTP 202, atomic
+routing/task acceptance, cancellation and no redispatch after lease loss. This is
+not physical-device, live quality, capacity or deployment acceptance.
+
 [Notes immediately after import (1440×1000)](imported-notebook.png) shows the
 new Gardening notebook beside Research and both imported notes. Captured in
 Chromium using synthetic import responses and production CSS from `3001fd90`

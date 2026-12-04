@@ -9,10 +9,11 @@ import { FileText, Upload } from "lucide-react";
 import type {
   ImportBatch,
   ImportDestination,
+  ImportSuggestionWork,
 } from "@lib/shared/document-imports";
 import type { Task } from "@lib/shared/jobs";
 import { NOTE_CONTENT_MAX } from "@lib/shared/limits";
-import { errorMessage } from "@/lib/dashboard-api";
+import { DashboardApiError, errorMessage } from "@/lib/dashboard-api";
 import { notebookPath } from "@/lib/notebooks";
 import { workspaceKeys } from "@/lib/workspace-cache";
 import { useWorkspaceCache } from "./workspace-cache";
@@ -35,6 +36,27 @@ const failures: Record<string, string> = {
   document_type: "File contents don’t match its type.",
   document_text_limit: "Extracted text exceeds 1 MiB.",
   import_note_limit: "This file would exceed the 500-note batch limit.",
+};
+const suggestionActive = (work?: ImportSuggestionWork) =>
+  !!work &&
+  (
+    [
+      "queued",
+      "processing",
+      "backoff",
+      "recovering",
+    ] as ImportSuggestionWork["status"][]
+  ).includes(work.status);
+const suggestionStatus: Record<ImportSuggestionWork["status"], string> = {
+  queued: "Suggestions queued",
+  processing: "Checking organization…",
+  backoff: "Waiting to try again…",
+  recovering: "Recovering interrupted work…",
+  uncertain: "Result not confirmed. Choose notebooks manually.",
+  completed: "Organization checked",
+  failed: "Suggestions stopped. Choose notebooks manually or try again.",
+  cancelled: "Suggestions cancelled",
+  expired: "Suggestion request expired",
 };
 
 function importStatus(preparing: boolean, task?: Task) {
@@ -141,19 +163,6 @@ function DraftReview({
   onDirty: (id: string, dirty: boolean) => void;
 }) {
   const { projects } = useNotebooks();
-  const destinationLabel = useMemo(() => {
-    const assigned = note.destination;
-    if (!assigned) return "Unfiled";
-    const id = "name" in assigned ? assigned.parentId : assigned.projectId;
-    const path = id
-      ? notebookPath(projects, id)
-          .map((p) => p.name)
-          .join(" / ") || "Unavailable"
-      : "";
-    if ("name" in assigned)
-      return `New notebook: ${path ? `${path} / ` : ""}${assigned.name}`;
-    return `Notebook: ${path}`;
-  }, [note.destination, projects]);
   const [base, setBase] = useState(note);
   const [content, setContent] = useState(note.content);
   const [destination, setDestination] = useState(note.destination);
@@ -170,6 +179,19 @@ function DraftReview({
   const dirty =
     content !== note.content ||
     JSON.stringify(destination) !== JSON.stringify(note.destination);
+  const destinationLabel = useMemo(() => {
+    if (!destination) return "Unfiled";
+    const id =
+      "name" in destination ? destination.parentId : destination.projectId;
+    const path = id
+      ? notebookPath(projects, id)
+          .map((p) => p.name)
+          .join(" / ") || "Unavailable"
+      : "";
+    return "name" in destination
+      ? `New notebook: ${path ? `${path} / ` : ""}${destination.name}`
+      : `Notebook: ${path}`;
+  }, [destination, projects]);
   useEffect(() => {
     onDirty(note.id, dirty);
     return () => onDirty(note.id, false);
@@ -321,6 +343,11 @@ export function ImportNotesPanel({
   const suggestion = useRef<{ id: string; expectedVersion: number } | null>(
     null,
   );
+  const [localSuggestion, setLocalSuggestion] = useState<{
+    batchId: string;
+    id: string;
+  } | null>(null);
+  const completedSuggestion = useRef<string | null>(null);
   const prepareId = useRef(crypto.randomUUID());
   const lastTask = useRef<Task | undefined>(undefined);
   const list = useQuery({
@@ -343,6 +370,36 @@ export function ImportNotesPanel({
         : false,
   });
   const batch = query.data;
+  const suggestionId =
+    localSuggestion?.batchId === id
+      ? localSuggestion.id
+      : batch?.suggestionCommandId;
+  const suggestionPath = `/import-suggestions/${suggestionId ?? "pending"}`;
+  const suggestionWork = useQuery({
+    ...cache.resource<ImportSuggestionWork>(suggestionPath),
+    enabled: !!suggestionId,
+    staleTime: 0,
+    refetchInterval: (q) =>
+      !q.state.error && (!q.state.data || suggestionActive(q.state.data))
+        ? 1500
+        : false,
+  });
+  const refetchBatch = query.refetch;
+  useEffect(() => {
+    if (
+      suggestionWork.data?.status !== "completed" ||
+      completedSuggestion.current === suggestionWork.data.id
+    )
+      return;
+    const completed = suggestionWork.data.id;
+    completedSuggestion.current = completed;
+    setReviewedVersion(undefined);
+    void refetchBatch().then(() =>
+      setLocalSuggestion((current) =>
+        current?.id === completed ? null : current,
+      ),
+    );
+  }, [suggestionWork.data?.id, suggestionWork.data?.status, refetchBatch]);
   const uploadDestination = id ? batch?.initialDestination : initialDestination;
   const canUpload =
     uploadDestination !== undefined &&
@@ -461,12 +518,18 @@ export function ImportNotesPanel({
         );
         const result = await response.json();
         if (!response.ok || !result.success)
-          throw new Error(
-            result.error?.message ?? "Upload failed. Retry this upload.",
+          throw new DashboardApiError(
+            typeof result.error?.code === "string"
+              ? result.error.code
+              : "upload_failed",
+            typeof result.error?.message === "string"
+              ? result.error.message
+              : "Upload failed",
+            response.status,
           );
       }
       upload.current = null;
-      setMessage("Requesting file preparation…");
+      setMessage("Starting preparation…");
       await cache.api(`/import-batches/${pending.id}/prepare`, {
         id: prepareId.current,
       });
@@ -887,9 +950,21 @@ export function ImportNotesPanel({
                   )}
                   <Button
                     variant="secondary"
-                    disabled={busy || dirty}
+                    disabled={
+                      busy ||
+                      (!suggestionActive(suggestionWork.data) &&
+                        (dirty || (!!suggestionId && !suggestionWork.data)))
+                    }
                     onClick={() =>
                       void run(async () => {
+                        if (suggestionActive(suggestionWork.data)) {
+                          await cache.api(
+                            `/import-suggestions/${suggestionId}/cancel`,
+                            {},
+                          );
+                          await suggestionWork.refetch();
+                          return;
+                        }
                         if (
                           suggestion.current?.expectedVersion !== batch.version
                         )
@@ -898,21 +973,54 @@ export function ImportNotesPanel({
                           id: crypto.randomUUID(),
                           expectedVersion: batch.version,
                         };
-                        await cache.api(
+                        setLocalSuggestion({
+                          batchId: id,
+                          id: suggestion.current.id,
+                        });
+                        const accepted = await cache.api<ImportSuggestionWork>(
                           `/import-batches/${id}/suggest`,
                           suggestion.current,
                         );
+                        cache.client.setQueryData(
+                          cache.resource<ImportSuggestionWork>(
+                            `/import-suggestions/${accepted.id}`,
+                          ).queryKey,
+                          accepted,
+                        );
+                        setLocalSuggestion({ batchId: id, id: accepted.id });
                         suggestion.current = null;
-                        await refresh();
                       })
                     }
                   >
-                    Suggest organization
+                    {suggestionActive(suggestionWork.data)
+                      ? "Stop suggestions"
+                      : "Suggest organization"}
+                  </Button>
+                </div>
+                <div
+                  className="import-suggestion-status"
+                  role="status"
+                  aria-live="polite"
+                >
+                  <span>
+                    {suggestionWork.error
+                      ? "Suggestion status is unavailable. Your choices are kept."
+                      : suggestionId
+                        ? suggestionWork.data
+                          ? suggestionStatus[suggestionWork.data.status]
+                          : "Checking suggestion status…"
+                        : ""}
+                  </span>
+                  <Button
+                    variant="secondary"
+                    disabled={!suggestionId || suggestionWork.isFetching}
+                    onClick={() => void suggestionWork.refetch()}
+                  >
+                    Check status
                   </Button>
                 </div>
                 <p className="import-small">
-                  Suggestions use your AI allowance. You can choose notebooks
-                  yourself.
+                  Suggestions use your AI allowance.
                 </p>
               </section>
               <h3>

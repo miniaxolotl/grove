@@ -6,6 +6,6 @@
   "exports": "./src/index.ts",
   "dependencies": {
     "@lib/shared": "workspace:*",
-    "zod": "~4.1.8"
+    "zod": "~4.6.7"
   }
 }

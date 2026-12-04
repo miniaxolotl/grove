@@ -7,12 +7,15 @@ import type {
   ModelRole,
   ModelSettings as Settings,
 } from "@lib/shared/models";
-import { errorMessage } from "@/lib/dashboard-api";
+import { DashboardApiError, errorMessage } from "@/lib/dashboard-api";
 import { useWorkspaceCache } from "./workspace-cache";
 import { LoadError } from "./load-error";
 import Link from "next/link";
 import { useToast } from "./toasts";
 import { SettingsSaveRow } from "./settings-save-row";
+import { GenerationRoutingSettings } from "./generation-routing-settings";
+import { useUnsavedChanges } from "./unsaved-changes";
+import { AiPreferencesPanel } from "./preferences-panel";
 
 type Usage = {
   dailyRequestLimit: number;
@@ -49,7 +52,7 @@ export function ModelSettings() {
   const query = useQuery(cache.resource<Settings>("/models"));
   const usageQuery = useQuery({
     ...cache.resource<Usage>("/account/usage"),
-    enabled: !!query.data?.editable,
+    enabled: !!query.data?.editable && !query.error,
   });
   const [draftSettings, setSettings] = useState<Settings | null>(null);
   const [draftConfig, setConfig] = useState<ModelConfig | null>(null);
@@ -64,6 +67,11 @@ export function ModelSettings() {
   const dirty =
     clearKeys.length > 0 ||
     JSON.stringify(config) !== JSON.stringify(settings?.config);
+  useUnsavedChanges(dirty);
+  const conflict =
+    !!draftSettings &&
+    !!query.data &&
+    draftSettings.version !== query.data.version;
   function change<R extends ModelRole>(
     role: R,
     patch: Partial<ModelConfig[R]>,
@@ -83,46 +91,61 @@ export function ModelSettings() {
     try {
       await action();
     } catch (e) {
-      setError(errorMessage(e));
-      toast(errorMessage(e), true);
+      if (e instanceof DashboardApiError && e.code === "version_conflict")
+        void query.refetch();
+      const message =
+        e instanceof DashboardApiError &&
+        e.code === "routing_qualification_required"
+          ? "Automatic routing needs approved deployment settings. Your edits are kept."
+          : errorMessage(
+              e,
+              kind === "test"
+                ? "Connection test failed. Try again."
+                : "Settings save not confirmed. Your edits are kept.",
+            );
+      setError(message);
+      toast(message, true);
     } finally {
       setPending(null);
     }
   }
+  // A direct URL is not a reason to show ordinary users installation details.
+  // Use current authorization, not a retained editable draft, to choose the view.
+  if (query.data && !query.data.editable) return <AiPreferencesPanel />;
+  if (!query.data?.editable || query.error)
+    return query.error ? (
+      <LoadError
+        title="Settings couldn’t load"
+        retry={() => void query.refetch()}
+      />
+    ) : (
+      <p role="status" className="settings-loading">
+        Loading settings…
+      </p>
+    );
   return (
     <>
       <Link className="text-button mb-3" href="/app/settings/models">
         Back to AI &amp; search
       </Link>
       <h2 className="settings-section-heading">Model providers</h2>
-      {query.error && (
-        <LoadError
-          message={errorMessage(query.error)}
-          retry={() => {
-            void query.refetch();
-          }}
-        />
-      )}
       {!config || !settings ? (
-        !query.error && (
-          <p role="status" className="settings-loading">
-            Loading settings…
-          </p>
-        )
-      ) : !settings.editable ? (
-        <p className="settings-section-description">
-          Only installation administrators can change providers.
+        <p role="status" className="settings-loading">
+          Loading settings…
         </p>
       ) : (
         <form
           className="app-form settings-provider-form"
           onInvalidCapture={(event) => {
-            const section = (event.target as HTMLElement).closest("details");
-            if (section) section.open = true;
+            let section = (event.target as HTMLElement).closest("details");
+            while (section) {
+              section.open = true;
+              section = section.parentElement?.closest("details") ?? null;
+            }
           }}
           onSubmit={(e) => {
             e.preventDefault();
-            if (!dirty) return;
+            if (!dirty || busy || conflict) return;
             void run(async () => {
               await api<Settings>(
                 "/models",
@@ -132,9 +155,7 @@ export function ModelSettings() {
               setSettings(null);
               setConfig(null);
               setClearKeys([]);
-              toast(
-                "Model settings saved. Changed profiles are queued for background processing.",
-              );
+              toast("Model settings saved.");
             });
           }}
         >
@@ -146,306 +167,314 @@ export function ModelSettings() {
             <details key={role} className="app-panel settings-options min-w-0">
               <summary>{label}</summary>
               <p className="mt-2 text-sm text-muted">{description}</p>
-              <fieldset
-                disabled={!settings.editable || busy}
-                className="settings-provider-fields"
-              >
-                <legend className="sr-only">{role} provider settings</legend>
-                <Select
-                  label="Provider"
-                  disabled={!settings.editable || busy}
-                  value={config[role].provider}
-                  onValueChange={(provider) => {
-                    if (role === "embedding")
-                      change(
-                        role,
-                        provider === "local"
-                          ? {
-                              provider,
-                              model: "Xenova/all-MiniLM-L6-v2",
-                              dimensions: 384,
-                              queryPrefix: "",
-                              documentPrefix: "",
-                              distanceThreshold: 0.45,
-                            }
-                          : {
-                              provider:
-                                provider as ModelConfig["embedding"]["provider"],
-                            },
-                      );
-                    else if (role === "decision")
-                      change(role, {
-                        provider:
-                          provider as ModelConfig["decision"]["provider"],
-                      });
-                    else
-                      change(role, {
-                        provider:
-                          provider as ModelConfig["generation"]["provider"],
-                        reasoningEffort:
-                          provider === "openai-compatible" ? "omit" : "low",
-                      });
-                  }}
-                  options={[
-                    { value: "disabled", label: "Disabled" },
-                    ...(role === "decision"
-                      ? [
-                          {
-                            value: "system-one",
-                            label: "System One / DeepInfra",
-                          },
-                        ]
-                      : [
-                          {
-                            value: role === "embedding" ? "local" : "minimax",
-                            label:
-                              role === "embedding" ? "Local MiniLM" : "MiniMax",
-                          },
-                          {
-                            value: "openai-compatible",
-                            label: "OpenAI-compatible API",
-                          },
-                        ]),
-                  ]}
+              {role === "generation" && (
+                <GenerationRoutingSettings
+                  value={config.generation.routing}
+                  disabled={busy}
+                  onChange={(routing) => change("generation", { routing })}
                 />
-                {config[role].provider !== "disabled" && (
-                  <>
-                    <label>
-                      Model
-                      <input
-                        required
-                        value={config[role].model}
-                        maxLength={200}
-                        disabled={config[role].provider === "local"}
-                        onChange={(e) =>
-                          change(role, { model: e.target.value })
-                        }
-                      />
-                    </label>
-                    {config[role].provider !== "local" && (
-                      <>
-                        <label>
-                          API base URL
-                          <input
-                            required
-                            type="url"
-                            value={config[role].baseUrl}
-                            onChange={(e) =>
-                              change(role, { baseUrl: e.target.value })
-                            }
-                          />
-                        </label>
-                        <label>
-                          API key
-                          <input
-                            type="password"
-                            autoComplete="new-password"
-                            value={config[role].apiKey}
-                            placeholder={
-                              settings.credentials[role]
-                                ? "Key stored — leave blank to keep"
-                                : "No key stored"
-                            }
-                            onChange={(e) =>
-                              change(role, { apiKey: e.target.value })
-                            }
-                          />
-                        </label>
-                        {settings.editable && (
-                          <label className="check">
-                            <input
-                              type="checkbox"
-                              checked={clearKeys.includes(role)}
-                              onChange={(e) => {
-                                setSettings(settings);
-                                setClearKeys(
-                                  e.target.checked
-                                    ? [...clearKeys, role]
-                                    : clearKeys.filter((r) => r !== role),
-                                );
-                              }}
-                            />
-                            Clear stored key
-                          </label>
-                        )}
-                        <label>
-                          Request timeout (milliseconds)
-                          <input
-                            type="number"
-                            min={100}
-                            max={90000}
-                            value={config[role].timeoutMs}
-                            onChange={(e) =>
-                              change(role, {
-                                timeoutMs: Number(e.target.value),
-                              })
-                            }
-                          />
-                        </label>
-                      </>
-                    )}
-                    {role === "embedding" && (
-                      <>
-                        <label>
-                          Dimensions
-                          <input
-                            type="number"
-                            min={32}
-                            max={16000}
-                            disabled={config.embedding.provider === "local"}
-                            value={config.embedding.dimensions}
-                            onChange={(e) =>
-                              change(role, {
-                                dimensions: Number(e.target.value),
-                              })
-                            }
-                          />
-                        </label>
-                        {config.embedding.provider !== "local" && (
-                          <>
-                            <label>
-                              Query prefix
-                              <textarea
-                                rows={2}
-                                value={config.embedding.queryPrefix}
-                                maxLength={1000}
-                                onChange={(e) =>
-                                  change(role, { queryPrefix: e.target.value })
-                                }
-                              />
-                            </label>
-                            <label>
-                              Document prefix
-                              <textarea
-                                rows={2}
-                                value={config.embedding.documentPrefix}
-                                maxLength={1000}
-                                onChange={(e) =>
-                                  change(role, {
-                                    documentPrefix: e.target.value,
-                                  })
-                                }
-                              />
-                            </label>
-                            <label>
-                              Maximum cosine distance
-                              <input
-                                type="number"
-                                min={0}
-                                max={2}
-                                step={0.01}
-                                value={config.embedding.distanceThreshold}
-                                onChange={(e) =>
-                                  change(role, {
-                                    distanceThreshold: Number(e.target.value),
-                                  })
-                                }
-                              />
-                            </label>
-                          </>
-                        )}
-                      </>
-                    )}
-                    {role === "decision" && (
-                      <Select
-                        label="Endpoint path"
-                        disabled={!settings.editable || busy}
-                        value={config.decision.path}
-                        onValueChange={(value) =>
-                          change(role, {
-                            path: value as ModelConfig["decision"]["path"],
-                          })
-                        }
-                        options={["/decisions", "/systemone"].map((value) => ({
-                          value,
-                          label: value,
-                        }))}
-                      />
-                    )}
-                    {role === "generation" && (
-                      <>
-                        <Select
-                          label="Structured output"
-                          disabled={!settings.editable || busy}
-                          value={config.generation.outputFormat}
-                          onValueChange={(value) =>
-                            change(role, {
-                              outputFormat:
-                                value as ModelConfig["generation"]["outputFormat"],
-                            })
+              )}
+              {(role !== "generation" ||
+                !config.generation.routing?.enabled) && (
+                <fieldset
+                  disabled={!settings.editable || busy}
+                  className="settings-provider-fields"
+                >
+                  <legend className="sr-only">{role} provider settings</legend>
+                  <Select
+                    label="Provider"
+                    disabled={!settings.editable || busy}
+                    value={config[role].provider}
+                    onValueChange={(provider) => {
+                      if (role === "embedding")
+                        change(
+                          role,
+                          provider === "local"
+                            ? {
+                                provider,
+                                model: "Xenova/all-MiniLM-L6-v2",
+                                dimensions: 384,
+                                queryPrefix: "",
+                                documentPrefix: "",
+                                distanceThreshold: 0.45,
+                              }
+                            : {
+                                provider:
+                                  provider as ModelConfig["embedding"]["provider"],
+                              },
+                        );
+                      else if (role === "decision")
+                        change(role, {
+                          provider:
+                            provider as ModelConfig["decision"]["provider"],
+                        });
+                      else
+                        change(role, {
+                          provider:
+                            provider as ModelConfig["generation"]["provider"],
+                          reasoningEffort:
+                            provider === "openai-compatible" ? "omit" : "low",
+                        });
+                    }}
+                    options={[
+                      { value: "disabled", label: "Disabled" },
+                      ...(role === "decision"
+                        ? [
+                            {
+                              value: "system-one",
+                              label: "System One / DeepInfra",
+                            },
+                          ]
+                        : [
+                            {
+                              value: role === "embedding" ? "local" : "minimax",
+                              label:
+                                role === "embedding"
+                                  ? "Local MiniLM"
+                                  : "MiniMax",
+                            },
+                            {
+                              value: "openai-compatible",
+                              label: "OpenAI-compatible API",
+                            },
+                          ]),
+                    ]}
+                  />
+                  {config[role].provider !== "disabled" && (
+                    <>
+                      <label>
+                        Model
+                        <input
+                          required
+                          value={config[role].model}
+                          maxLength={200}
+                          disabled={config[role].provider === "local"}
+                          onChange={(e) =>
+                            change(role, { model: e.target.value })
                           }
-                          options={[
-                            { value: "tool", label: "Function call" },
-                            { value: "json-schema", label: "JSON schema" },
-                            { value: "json", label: "JSON object" },
-                          ]}
                         />
+                      </label>
+                      {config[role].provider !== "local" && (
+                        <>
+                          <label>
+                            API base URL
+                            <input
+                              required
+                              type="url"
+                              value={config[role].baseUrl}
+                              onChange={(e) =>
+                                change(role, { baseUrl: e.target.value })
+                              }
+                            />
+                          </label>
+                          <label>
+                            API key
+                            <input
+                              type="password"
+                              autoComplete="new-password"
+                              value={config[role].apiKey}
+                              placeholder={
+                                settings.credentials[role]
+                                  ? "Key stored — leave blank to keep"
+                                  : "No key stored"
+                              }
+                              onChange={(e) =>
+                                change(role, { apiKey: e.target.value })
+                              }
+                            />
+                          </label>
+                          {settings.editable && (
+                            <label className="check">
+                              <input
+                                type="checkbox"
+                                checked={clearKeys.includes(role)}
+                                onChange={(e) => {
+                                  setSettings(settings);
+                                  setClearKeys(
+                                    e.target.checked
+                                      ? [...clearKeys, role]
+                                      : clearKeys.filter((r) => r !== role),
+                                  );
+                                }}
+                              />
+                              Clear stored key
+                            </label>
+                          )}
+                          <label>
+                            Request timeout (milliseconds)
+                            <input
+                              type="number"
+                              min={100}
+                              max={90000}
+                              value={config[role].timeoutMs}
+                              onChange={(e) =>
+                                change(role, {
+                                  timeoutMs: Number(e.target.value),
+                                })
+                              }
+                            />
+                          </label>
+                        </>
+                      )}
+                      {role === "embedding" && (
+                        <>
+                          <label>
+                            Dimensions
+                            <input
+                              type="number"
+                              min={32}
+                              max={16000}
+                              disabled={config.embedding.provider === "local"}
+                              value={config.embedding.dimensions}
+                              onChange={(e) =>
+                                change(role, {
+                                  dimensions: Number(e.target.value),
+                                })
+                              }
+                            />
+                          </label>
+                          {config.embedding.provider !== "local" && (
+                            <>
+                              <label>
+                                Query prefix
+                                <textarea
+                                  rows={2}
+                                  value={config.embedding.queryPrefix}
+                                  maxLength={1000}
+                                  onChange={(e) =>
+                                    change(role, {
+                                      queryPrefix: e.target.value,
+                                    })
+                                  }
+                                />
+                              </label>
+                              <label>
+                                Document prefix
+                                <textarea
+                                  rows={2}
+                                  value={config.embedding.documentPrefix}
+                                  maxLength={1000}
+                                  onChange={(e) =>
+                                    change(role, {
+                                      documentPrefix: e.target.value,
+                                    })
+                                  }
+                                />
+                              </label>
+                              <label>
+                                Maximum cosine distance
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={2}
+                                  step={0.01}
+                                  value={config.embedding.distanceThreshold}
+                                  onChange={(e) =>
+                                    change(role, {
+                                      distanceThreshold: Number(e.target.value),
+                                    })
+                                  }
+                                />
+                              </label>
+                            </>
+                          )}
+                        </>
+                      )}
+                      {role === "decision" && (
                         <Select
-                          label="Reasoning effort"
+                          label="Endpoint path"
                           disabled={!settings.editable || busy}
-                          value={config.generation.reasoningEffort}
+                          value={config.decision.path}
                           onValueChange={(value) =>
                             change(role, {
-                              reasoningEffort:
-                                value as ModelConfig["generation"]["reasoningEffort"],
+                              path: value as ModelConfig["decision"]["path"],
                             })
                           }
-                          options={["low", "medium", "high", "omit"].map(
+                          options={["/decisions", "/systemone"].map(
                             (value) => ({
                               value,
-                              label: value[0].toUpperCase() + value.slice(1),
+                              label: value,
                             }),
                           )}
                         />
-                        <label>
-                          Maximum output tokens
-                          <input
-                            type="number"
-                            min={256}
-                            max={16384}
-                            value={config.generation.maxOutputTokens}
-                            onChange={(e) =>
+                      )}
+                      {role === "generation" && (
+                        <>
+                          <Select
+                            label="Structured output"
+                            disabled={!settings.editable || busy}
+                            value={config.generation.outputFormat}
+                            onValueChange={(value) =>
                               change(role, {
-                                maxOutputTokens: Number(e.target.value),
+                                outputFormat:
+                                  value as ModelConfig["generation"]["outputFormat"],
                               })
                             }
+                            options={[
+                              { value: "tool", label: "Function call" },
+                              { value: "json-schema", label: "JSON schema" },
+                              { value: "json", label: "JSON object" },
+                            ]}
                           />
-                        </label>
-                      </>
-                    )}
-                  </>
-                )}
-              </fieldset>
+                          <label>
+                            Maximum output tokens
+                            <input
+                              type="number"
+                              min={256}
+                              max={16384}
+                              value={config.generation.maxOutputTokens}
+                              onChange={(e) =>
+                                change(role, {
+                                  maxOutputTokens: Number(e.target.value),
+                                })
+                              }
+                            />
+                          </label>
+                        </>
+                      )}
+                    </>
+                  )}
+                </fieldset>
+              )}
               <p className="mt-4 break-all font-mono text-[10px] text-muted">
                 Active profile: {settings.profiles[role] ?? "disabled"}
               </p>
-              {settings.editable && settings.profiles[role] && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  className="app-button secondary mt-4"
-                  onClick={() =>
-                    void run(async () => {
-                      const result = await api<{
-                        latencyMs: number;
-                        dimensions?: number;
-                      }>("/models/test", { role });
-                      toast(
-                        `${role} connection verified in ${result.latencyMs} ms${result.dimensions ? ` · ${result.dimensions} dimensions` : ""}.`,
-                      );
-                    }, "test")
-                  }
-                >
-                  Test saved {role} configuration
-                </button>
-              )}
+              {settings.editable &&
+                settings.profiles[role] &&
+                !(
+                  role === "generation" && config.generation.routing?.enabled
+                ) && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    className="app-button secondary mt-4"
+                    onClick={() =>
+                      void run(async () => {
+                        const result = await api<{
+                          latencyMs: number;
+                          dimensions?: number;
+                        }>("/models/test", { role });
+                        toast(
+                          `${role} connection verified in ${result.latencyMs} ms${result.dimensions ? ` · ${result.dimensions} dimensions` : ""}.`,
+                        );
+                      }, "test")
+                    }
+                  >
+                    Test saved {role} configuration
+                  </button>
+                )}
             </details>
           ))}
           <SettingsSaveRow
             label="Save model settings"
             dirty={dirty}
             busy={busy}
-            error={actionError}
+            saveDisabled={conflict}
+            error={
+              conflict
+                ? "Saved settings changed. Your edits are kept. Discard changes to reload."
+                : actionError
+            }
             busyMessage={
               pending === "test" ? "Checking connection…" : "Saving…"
             }

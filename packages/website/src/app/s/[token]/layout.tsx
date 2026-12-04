@@ -47,7 +47,6 @@ export default function SharedLayout({
     <div className="shared-page" data-private>
       <header className="shared-site-header">
         <Brand />
-        <span>Read only</span>
       </header>
       <main id="main">{children}</main>
       <SharedHistoryRefresh />

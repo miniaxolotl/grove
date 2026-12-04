@@ -195,7 +195,7 @@ export class Authentication {
         .insert({
           accountId: account.id,
           clientId: identity.clientId,
-          name: "Awaiting approval",
+          name: "Connected app",
           capabilities: [],
           authorizedAfter: new Date(0),
         })

@@ -1,5 +1,11 @@
 import { z } from "zod";
 import { projectWritingText } from "./writing-markdown.ts";
+import {
+  defaultWritingLocale,
+  resolveWritingLocale,
+  writingLocales,
+  type WritingLanguage,
+} from "./writing-locales.ts";
 export { projectWritingText };
 
 /** One pack today. UI messages and proofing data stay independent for future i18n. */
@@ -38,7 +44,8 @@ const ruleSchema = z
     confusion: z.boolean().default(true),
   })
   .strict();
-export const writingSettingsSchema = z
+// Frozen v1 parsers are also used to prove that downgrade guards remain readable.
+export const legacyWritingSettingsSchema = z
   .object({
     language: z.literal("en").default("en"),
     enabled: z.boolean().default(true),
@@ -60,9 +67,8 @@ export const writingSettingsSchema = z
       .default([]),
   })
   .strict();
-export type WritingSettings = z.infer<typeof writingSettingsSchema>;
 // Patches must not inherit defaults: omitted fields preserve prior explicit opt-outs.
-export const writingPatchSchema = z
+export const legacyWritingPatchSchema = z
   .object({
     language: z.literal("en").optional(),
     enabled: z.boolean().optional(),
@@ -72,9 +78,39 @@ export const writingPatchSchema = z
     automatic: z.boolean().optional(),
     highlights: z.boolean().optional(),
     rules: z.partialRecord(z.enum(writingRules), z.boolean()).optional(),
-    words: writingSettingsSchema.shape.words.removeDefault().optional(),
+    words: legacyWritingSettingsSchema.shape.words.removeDefault().optional(),
   })
   .strict();
+export const writingLocaleSchema = z.enum(
+  writingLocales.map(({ locale }) => locale),
+);
+export const writingSettingsSchema = legacyWritingSettingsSchema
+  .extend({
+    locale: writingLocaleSchema.nullable().default(defaultWritingLocale),
+    language: z.enum(["en", "fr", "de"]).optional(),
+  })
+  .superRefine((settings, context) => {
+    const language = resolveWritingLocale(settings.locale)?.language;
+    if (
+      (!language && settings.enabled) ||
+      (language && settings.language && settings.language !== language)
+    )
+      context.addIssue({
+        code: "custom",
+        message: "Choose a supported writing language and region.",
+        path: ["locale"],
+      });
+  })
+  .transform((settings) => ({
+    ...settings,
+    language:
+      resolveWritingLocale(settings.locale)?.language ??
+      ("en" as WritingLanguage),
+  }));
+export const writingPatchSchema = legacyWritingPatchSchema.extend({
+  locale: writingLocaleSchema.optional(),
+});
+export type WritingSettings = z.infer<typeof writingSettingsSchema>;
 export type WritingPatch = z.infer<typeof writingPatchSchema>;
 
 export function effectiveWritingSettings(
@@ -206,6 +242,17 @@ export const englishMessages = {
   plurals: "Plural acronyms don’t need an apostrophe.",
   confusion: "This wording is a common mix-up.",
 } as const;
+export function writingMessage(
+  message: keyof typeof englishMessages,
+  locale: unknown,
+) {
+  if (
+    resolveWritingLocale(locale)?.language !== "en" &&
+    message === "agreement"
+  )
+    return "Check agreement between these words.";
+  return englishMessages[message];
+}
 export type WritingIssue = {
   id: string;
   rule: WritingRule | "spelling";
@@ -216,7 +263,7 @@ export type WritingIssue = {
   replacements: string[];
 };
 export type WritingResult = {
-  language: "en";
+  language: WritingLanguage;
   issues: WritingIssue[];
   complete: boolean;
   checkedTo: number;

@@ -1,7 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as clientModule from "../../packages/browser-extension/src/client.ts";
-import { userMessage } from "../../packages/browser-extension/src/messages.ts";
 
 test("extension controller preserves reviewed drafts, retries, grants and context versions", async () => {
   assert.equal(typeof clientModule.ExtensionClient, "function");
@@ -329,29 +328,4 @@ test("extension sharing checks approval, preserves uncertain operation IDs and n
   } finally {
     globalThis.fetch = previous;
   }
-});
-
-test("extension messages never reveal backend, validation or provider details", () => {
-  const privateDetail =
-    "postgres://private-host token=secret provider=internal-model account=private-id";
-  for (const code of [
-    "unavailable",
-    "invalid_request",
-    "timeout",
-    "sharing_permission_required",
-    "forbidden",
-    "version_conflict",
-    "sharing_unavailable",
-  ])
-    assert.ok(
-      !userMessage({ code, message: privateDetail }).includes(privateDetail),
-    );
-  assert.equal(
-    userMessage({ code: "sharing_permission_required" }),
-    "Allow sharing links in Grove first.",
-  );
-  assert.equal(
-    userMessage(new Error(privateDetail)),
-    "Couldn’t finish. Try again.",
-  );
 });

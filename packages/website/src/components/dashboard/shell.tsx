@@ -251,7 +251,15 @@ function WorkspaceSidebar({
         ? "Ask Grove"
         : current === "/app/settings"
           ? "Settings"
-          : "Notes";
+          : path === "/app/archive"
+            ? "Archive"
+            : path === "/app/graph"
+              ? "Note graph"
+              : path === "/app/projects"
+                ? "Notebooks"
+                : path === "/app/profile"
+                  ? "About you"
+                  : "Notes";
   const navigation = (
     <div
       className="workspace-navigation-body"
@@ -284,7 +292,6 @@ function WorkspaceSidebar({
         </div>
         <span className="sidebar-account-text">
           <strong>{name}</strong>
-          <small>Private Grove</small>
         </span>
         <WorkspacePlan />
       </div>

@@ -105,7 +105,8 @@ export function AskHistory({
       await onOpen(id, controller.signal);
       if (!controller.signal.aborted) close();
     } catch (e) {
-      if (!controller.signal.aborted) setOpenError(errorMessage(e));
+      if (!controller.signal.aborted)
+        setOpenError(errorMessage(e, "This conversation couldn’t open."));
     } finally {
       if (!controller.signal.aborted) setOpening(undefined);
     }
@@ -247,7 +248,12 @@ export function AskHistory({
             )}
           {history.error && (
             <div className="ask-history-retry" role="alert">
-              <p>{errorMessage(history.error)}</p>
+              <p>
+                {errorMessage(
+                  history.error,
+                  "Conversation history is unavailable.",
+                )}
+              </p>
               <Button
                 variant="secondary"
                 disabled={history.isFetching}
@@ -320,7 +326,9 @@ export function AskHistory({
                     focusSearchAfterDelete.current = true;
                     setDeleting(undefined);
                   } catch (e) {
-                    setDeleteError(errorMessage(e));
+                    setDeleteError(
+                      errorMessage(e, "Deletion not confirmed. Try again."),
+                    );
                   } finally {
                     setDeleteBusy(false);
                   }

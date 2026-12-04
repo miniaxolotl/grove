@@ -7,11 +7,13 @@ export function InspectorDialog({
   close,
   children,
   onDismissed,
+  header,
 }: {
   title: string;
   close: () => void;
   children: ReactNode;
   onDismissed?: () => void;
+  header?: ReactNode;
 }) {
   return (
     <Dialog
@@ -19,6 +21,7 @@ export function InspectorDialog({
       close={close}
       variant="inspector"
       onDismissed={onDismissed}
+      header={header}
     >
       <div className="inspector-body">{children}</div>
     </Dialog>

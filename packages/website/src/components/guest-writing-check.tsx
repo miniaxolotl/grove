@@ -7,7 +7,16 @@ import {
   type WritingResult,
 } from "@lib/shared/writing-settings";
 import { openWritingChecker } from "@/lib/writing/harper";
-import { NATIVE_WRITING_ATTRIBUTE } from "@/lib/writing/settings";
+import {
+  NATIVE_WRITING_ATTRIBUTE,
+  loadWritingPreferences,
+  loadWritingSettings,
+  subscribeWritingSettings,
+  confirmWritingRegion,
+  changeWritingSettings,
+} from "@/lib/writing/settings";
+import { WritingLocaleFields } from "./writing-locale";
+import { resolveWritingLocale } from "@lib/shared/writing-locales";
 
 export function GuestWritingCheck() {
   const [text, setText] = useState("");
@@ -20,13 +29,32 @@ export function GuestWritingCheck() {
   const [busy, setBusy] = useState(false);
   const checker = useRef<ReturnType<typeof openWritingChecker> | null>(null);
   const revision = useRef(0);
+  const [settings, setSettings] = useState(() =>
+    writingSettingsSchema.parse({}),
+  );
+  const [preferenceStatus, setPreferenceStatus] = useState("");
+  const [hydrated, setHydrated] = useState(false);
+  const profile = resolveWritingLocale(settings.locale);
+  const localEnabled =
+    settings.spelling || (settings.grammar && !!profile?.localGrammar);
   useEffect(() => {
+    const refresh = () => {
+      revision.current++;
+      setSettings(loadWritingSettings());
+      setHydrated(true);
+      setResult(undefined);
+      setBusy(false);
+      setError(false);
+    };
+    refresh();
+    const unsubscribe = subscribeWritingSettings(refresh);
     const invalidate = () => {
       revision.current++;
     };
     document.documentElement.setAttribute(NATIVE_WRITING_ATTRIBUTE, "true");
     return () => {
       invalidate();
+      unsubscribe();
       checker.current?.dispose();
       checker.current = null;
       document.documentElement.removeAttribute(NATIVE_WRITING_ATTRIBUTE);
@@ -38,17 +66,25 @@ export function GuestWritingCheck() {
       data-private
       onSubmit={async (event) => {
         event.preventDefault();
-        if (busy || !text.trim()) return;
+        if (
+          !hydrated ||
+          busy ||
+          !text.trim() ||
+          !settings.enabled ||
+          !localEnabled
+        )
+          return;
         setBusy(true);
         setError(false);
         const request = ++revision.current;
         try {
           checker.current ??= openWritingChecker();
-          const checked = await checker.current.check(
-            text,
-            writingSettingsSchema.parse({}),
-          );
-          if (request === revision.current) setResult(checked);
+          const checked = await checker.current.check(text, settings);
+          if (
+            request === revision.current &&
+            JSON.stringify(loadWritingSettings()) === JSON.stringify(settings)
+          )
+            setResult(checked);
         } catch {
           if (request !== revision.current) return;
           checker.current?.dispose();
@@ -59,7 +95,37 @@ export function GuestWritingCheck() {
         }
       }}
     >
-      <label htmlFor="guest-writing-text">English text</label>
+      <WritingLocaleFields
+        disabled={!hydrated}
+        locale={settings.locale}
+        regions={loadWritingPreferences().record.regions}
+        onChange={(locale) => {
+          if (!confirmWritingRegion(locale)) return;
+          void changeWritingSettings({
+            patch: { locale },
+            retireLegacyReaders: true,
+          }).then(
+            () =>
+              setPreferenceStatus(
+                loadWritingPreferences().persisted
+                  ? ""
+                  : "Changes apply in this tab only. They couldn’t be saved on this device.",
+              ),
+            () => setPreferenceStatus("Not saved. Try again."),
+          );
+        }}
+      />
+      <p className="small" role="status">
+        {preferenceStatus ||
+          (!settings.enabled
+            ? "Checks paused. Resume writing assistance in Writing settings."
+            : !localEnabled
+              ? "On-device checks are off. Resume spelling in Writing settings."
+              : profile?.localGrammar
+                ? "Spelling and basic grammar on this device."
+                : "Spelling only on this device. No grammar check or upload.")}
+      </p>
+      <label htmlFor="guest-writing-text">Text to check</label>
       <textarea
         ref={adoptDraft}
         id="guest-writing-text"
@@ -79,7 +145,9 @@ export function GuestWritingCheck() {
       <button
         type="submit"
         className="button-primary"
-        disabled={!text.trim()}
+        disabled={
+          !hydrated || !text.trim() || !settings.enabled || !localEnabled
+        }
         aria-disabled={busy || undefined}
       >
         {busy ? "Checking…" : "Check writing"}
@@ -91,8 +159,12 @@ export function GuestWritingCheck() {
             ? result.issues.length
               ? `${result.issues.length} ${result.issues.length === 1 ? "issue" : "issues"} found${result.complete ? "." : " in the checked text."}`
               : result.complete
-                ? "No issues found."
-                : "No issues in the checked text."
+                ? profile?.localGrammar
+                  ? "No issues found."
+                  : "No spelling issues found."
+                : profile?.localGrammar
+                  ? "No issues in the checked text."
+                  : "No spelling issues in the checked text."
             : ""}
       </p>
       {!!result?.issues.length && (

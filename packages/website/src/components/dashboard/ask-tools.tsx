@@ -1,4 +1,5 @@
 "use client";
+import type { RefObject } from "react";
 import { BookOpen, FolderTree, Globe, SlidersHorizontal } from "lucide-react";
 import type {
   LifecycleProposal,
@@ -38,6 +39,7 @@ export function researchActivityLabel(runs?: ToolRun[]) {
 }
 
 export function AskToolMenu({
+  triggerRef,
   tools,
   available,
   busy,
@@ -46,6 +48,7 @@ export function AskToolMenu({
   onChange,
   onRetry,
 }: {
+  triggerRef?: RefObject<HTMLButtonElement | null>;
   tools: AskTools;
   available?: AskTools;
   busy: boolean;
@@ -60,7 +63,8 @@ export function AskToolMenu({
   return (
     <div className="ask-tools-control">
       <ActionMenu
-        label="Ask Grove tools"
+        triggerRef={triggerRef}
+        label={`Ask Grove tools${count ? ` · ${count}` : ""}`}
         closeOnSelect={false}
         icon={
           <>

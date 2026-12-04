@@ -964,6 +964,12 @@ test("large exports keep batches bounded while foreground reads remain available
     store = localArtifacts(root);
   let maxBatch = 0,
     peakRss = process.memoryUsage().rss;
+  const latency = async () => {
+    const started = performance.now();
+    await service.me(principal);
+    return performance.now() - started;
+  };
+  const underLoad: number[] = [];
   const handlers = exportHandlers(worker, {
     ...store,
     async write(key, data, signal) {
@@ -972,14 +978,16 @@ test("large exports keep batches bounded while foreground reads remain available
         assert(data.toString().trim().split("\n").length <= 100);
       }
       peakRss = Math.max(peakRss, process.memoryUsage().rss);
-      await store.write(key, data, signal);
+      // Probe real foreground access during storage I/O, after the worker has
+      // claimed its lease. Racing each claim against an account read can make
+      // SKIP LOCKED reject every claim and exhaust the API request quota.
+      const [, ms] = await Promise.all([
+        store.write(key, data, signal),
+        latency(),
+      ]);
+      underLoad.push(ms);
     },
   });
-  const latency = async () => {
-    const started = performance.now();
-    await service.me(principal);
-    return performance.now() - started;
-  };
   const baseline = [];
   for (let i = 0; i < 10; i++) baseline.push(await latency());
   const tasks = new Tasks(service, true),
@@ -988,16 +996,10 @@ test("large exports keep batches bounded while foreground reads remain available
       includeDescendants: false,
     });
   const started = performance.now(),
-    initialRss = process.memoryUsage().rss,
-    underLoad = [];
+    initialRss = process.memoryUsage().rss;
   try {
     for (let i = 0; i < 200; i++) {
-      const [worked, ms] = await Promise.all([
-        runTask(worker, handlers, { id: task.id }),
-        latency(),
-      ]);
-      underLoad.push(ms);
-      // A foreground account lock can make SKIP LOCKED decline this claim.
+      const worked = await runTask(worker, handlers, { id: task.id });
       // Only a terminal task means the export is finished.
       if (
         !worked &&
@@ -1012,6 +1014,19 @@ test("large exports keep batches bounded while foreground reads remain available
     assert.equal(complete.processed, 2001); // Notes, revisions and Ask Grove defaults.
     assert.equal((await tasks.get(principal, task.id)).downloadable, true);
     assert(maxBatch < 1024 * 1024);
+    assert(
+      underLoad.length >= 20,
+      "Foreground access is measured during every bounded note/revision batch",
+    );
+    const usage = await admin("rate_buckets")
+      .where({ accountId: f.accountId })
+      .sum({ requests: "count" })
+      .first();
+    assert.equal(
+      Number(usage?.requests),
+      baseline.length + underLoad.length + 4,
+      "Only sampled reads, export acceptance and final status checks consume request quota",
+    );
     const p95 = (values: number[]) =>
       values.sort((a, b) => a - b)[Math.ceil(values.length * 0.95) - 1];
     t.diagnostic(
@@ -1020,6 +1035,8 @@ test("large exports keep batches bounded while foreground reads remain available
         records: 2001,
         durationMs: Math.round(performance.now() - started),
         maxBatchBytes: maxBatch,
+        concurrentReadSamples: underLoad.length,
+        apiRequests: Number(usage?.requests),
         peakRssGrowthBytes: peakRss - initialRss,
         baselineReadP95Ms: p95(baseline),
         concurrentReadP95Ms: p95(underLoad),
