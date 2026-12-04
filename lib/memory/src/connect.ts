@@ -43,6 +43,16 @@ function view(connection: Connection): ConnectAttempt {
   const attempt = connection.setup!;
   return {
     ...attempt,
+    ...(attempt.status === "pending" && connection.clientId
+      ? {
+          oauthPermissions: {
+            writingEnabled:
+              !connection.capabilities.length || !!connection.writingEnabled,
+            sharingEnabled:
+              !connection.capabilities.length || !!connection.sharingEnabled,
+          },
+        }
+      : {}),
     status:
       attempt.status === "pending" &&
       Date.parse(attempt.expiresAt) <= Date.now()
@@ -137,7 +147,7 @@ export class ConnectionSetup {
       await trx("connections")
         .where({ id: connection.id })
         .update({ setup: JSON.stringify(attempt) });
-      return attempt;
+      return view({ ...connection, setup: attempt });
     });
   }
 
@@ -209,7 +219,7 @@ export class ConnectionSetup {
           );
         const { currentProject: _currentProject, ...grant } = input;
         const approved: ConnectAttempt = {
-          ...attempt,
+          ...connection.setup!,
           status: "approved",
           projectId,
           grant: { ...grant, projectIds: [...projectIds] },
@@ -235,6 +245,7 @@ export class ConnectionSetup {
         const attempt = view(connection);
         if (attempt.status === "pending") {
           attempt.status = "cancelled";
+          delete attempt.oauthPermissions;
           await trx("connections")
             .where({ id: connection.id })
             .update({ setup: JSON.stringify(attempt) });
