@@ -6,6 +6,10 @@ The reader labels the page as a shared note or notebook. Shared notebooks list
 sub-notebooks and notes separately, and a note opened from the list links back to
 the shared notebook.
 
+[Passage comments](structured-documents.md#private-passage-comments) are private
+to the owner. A note or notebook share exposes neither the discussion nor its
+highlights and gives readers no commenting permission.
+
 ## Owner controls and lifecycle
 
 Open **Note actions → Share note** on desktop or phone, or find **Share note**

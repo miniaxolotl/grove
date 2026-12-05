@@ -96,11 +96,14 @@ Settings → Your data and Notebook options → Export notebook prepare backgrou
 exports. Notebook exports default to direct notes; sub-notebooks are opt-in.
 Progress, cancel, retry and download survive navigation. If export status cannot
 load, reload it before starting another export. Stable request UUIDs make
-lost create responses safe to retry. Typed NDJSON records are `notebook`, `note`,
+lost create responses safe to retry. Typed NDJSON records include `notebook`, `note`,
 `revision`, `conversation`, `turn`, `note_relationship`, `notebook_relationship`,
 `notebook_checkpoint`, `notebook_visit`, `assistance_review` and
 `assistance_operation`. Notebook exports omit conversations and account-wide
-assistance reviews/operations.
+assistance reviews/operations. `comment_thread` and `comment_message` records
+include live discussions only for notes in the export scope. Updating a discussion
+invalidates an older export without creating a note revision. Plain Markdown
+downloads do not include comments.
 
 Default v2 exports contain structured records. With `includeMedia:true`, v3 adds
 checksummed original-media metadata and bounded base64 chunks for authorized
