@@ -208,7 +208,10 @@ export class WritingToolsController {
       "visibilitychange",
       () => {
         if (document.hidden) clearTimeout(this.timer);
-        else if (this.work) void this.poll(this.epoch);
+        else if (this.work) {
+          this.renderWork();
+          void this.poll(this.epoch);
+        }
       },
       event,
     );
@@ -307,8 +310,12 @@ export class WritingToolsController {
         );
       }
       const selected = this.marker.getBoundingClientRect();
-      if (selected.top >= rect.top && selected.bottom <= rect.bottom)
-        anchor = selected;
+      if (selected.top < rect.top || selected.bottom > rect.bottom) {
+        this.trigger.hidden = true;
+        this.close(false);
+        return;
+      }
+      anchor = selected;
     }
     const scheme = getComputedStyle(this.editor).colorScheme;
     if (scheme !== "normal") this.host.style.colorScheme = scheme;
@@ -483,7 +490,6 @@ export class WritingToolsController {
     original.textContent = this.selection!.original;
     source.append(summary, original);
     this.card.append(source);
-    this.card.append(status);
     const results = document.createElement("div");
     results.className = "work-results";
     const actions = document.createElement("div");
@@ -497,7 +503,7 @@ export class WritingToolsController {
       }),
       dismiss,
     );
-    this.card.append(results, actions);
+    this.card.append(results, status, actions);
     this.position();
     this.card
       .querySelector<HTMLButtonElement>("header button")
@@ -550,7 +556,7 @@ export class WritingToolsController {
         status.textContent = `Rewrite limit reached.${reset ? ` Try again after ${reset}.` : ""}`;
       } else {
         status.textContent = this.pendingId
-          ? "Not confirmed. Check status before trying again."
+          ? "Request not confirmed."
           : "Couldn’t start. Your text is unchanged.";
         if (this.pendingId) this.statusAction();
       }
@@ -592,11 +598,11 @@ export class WritingToolsController {
       processing: "Generating alternatives…",
       backoff: "Waiting to retry",
       recovering: "Reconnecting…",
-      uncertain: "Not confirmed. Check status before trying again.",
+      uncertain: "Request not confirmed.",
       completed: "",
-      failed: "Couldn’t find alternatives. Try again.",
-      cancelled: "Cancelled. Your text is unchanged.",
-      expired: "These alternatives expired. Your text is unchanged.",
+      failed: "Couldn’t find alternatives.",
+      cancelled: "Cancelled.",
+      expired: "Alternatives expired.",
     }[work.status];
     const dismiss =
       this.card.querySelector<HTMLButtonElement>("[data-dismiss]");
@@ -668,6 +674,8 @@ export class WritingToolsController {
       }
       results.replaceChildren(alternatives);
       results.dataset.workId = work.id;
+    }
+    if (work.status === "completed") {
       clearTimeout(this.timer);
       this.timer = setTimeout(
         () => this.renderWork(),

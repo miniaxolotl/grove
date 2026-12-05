@@ -993,7 +993,9 @@ export class WritingController {
     this.badge.setAttribute("aria-expanded", "true");
     this.position();
     (
-      this.card.querySelector<HTMLElement>(".replacement") ??
+      this.card.querySelector<HTMLElement>(
+        ".replacement, .issue-actions button",
+      ) ??
       this.card.querySelector<HTMLElement>(".issue-label") ??
       this.card.querySelector<HTMLElement>(".review-list")
     )?.focus({ preventScroll: true });

@@ -245,10 +245,98 @@ test("copy-only deletion explains manual removal and never offers an empty clipb
         "Remove “sentnce” in the text.",
       );
       await expect(card.locator(".replacement")).toHaveCount(0);
+      await expect(
+        card.getByRole("button", { name: "Ignore “sentnce”", exact: true }),
+      ).toBeFocused();
     },
     { partial: true, deletion: true },
   );
 });
+
+test("rewrite results close when internal editor scrolling hides their source", async () => {
+  await writingUiFixture(
+    async (page) => {
+      const field = page.locator("textarea");
+      await field.fill(
+        "This is a sentnce.\n" + "Another paragraph.\n".repeat(40),
+      );
+      await field.evaluate((element) => {
+        element.focus();
+        element.setSelectionRange(0, 18);
+        element.scrollTop = 0;
+      });
+      await page.getByRole("button", { name: "Use AI", exact: true }).click();
+      await page
+        .getByRole("menuitem", { name: "Rewrite", exact: true })
+        .click();
+      const card = page.getByRole("dialog", { name: "AI writing tools" });
+      await card.getByRole("button", { name: "Generate alternatives" }).click();
+      await expect(card.locator(".alternative-text")).toHaveCount(3);
+      const before = await field.inputValue();
+      await field.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+        element.dispatchEvent(new Event("scroll"));
+      });
+      await expect(card).toBeHidden();
+      await expect(field).toHaveValue(before);
+      assert.equal(
+        await page.evaluate(() => globalThis.writingUi.requests.length),
+        1,
+      );
+    },
+    { ai: true },
+  );
+});
+
+for (const hiddenFor of [5_000, 61_000]) {
+  test(`returning after ${hiddenFor}ms hidden keeps rewrite expiry without requesting new work`, async () => {
+    await writingUiFixture(
+      async (page) => {
+        await page.clock.install();
+        await page.locator("textarea").evaluate((element) => {
+          element.focus();
+          element.setSelectionRange(0, 18);
+        });
+        await page.getByRole("button", { name: "Use AI", exact: true }).click();
+        await page
+          .getByRole("menuitem", { name: "Rewrite", exact: true })
+          .click();
+        const card = page.getByRole("dialog", { name: "AI writing tools" });
+        await card
+          .getByRole("button", { name: "Generate alternatives" })
+          .click();
+        await expect(card.locator(".alternative-text")).toHaveCount(3);
+        await page.evaluate(() => {
+          Object.defineProperty(document, "hidden", {
+            configurable: true,
+            value: true,
+          });
+          document.dispatchEvent(new Event("visibilitychange"));
+        });
+        await page.clock.fastForward(hiddenFor);
+        await page.evaluate(() => {
+          Object.defineProperty(document, "hidden", {
+            configurable: true,
+            value: false,
+          });
+          document.dispatchEvent(new Event("visibilitychange"));
+        });
+        if (hiddenFor < 60_000) {
+          await expect(card.locator(".alternative-text")).toHaveCount(3);
+          await page.clock.fastForward(61_000 - hiddenFor);
+        }
+        await expect(card.locator(".alternative-text")).toHaveCount(0);
+        await expect(card.getByRole("status")).toContainText("expired");
+        assert.equal(
+          await page.evaluate(() => globalThis.writingUi.requests.length),
+          1,
+        );
+        assert.equal(await page.evaluate(() => globalThis.writingUi.reads), 0);
+      },
+      { ai: true },
+    );
+  });
+}
 
 test("rewrite review uses explicit consent and separate readable Replace and Copy actions", async () => {
   await writingUiFixture(
@@ -362,7 +450,9 @@ for (const failure of ["limit", "unknown"]) {
           .getByRole("button", { name: "Generate alternatives" })
           .click();
         await expect(card.locator(".status")).toContainText(
-          failure === "limit" ? "Rewrite limit reached." : "Not confirmed.",
+          failure === "limit"
+            ? "Rewrite limit reached."
+            : "Request not confirmed.",
         );
         await expect(card).not.toContainText("PRIVATE_DIAGNOSTIC");
         assert.equal(

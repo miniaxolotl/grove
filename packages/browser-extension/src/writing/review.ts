@@ -370,7 +370,9 @@ export class WritingReview {
           this.select(issue.id);
           this.options.reveal?.(issue);
           row!
-            .querySelector<HTMLButtonElement>(".replacement")
+            .querySelector<HTMLButtonElement>(
+              ".replacement, .issue-actions button",
+            )
             ?.focus({ preventScroll: true });
         },
         "issue-label",

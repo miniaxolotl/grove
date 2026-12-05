@@ -1909,7 +1909,7 @@ for (const target of targets)
         .getByRole("menuitem", { name: "Rewrite", exact: true })
         .click();
       await page
-        .getByText("These alternatives expired. Your text is unchanged.", {
+        .getByText("Alternatives expired.", {
           exact: true,
         })
         .waitFor();
