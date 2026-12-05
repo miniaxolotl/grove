@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { Brand } from "@/components/brand";
 import { SharedHistoryRefresh } from "@/components/sharing/history-refresh";
+import { PlaybackSpeedProvider } from "@/components/dashboard/playback-speed";
 import "../sharing.css";
 import "../../ui-controls.css";
 import "../../app/palette.css";
+import "../../app/controls.css";
 
 export const dynamic = "force-dynamic";
 const title = "Shared with you · Grove";
@@ -48,7 +50,9 @@ export default function SharedLayout({
       <header className="shared-site-header">
         <Brand />
       </header>
-      <main id="main">{children}</main>
+      <main id="main">
+        <PlaybackSpeedProvider>{children}</PlaybackSpeedProvider>
+      </main>
       <SharedHistoryRefresh />
     </div>
   );

@@ -17,7 +17,9 @@ remain usable when speech is disabled or unavailable.
 2. In a current note's **Preview**, expand a recording's **Transcript** and choose
    **Transcribe**. The result appears as a **Suggested transcript**, separate
    from your draft. **Use transcription** (or **Replace draft with transcription**)
-   explicitly copies it into the draft. **Save transcript** retains an authored
+   explicitly copies it into the draft. When replacing text, **Undo** restores
+   the previous draft before a later edit or successful save. The original recording
+   remains playable above the suggestion. **Save transcript** retains an authored
    version; **Use in note** uses normal editing, autosave and Undo. A background job
    never overwrites authored text or an edited transcript.
 3. In a saved, unchanged note's Preview, open **Read aloud**, then **Prepare audio**
@@ -25,13 +27,14 @@ remain usable when speech is disabled or unavailable.
    is a separate opt-in designed voice for up to 1,000 text characters. Retired
    **Willow**, **Cedar** and **Brook** choices remain visible but unavailable;
    choose a replacement explicitly. They are never silently mapped to Moss.
-   When ready, use the same minimalist player as recordings. Playback is a separate
-   user gesture; its voice is explicitly identified as AI-generated. The narration
+   When ready, the full-width player appears in place. Returning to that saved
+   revision during the same visit rechecks its prepared audio and shows the player
+   first unless you closed it. Playing is a separate user gesture. The narration
    uses a CommonMark syntax tree: code (including indented/nested/unfinished fences),
    images, raw HTML nodes, owned-media references and link definitions are silent.
    Ordinary link labels remain prose, without sending their destinations or titles.
 
-To change the voice, open **Read aloud options** (`⋯`) → **Change voice**. The
+To change the voice, open the dropdown showing the current voice name. The
 **Choose a voice** dialog contains the descriptions, radio choices and samples.
 Browsing or dismissing it leaves the preference and prepared narration intact.
 **Use voice** remembers the confirmed choice for your account. Confirming the same
@@ -285,7 +288,8 @@ choices on rollback; disable alternate voices rather than deleting audio or keys
   or saved default and queue read aloud. Returns 202 and the safe task view.
   Reuse `id` to recover an uncertain response; a deliberate retry uses a new UUID.
 - `GET /v1/speech/:id`: safe status, synthesis `voiceId`, optional suggested `transcript`, `playable`
-  and a sanitized error code; no object key, token or provider diagnostic.
+  and a sanitized error code. Playable receipts include `durationMs` when the
+  measured output length is known. Older audio can still play without it.
 - `POST /v1/speech/:id/cancel`: `{}`; fences unfinished work.
 - `GET`/`HEAD /v1/speech/:id/audio`: authorized MP3, with single byte-range
   206/416 handling. Source changes/expiry make audio unavailable.

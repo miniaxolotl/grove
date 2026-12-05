@@ -16,8 +16,12 @@ upload, quota, revision-binding and retained-deletion services.
 
 The embedded player is user-started and supports authenticated single byte ranges,
 HEAD, seeking and private/no-store responses. Invalid or multiple ranges return416.
-Its compact inline controls share the workspace typography, forest colour and
-spacing: play/pause, a slim seek track, elapsed/total time, 0.75–2× speed and mute.
+Its controls span the available width; on narrow screens the seek track gets
+its own row. Elapsed and total time use the recording’s original time scale.
+Known lengths appear before playback; otherwise the total appears when the
+browser learns it. The speed selector (0.75–2×) also applies to read-aloud audio
+for the visit. Reloading starts at 1×. After playback ends, **Replay** restarts
+the same audio at the selected speed.
 Controls support keyboard use, visible focus and 44px buttons; touch seeking has
 a 44px target. Loading and failed playback stay inline, with an explicit retry.
 The enhanced player attaches its source only on Play (including in WebKit), stops
@@ -36,7 +40,11 @@ inserts the draft transcript through the ordinary editor Undo/autosave path; it
 does not silently replace authored prose. Transcripts are private unless explicitly
 inserted into the shared note text. Optional [speech](speech.md) queues transcription
 only on request, presents a separate suggestion and requires explicit draft use/save.
+**Undo** beside a replaced draft restores the previous text without saving it.
 
+- `GET /v1/memories/:noteId/recording-lengths?version=N` returns the known
+  recording lengths in milliseconds keyed by attachment ID for an authorized
+  revision. Omitting `version` uses the current revision.
 - `GET /v1/memories/:noteId/media/:id/transcript` reads the current transcript
   (`memory:read` on the note scope; agents use `read_media_transcript`).
 - `PATCH` on the same route accepts `{operationId,expectedVersion,text}` (≤6000

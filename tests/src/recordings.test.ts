@@ -107,6 +107,12 @@ test("original WAV recordings survive save and expose authorized range/HEAD play
     }),
   );
   const path = `/v1/memories/${note.id}/media/${id}`;
+  const lengths = `/v1/memories/${note.id}/recording-lengths`;
+  assert.deepEqual((await (await req(lengths)).json()).data, { [id]: 1000 });
+  assert.deepEqual(
+    (await (await req(`${lengths}?version=${note.version}`)).json()).data,
+    {},
+  );
   const range = await req(path, "GET", undefined, { range: "bytes=44-63" });
   assert.equal(range.status, 206);
   assert.equal(

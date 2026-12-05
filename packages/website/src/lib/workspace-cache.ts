@@ -15,6 +15,7 @@ import type {
   NotebookOrganization,
 } from "@lib/shared/notebook-organization";
 import type { AskResult } from "@lib/shared/models";
+import type { SpeechVoiceId } from "@lib/shared/speech-voices";
 import type {
   GroveLinkPreview,
   LinkPreviewRequest,
@@ -89,6 +90,15 @@ function belongs(note: Memory, filters: Filters) {
 
 /** One instance per authenticated account AND session. Never persisted or shared by SSR. */
 export class WorkspaceCache {
+  readonly narrations = new Map<
+    string,
+    {
+      version: number;
+      voiceId: SpeechVoiceId;
+      id: string;
+      collapsed: boolean;
+    }
+  >();
   readonly client: QueryClient;
   private generation = 0;
   private active = true;
@@ -223,6 +233,7 @@ export class WorkspaceCache {
     this.channel?.close();
     this.publish = undefined;
     this.client.clear();
+    this.narrations.clear();
     this.deleted.clear();
   }
   private assertActive(generation: number, signal?: AbortSignal) {
@@ -701,6 +712,7 @@ export class WorkspaceCache {
     void this.client.invalidateQueries({ predicate });
   }
   private forget(id: string) {
+    this.narrations.delete(id);
     this.client.setQueriesData(
       {
         predicate: (query) =>
