@@ -2,7 +2,11 @@ import { auth } from "@clerk/nextjs/server";
 import { type NextRequest } from "next/server";
 import { site } from "@/lib/site";
 import { showBilling } from "@/lib/flags";
-import { boundedProofingBody, proofingRoute } from "@/lib/writing/bff";
+import {
+  boundedProofingBody,
+  proofingRoute,
+  wordChoiceRoute,
+} from "@/lib/writing/bff";
 import { requestBodyLimit } from "@lib/shared/limits";
 import { apiOrigin } from "@/lib/api-origin";
 
@@ -30,7 +34,9 @@ async function forward(
   )
     return fail(403, "Request origin is not allowed");
   const path = (await context.params).path.join("/");
-  const proofing = proofingRoute(path, request.method);
+  const proofing =
+    proofingRoute(path, request.method) ||
+    wordChoiceRoute(path, request.method);
   const linkPreview =
     request.method === "GET" &&
     (/^link-previews\/(?:note|notebook)\/[0-9a-f-]+$/.test(path) ||
