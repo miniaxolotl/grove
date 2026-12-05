@@ -1215,6 +1215,26 @@ button.grove-writing-status:hover {
 .note-comment-panel button {
   justify-self: start;
 }
+.note-comment-panel .segmented-control {
+  width: fit-content;
+  gap: 0;
+}
+.note-comment-panel button:not(.app-button) {
+  min-height: 32px;
+  padding-inline: 8px;
+  border-radius: 4px;
+}
+.note-comment-panel button:disabled {
+  opacity: 0.5;
+}
+.note-comment-panel button:not(:disabled):hover {
+  text-decoration: underline;
+}
+@media (any-pointer: coarse) {
+  .note-comment-panel button:not(.app-button) {
+    min-height: 44px;
+  }
+}
 @container writing (max-width: 400px) {
   .live-editor .editor-heading {
     display: grid;

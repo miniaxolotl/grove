@@ -1320,11 +1320,17 @@ export class MemoryService {
       commentIndex(trx, id, (await commentNote(trx, id, false)).version),
     );
   }
-  async commentMessages(principal: Principal, id: string, threadId: string) {
+  async commentMessages(
+    principal: Principal,
+    id: string,
+    threadId: string,
+    query: unknown = {},
+  ) {
     if (principal.type !== "session") throw forbidden();
+    const { page, version } = commentPageQuery.parse(query);
     return this.access(principal, "memory:read", async ({ trx }) => {
       await commentNote(trx, id, false);
-      return commentMessages(trx, id, threadId);
+      return commentMessages(trx, id, threadId, page, version);
     });
   }
   async changeComment(principal: Principal, id: string, raw: unknown) {
@@ -3564,4 +3570,7 @@ import {
   remapCommentThreads,
   writeComment,
 } from "./note-comments.ts";
-import { commentMutationSchema } from "@lib/shared/note-comments";
+import {
+  commentMutationSchema,
+  commentPageQuery,
+} from "@lib/shared/note-comments";

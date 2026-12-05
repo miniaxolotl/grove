@@ -160,6 +160,11 @@ async function forward(
           );
     if (content === null) return fail(413, "Request body is too large");
     const target = new URL(`/v1/${path}`, origin.origin);
+    if (commentRoute && request.method === "GET" && !path.endsWith("/comments"))
+      for (const key of ["page", "version"]) {
+        const value = request.nextUrl.searchParams.get(key);
+        if (value !== null) target.searchParams.set(key, value);
+      }
     if (linkPreview && request.nextUrl.searchParams.has("revision")) {
       const revisions = request.nextUrl.searchParams.getAll("revision");
       if (revisions.length !== 1)

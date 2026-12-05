@@ -5,6 +5,8 @@ import { createDatabase } from "@lib/database";
 import { MemoryService, sessionPrincipal } from "@lib/memory";
 import { captureCommentSelection } from "@lib/shared/comment-passages";
 import { rememberSchema } from "@lib/shared/contracts";
+import { commentPageSize } from "@lib/shared/note-comments";
+import { createApp } from "../../packages/api/src/app.ts";
 
 const db = createDatabase(process.env.TEST_DATABASE_URL!);
 const service = new MemoryService(db, "comment-test");
@@ -57,7 +59,7 @@ test("private discussions survive note edits, retry exactly once and delete inde
   await service.changeComment(session, note.id, reply);
   await service.changeComment(session, note.id, reply);
   assert.equal(
-    (await service.commentMessages(session, note.id, threadId)).length,
+    (await service.commentMessages(session, note.id, threadId)).messages.length,
     2,
   );
   await assert.rejects(
@@ -86,7 +88,7 @@ test("private discussions survive note edits, retry exactly once and delete inde
     messageId: reply.operationId,
   });
   assert.equal(
-    (await service.commentMessages(session, note.id, threadId)).length,
+    (await service.commentMessages(session, note.id, threadId)).messages.length,
     1,
   );
   await service.changeComment(session, note.id, {
@@ -99,4 +101,125 @@ test("private discussions survive note edits, retry exactly once and delete inde
   await assert.rejects(service.commentMessages(session, note.id, threadId), {
     status: 404,
   });
+});
+
+test("message pages use the thread version and archived notes keep read-only discussions", async () => {
+  const session = await owner();
+  const note = await service.remember(
+    session,
+    rememberSchema.parse({ operationId: randomUUID(), content: "Field notes" }),
+  );
+  const selection = await captureCommentSelection(note.content, {
+    from: 0,
+    to: 5,
+  });
+  assert(selection);
+  const { threadId } = await service.changeComment(session, note.id, {
+    action: "create",
+    operationId: randomUUID(),
+    selection,
+    noteVersion: 1,
+    body: "Start",
+  });
+  for (let version = 1; version <= commentPageSize; version++)
+    await service.changeComment(session, note.id, {
+      action: "reply",
+      operationId: randomUUID(),
+      threadVersion: version,
+      threadId,
+      body: `Reply ${version}`,
+    });
+  const first = await service.commentMessages(session, note.id, threadId);
+  assert.equal(first.messages.length, commentPageSize);
+  assert(first.hasMore);
+  await assert.rejects(
+    service.commentMessages(session, note.id, threadId, {
+      page: 1,
+      version: 1,
+    }),
+    { status: 409 },
+  );
+  const last = await service.commentMessages(session, note.id, threadId, {
+    page: 1,
+    version: commentPageSize + 1,
+  });
+  assert.deepEqual(
+    last.messages.map((m) => m.body),
+    [`Reply ${commentPageSize}`],
+  );
+  assert.equal(last.hasMore, false);
+  await service.lifecycle(session, note.id, "archive", {
+    operationId: randomUUID(),
+    expectedVersion: 1,
+  });
+  assert.deepEqual(
+    (await service.comments(session, note.id)).threads[0].range,
+    { from: 0, to: 5 },
+  );
+  await assert.rejects(
+    service.changeComment(session, note.id, {
+      action: "resolve",
+      resolved: true,
+      threadId,
+      operationId: randomUUID(),
+      threadVersion: commentPageSize + 1,
+    }),
+    { status: 409 },
+  );
+  await service.forget(session, {
+    operationId: randomUUID(),
+    items: [{ id: note.id, expectedVersion: 2 }],
+  });
+  await assert.rejects(service.comments(session, note.id), { status: 404 });
+});
+
+test("comment HTTP routes enforce the session and serve versioned pages privately", async () => {
+  const session = await owner();
+  const note = await service.remember(
+    session,
+    rememberSchema.parse({ operationId: randomUUID(), content: "Brief" }),
+  );
+  let principal = session;
+  const app = createApp({
+    memories: service,
+    auth: { principal: async () => principal },
+    origin: "https://api.example.test",
+    siteUrl: "https://grove.example.test",
+    issuer: "https://clerk.example.test",
+    webhookSecret: "unused",
+    ready: async () => {},
+  });
+  const path = `/v1/memories/${note.id}/comments`;
+  const operationId = randomUUID();
+  const selection = await captureCommentSelection(note.content, {
+    from: 0,
+    to: 5,
+  });
+  const create = await app.request(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      action: "create",
+      operationId,
+      selection,
+      noteVersion: 1,
+      body: "Review this.",
+    }),
+  });
+  assert.equal(create.status, 200);
+  const listing = await app.request(path);
+  assert.match(listing.headers.get("cache-control") ?? "", /private.*no-store/);
+  assert.deepEqual(
+    (await listing.json()).data.threads.map((t: { id: string }) => t.id),
+    [operationId],
+  );
+  const page = await app.request(`${path}/${operationId}?page=0&version=1`);
+  assert.equal((await page.json()).data.messages[0].body, "Review this.");
+  assert.equal(
+    (await app.request(`${path}/${operationId}?page=-1`)).status,
+    400,
+  );
+  principal = { ...session, type: "key", connectionId: randomUUID() };
+  assert.equal((await app.request(path)).status, 403);
+  assert.equal((await app.request(`${path}/${operationId}`)).status, 403);
 });

@@ -6,9 +6,10 @@ import {
 } from "@lib/shared/comment-passages";
 import {
   commentLimits,
+  commentPageSize,
   type CommentIndex,
   type CommentMutation,
-  type CommentMessage,
+  type CommentPage,
 } from "@lib/shared/note-comments";
 
 const threads = "note_comment_threads";
@@ -89,15 +90,26 @@ export async function commentMessages(
   trx: Knex.Transaction,
   memoryId: string,
   threadId: string,
-): Promise<CommentMessage[]> {
-  if (!(await trx(threads).where({ memoryId, id: threadId }).first("id")))
-    throw missing();
-  return trx(messages)
+  page: number,
+  version?: number,
+): Promise<CommentPage> {
+  const thread = await trx(threads)
+    .where({ memoryId, id: threadId })
+    .first("version");
+  if (!thread) throw missing();
+  if (version !== undefined && version !== thread.version) throw conflict();
+  const rows = await trx(messages)
     .where({ memoryId, threadId })
     .orderBy("root", "desc")
     .orderBy("createdAt")
     .orderBy("id")
+    .offset(page * commentPageSize)
+    .limit(commentPageSize + 1)
     .select("id", "root", "body");
+  return {
+    messages: rows.slice(0, commentPageSize),
+    hasMore: rows.length > commentPageSize,
+  };
 }
 
 export async function writeComment(

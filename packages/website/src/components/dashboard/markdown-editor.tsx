@@ -171,7 +171,13 @@ export function MarkdownEditor({
   media?: { noteId: string; version?: number; live?: boolean };
   upload?: (file: File, signal: AbortSignal) => Promise<string>;
   speechReady?: boolean;
-  commentNote?: { id: string; version: number; source: string; ready: boolean };
+  commentNote?: {
+    id: string;
+    projectId: string | null;
+    version: number;
+    source: string;
+    ready: boolean;
+  };
   noteId?: string;
   sessionKey?: string;
 }) {
@@ -872,11 +878,13 @@ export function MarkdownEditor({
             key={commentNote.id}
             launcher={commentLauncher}
             noteId={commentNote.id}
+            projectId={commentNote.projectId}
             version={commentNote.version}
             source={commentNote.source}
             ready={commentNote.ready && !disabled}
             editor={proofingView}
             preview={preview}
+            openEditor={() => onPreviewChange?.(false)}
           />
         )}
         <IconButton

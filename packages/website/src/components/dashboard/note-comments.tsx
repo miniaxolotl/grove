@@ -22,11 +22,12 @@ import {
   commentLimits,
   type CommentIndex,
   type CommentMessage,
+  type CommentPage,
   type CommentMutation,
 } from "@lib/shared/note-comments";
 import { DashboardApiError, errorMessage } from "@/lib/dashboard-api";
 import { useWorkspaceCache } from "./workspace-cache";
-import { IconButton } from "./ui/button";
+import { Button, IconButton } from "./ui/button";
 import { InspectorDialog } from "./ui/inspector-dialog";
 
 const setMarks = StateEffect.define<DecorationSet>();
@@ -50,6 +51,7 @@ class PassageButton extends WidgetType {
     button.type = "button";
     button.className = "comment-marker";
     button.dataset.thread = this.id;
+    button.dataset.focusKey = `comment-${this.id}`;
     button.setAttribute(
       "aria-label",
       `Open ${this.count === 1 ? "comment" : `${this.count} comments`} on ${this.excerpt}`,
@@ -94,22 +96,31 @@ function useCommentsRead<T>(path: string | null, refresh: string) {
 }
 
 export type CommentLauncher = { add: (range: PassageRange) => void };
-type Capture = { range: PassageRange; source: string; excerpt: string };
+type Capture = {
+  range: PassageRange;
+  version: number;
+  source: string;
+  excerpt: string;
+};
 export function NoteComments({
   noteId,
+  projectId,
   source,
   version,
   ready,
   editor,
   preview,
+  openEditor,
   launcher,
 }: {
   noteId: string;
+  projectId: string | null;
   source: string;
   version: number;
   ready: boolean;
   editor: EditorView | null;
   preview: boolean;
+  openEditor: () => void;
   launcher: Ref<CommentLauncher>;
 }) {
   const cache = useWorkspaceCache();
@@ -122,20 +133,40 @@ export function NoteComments({
   const [relink, setRelink] = useState<{ id: string; version: number } | null>(
     null,
   );
-  const [editing, setEditing] = useState<CommentMessage | null>(null);
-  const [confirm, setConfirm] = useState<string | null>(null);
+  const [editTarget, setEditing] = useState<
+    (CommentMessage & { threadId: string; threadVersion: number }) | null
+  >(null);
+  const [deleteTarget, setConfirm] = useState<{
+    id: string;
+    threadId: string;
+    version: number;
+  } | null>(null);
   const [tick, setTick] = useState(0);
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  const discussion = useRef<HTMLSelectElement>(null);
+  const openTab = useRef<HTMLButtonElement>(null);
+  const focusAfterMutation = useRef(false);
+  const [messagePage, setMessagePage] = useState({
+    thread: "",
+    version: 0,
+    page: 0,
+  });
   const [, redraw] = useState(0);
   const refresh = () => setTick((n) => n + 1);
   useEffect(() => {
     window.addEventListener("focus", refresh);
     window.addEventListener("online", refresh);
     const unsubscribe = cache.observePrivacy((change) => {
-      if (change.terminal || change.ids?.includes(noteId) || change.scopes) {
+      if (
+        change.terminal ||
+        change.ids?.includes(noteId) ||
+        change.scopes?.includes(projectId)
+      ) {
         close();
+        setCapture(null);
+        setRelink(null);
         refresh();
       }
     });
@@ -144,7 +175,7 @@ export function NoteComments({
       window.removeEventListener("focus", refresh);
       window.removeEventListener("online", refresh);
     };
-  }, [cache, noteId]);
+  }, [cache, noteId, projectId]);
   const index = useCommentsRead<CommentIndex>(path, `${version}:${tick}`);
   const group =
     index?.data?.threads.filter((t) => t.resolved === resolved) ?? [];
@@ -155,15 +186,37 @@ export function NoteComments({
     (t) => t.range && index?.data?.noteVersion === version,
   );
   const position = attached.findIndex((t) => t.id === active?.id);
-  const messages = useCommentsRead<CommentMessage[]>(
-    open && active && !newThread ? `${path}/${active.id}` : null,
-    `${tick}:${active?.version}`,
+  const editing =
+    editTarget && editTarget.threadId === active?.id ? editTarget : null;
+  const confirm =
+    deleteTarget?.threadId === active?.id &&
+    deleteTarget?.version === active?.version
+      ? deleteTarget?.id
+      : null;
+  const page =
+    active &&
+    messagePage.thread === active.id &&
+    messagePage.version === active.version
+      ? messagePage.page
+      : 0;
+  const messages = useCommentsRead<CommentPage>(
+    open && active && !newThread
+      ? `${path}/${active.id}?page=${page}&version=${active.version}`
+      : null,
+    `${tick}`,
   );
-  const key = newThread
-    ? "new"
-    : editing
-      ? `edit:${editing.id}`
-      : (active?.id ?? "");
+  useEffect(() => {
+    if (open && index?.data && focusAfterMutation.current) {
+      focusAfterMutation.current = false;
+      (discussion.current ?? openTab.current)?.focus();
+    }
+  }, [index, open]);
+  const key =
+    newThread && capture
+      ? `new:${capture.version}:${capture.range.from}:${capture.range.to}`
+      : editing
+        ? `edit:${editing.id}`
+        : (active?.id ?? "");
   const draft = cache.commentDrafts.get(noteId, key);
   const text = draft?.text ?? "";
   const setText = (value: string) => {
@@ -171,7 +224,9 @@ export function NoteComments({
     redraw((n) => n + 1);
   };
   function select(id: string) {
-    const order = group.map((t) => t.id),
+    const order = group
+        .filter((t) => Boolean(t.range) === Boolean(byId.get(id)?.range))
+        .map((t) => t.id),
       at = order.indexOf(id);
     setReviewOrder(
       at < 0 ? [id] : [...order.slice(at), ...order.slice(0, at).reverse()],
@@ -179,6 +234,7 @@ export function NoteComments({
     setNewThread(false);
     setEditing(null);
     setConfirm(null);
+    setRelink(null);
     setNotice("");
   }
   function launch(range?: PassageRange) {
@@ -194,6 +250,7 @@ export function NoteComments({
         ? {
             range: { from: selected.from, to: selected.to },
             source,
+            version,
             excerpt: document!.slice(
               selected.from,
               Math.min(selected.to, selected.from + 180),
@@ -202,6 +259,7 @@ export function NoteComments({
         : null,
     );
     setNewThread(Boolean(canCapture && !relink));
+    if (!relink) setResolved(false);
     setEditing(null);
     setConfirm(null);
     setNotice("");
@@ -289,8 +347,10 @@ export function NoteComments({
         setResolved(false);
         select(threadId);
       }
-      if (input.action === "resolve" || input.action === "delete")
+      if (input.action === "resolve" || input.action === "delete") {
+        focusAfterMutation.current = true;
         select(input.threadId);
+      }
       if (input.action === "reattach") setRelink(null);
       setConfirm(null);
       setEditing(null);
@@ -318,7 +378,12 @@ export function NoteComments({
       threadVersion: active.version,
     }));
   async function attach() {
-    if (!capture || !ready || source !== capture.source) {
+    if (
+      !capture ||
+      !ready ||
+      source !== capture.source ||
+      version !== capture.version
+    ) {
       setNotice("Select the passage again.");
       return;
     }
@@ -368,11 +433,12 @@ export function NoteComments({
               <p role="status">Loading comments…</p>
             ) : (
               <>
-                <nav aria-label="Comment status">
+                <nav className="segmented-control" aria-label="Comment status">
                   {[false, true].map((value) => (
                     <button
                       type="button"
                       key={String(value)}
+                      ref={value ? undefined : openTab}
                       aria-pressed={!newThread && value === resolved}
                       onClick={() => {
                         setResolved(value);
@@ -388,13 +454,9 @@ export function NoteComments({
                   <>
                     <blockquote>{active.excerpt}</blockquote>
                     <blockquote>{capture.excerpt}</blockquote>
-                    <button
-                      type="button"
-                      disabled={!editable}
-                      onClick={() => void attach()}
-                    >
+                    <Button disabled={!editable} onClick={() => void attach()}>
                       Attach here
-                    </button>
+                    </Button>
                     <button type="button" onClick={() => setRelink(null)}>
                       Cancel
                     </button>
@@ -410,15 +472,17 @@ export function NoteComments({
                         onChange={(e) => setText(e.target.value)}
                       />
                     </label>
-                    <button
-                      type="button"
+                    <Button
                       disabled={
-                        !editable || !text.trim() || source !== capture?.source
+                        !editable ||
+                        !text.trim() ||
+                        source !== capture?.source ||
+                        version !== capture?.version
                       }
                       onClick={() => void attach()}
                     >
                       Add comment
-                    </button>
+                    </Button>
                   </>
                 ) : (
                   <>
@@ -426,15 +490,28 @@ export function NoteComments({
                       <label>
                         Discussion
                         <select
+                          ref={discussion}
                           value={active?.id}
                           onChange={(e) => select(e.target.value)}
                         >
-                          {group.map((t, i) => (
-                            <option key={t.id} value={t.id}>
-                              {i + 1}. {t.range ? "" : "Passage changed: "}
-                              {t.excerpt}
-                            </option>
-                          ))}
+                          {group
+                            .filter((t) => t.range)
+                            .map((t, i) => (
+                              <option key={t.id} value={t.id}>
+                                {i + 1}. {t.excerpt}
+                              </option>
+                            ))}
+                          {group.some((t) => !t.range) && (
+                            <optgroup label="Passage changed">
+                              {group
+                                .filter((t) => !t.range)
+                                .map((t) => (
+                                  <option key={t.id} value={t.id}>
+                                    {t.excerpt}
+                                  </option>
+                                ))}
+                            </optgroup>
+                          )}
                         </select>
                       </label>
                     ) : (
@@ -469,13 +546,13 @@ export function NoteComments({
                             type="button"
                             disabled={
                               !ready ||
-                              preview ||
-                              index.data.noteVersion !== version
+                                index.data.noteVersion !== version
                             }
                             onClick={() => {
                               if (editor && active.range) {
                                 const { from, to } = editorRange(active.range);
                                 close();
+                                if (preview) openEditor();
                                 requestAnimationFrame(() => {
                                   if (
                                     editor.dom.isConnected &&
@@ -492,7 +569,7 @@ export function NoteComments({
                               }
                             }}
                           >
-                            Go to passage
+                            {preview ? "Open in editor" : "Go to passage"}
                           </button>
                         ) : (
                           <>
@@ -520,43 +597,85 @@ export function NoteComments({
                             </button>
                           </p>
                         ) : messages?.data ? (
-                          <ol>
-                            {messages.data.map((m) => (
-                              <li key={m.id}>
-                                <p>{m.body}</p>
-                                <button
-                                  type="button"
-                                  disabled={!editable}
-                                  aria-label={`Edit ${m.root ? "comment" : "reply"}`}
-                                  onClick={() => {
-                                    if (
-                                      !cache.commentDrafts.get(
-                                        noteId,
-                                        `edit:${m.id}`,
-                                      )
-                                    )
-                                      cache.commentDrafts.set(
-                                        noteId,
-                                        `edit:${m.id}`,
-                                        m.body,
-                                      );
-                                    setEditing(m);
-                                  }}
-                                >
-                                  Edit
-                                </button>
-                                {!m.root && (
+                          <>
+                            <ol>
+                              {messages.data.messages.map((m) => (
+                                <li key={m.id}>
+                                  <p>{m.body}</p>
                                   <button
                                     type="button"
                                     disabled={!editable}
-                                    onClick={() => setConfirm(m.id)}
+                                    aria-label={`Edit ${m.root ? "comment" : "reply"}`}
+                                    onClick={() => {
+                                      if (
+                                        !cache.commentDrafts.get(
+                                          noteId,
+                                          `edit:${m.id}`,
+                                        )
+                                      )
+                                        cache.commentDrafts.set(
+                                          noteId,
+                                          `edit:${m.id}`,
+                                          m.body,
+                                        );
+                                      setEditing({
+                                        ...m,
+                                        threadId: active.id,
+                                        threadVersion: active.version,
+                                      });
+                                    }}
                                   >
-                                    Delete reply
+                                    Edit
                                   </button>
-                                )}
-                              </li>
-                            ))}
-                          </ol>
+                                  {!m.root && (
+                                    <button
+                                      type="button"
+                                      disabled={!editable}
+                                      onClick={() =>
+                                        setConfirm({
+                                          id: m.id,
+                                          threadId: active.id,
+                                          version: active.version,
+                                        })
+                                      }
+                                    >
+                                      Delete reply
+                                    </button>
+                                  )}
+                                </li>
+                              ))}
+                            </ol>
+                            {(page > 0 || messages.data.hasMore) && (
+                              <nav aria-label="Discussion messages">
+                                <button
+                                  type="button"
+                                  disabled={!page}
+                                  onClick={() =>
+                                    setMessagePage({
+                                      thread: active.id,
+                                      version: active.version,
+                                      page: page - 1,
+                                    })
+                                  }
+                                >
+                                  Earlier messages
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={!messages.data.hasMore}
+                                  onClick={() =>
+                                    setMessagePage({
+                                      thread: active.id,
+                                      version: active.version,
+                                      page: page + 1,
+                                    })
+                                  }
+                                >
+                                  Later messages
+                                </button>
+                              </nav>
+                            )}
+                          </>
                         ) : (
                           <p role="status">Loading discussion…</p>
                         )}
@@ -570,8 +689,7 @@ export function NoteComments({
                                 onChange={(e) => setText(e.target.value)}
                               />
                             </label>
-                            <button
-                              type="button"
+                            <Button
                               disabled={!editable || !text.trim()}
                               onClick={() =>
                                 void post(
@@ -579,6 +697,7 @@ export function NoteComments({
                                     ? {
                                         ...target(),
                                         action: "edit",
+                                        threadVersion: editing.threadVersion,
                                         messageId: editing.id,
                                         body: text,
                                       }
@@ -591,7 +710,7 @@ export function NoteComments({
                               }
                             >
                               {editing ? "Save changes" : "Post reply"}
-                            </button>
+                            </Button>
                             {text && !pending && (
                               <button
                                 type="button"
@@ -622,7 +741,13 @@ export function NoteComments({
                           <button
                             type="button"
                             disabled={!editable}
-                            onClick={() => setConfirm(active.id)}
+                            onClick={() =>
+                              setConfirm({
+                                id: active.id,
+                                threadId: active.id,
+                                version: active.version,
+                              })
+                            }
                           >
                             Delete discussion
                           </button>

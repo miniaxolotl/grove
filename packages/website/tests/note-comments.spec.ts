@@ -15,18 +15,27 @@ for (const width of [1440, 390, 320]) {
       "# Winter fieldwork\n\nConfirm the survey dates.\n\nBring the spare recorder.";
     await page.setViewportSize({ width, height: width === 320 ? 540 : 880 });
     await fixture(page, [{ ...note, content }]);
-    const threads: CommentThread[] = ["survey dates", "spare recorder"].map(
-      (excerpt, i) => ({
-        id: `10000000-0000-4000-8000-00000000000${i}`,
-        version: 1,
-        resolved: false,
-        excerpt,
-        range: {
-          from: content.indexOf(excerpt),
-          to: content.indexOf(excerpt) + excerpt.length,
-        },
-      }),
-    );
+    const threads: CommentThread[] = [
+      "survey dates",
+      "spare recorder",
+      "spare recorder",
+    ].map((excerpt, i) => ({
+      id: `10000000-0000-4000-8000-00000000000${i}`,
+      version: 1,
+      resolved: false,
+      excerpt,
+      range: {
+        from: content.indexOf(excerpt),
+        to: content.indexOf(excerpt) + excerpt.length,
+      },
+    }));
+    threads.push({
+      ...threads[0],
+      id: "10000000-0000-4000-8000-000000000003",
+      range: null,
+      excerpt: "last year's map",
+    });
+    let previousReply: CommentMutation | undefined;
     const messages: Record<string, CommentMessage[]> = Object.fromEntries(
       threads.map((t, i) => [
         t.id,
@@ -61,19 +70,31 @@ for (const width of [1440, 390, 320]) {
             const thread = threads.find((t) => t.id === id)!;
             thread.version++;
             thread.resolved = input.resolved;
+          } else if (input.action === "reply") {
+            if (!previousReply) {
+              previousReply = input;
+              messages[id].push({
+                id: input.operationId,
+                root: false,
+                body: input.body,
+              });
+              threads.find((t) => t.id === id)!.version++;
+              return route.abort("failed");
+            }
+            expect(input).toEqual(previousReply);
           } else throw new Error(`Unexpected comment action: ${input.action}`);
           return route.fulfill({
             json: { success: true, data: { threadId: id } },
           });
         }
-        const last = route.request().url().split("/").pop()!;
+        const last = new URL(route.request().url()).pathname.split("/").pop()!;
         return route.fulfill({
           json: {
             success: true,
             data:
               last === "comments"
                 ? { noteVersion: 1, threads }
-                : messages[last],
+                : { messages: messages[last], hasMore: false },
           },
         });
       },
@@ -95,6 +116,35 @@ for (const width of [1440, 390, 320]) {
     await page.screenshot({ path: info.outputPath(`comments-${width}.png`) });
     await dialog.getByRole("button", { name: "Resolve", exact: true }).click();
     await expect(reply).toHaveValue("Pack a charger.");
+    await expect(
+      dialog.getByRole("combobox", { name: "Discussion" }),
+    ).toBeFocused();
+    await dialog.press("Escape");
+    const marker = page.getByRole("button", {
+      name: "Open 2 comments on spare recorder",
+      exact: true,
+    });
+    await marker.focus();
+    await marker.press("Enter");
+    await expect(reply).toHaveValue("Pack a charger.");
+    await dialog.getByRole("button", { name: "Post reply" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("Save not confirmed");
+    await reply.fill("Also pack spare batteries.");
+    await dialog.getByRole("button", { name: "Retry change" }).click();
+    await expect(
+      dialog.getByText("Pack a charger.", { exact: true }),
+    ).toBeVisible();
+    await expect(reply).toHaveValue("Also pack spare batteries.");
+    await dialog
+      .getByRole("combobox", { name: "Discussion" })
+      .selectOption(threads[3].id);
+    await expect(
+      dialog.getByText("Passage changed", { exact: true }),
+    ).toBeVisible();
+    if (width === 390)
+      await page.screenshot({ path: info.outputPath("detached-390.png") });
+    await dialog.getByRole("button", { name: "Resolved", exact: true }).click();
+    await expect(dialog.getByRole("button", { name: "Reopen" })).toBeVisible();
     await dialog.press("Escape");
     await page.getByRole("button", { name: "Markdown", exact: true }).click();
     const editor = page.getByRole("textbox", {

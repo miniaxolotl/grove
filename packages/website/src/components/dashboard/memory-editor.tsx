@@ -1035,6 +1035,7 @@ function ReadyMemoryEditor({
                 base
                   ? {
                       id: base.id,
+                      projectId: base.projectId,
                       version: base.version,
                       source: base.content,
                       ready:

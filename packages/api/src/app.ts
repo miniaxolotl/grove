@@ -1983,6 +1983,7 @@ export function createApp(deps: AppDependencies) {
         c.get("principal"),
         uuidSchema.parse(c.req.param("id")),
         uuidSchema.parse(c.req.param("thread")),
+        c.req.query(),
       ),
     });
   });
