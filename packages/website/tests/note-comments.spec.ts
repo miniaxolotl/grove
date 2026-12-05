@@ -43,7 +43,12 @@ for (const width of [1440, 390, 320]) {
           {
             id: t.id,
             root: true,
-            body: i ? "Is the battery charged?" : "Check with the field team.",
+            body: [
+              "Check with the field team.",
+              "Is the battery charged?",
+              "Does it fit in the case?",
+              "Bring the updated map.",
+            ][i],
           },
         ],
       ]),
@@ -82,6 +87,14 @@ for (const width of [1440, 390, 320]) {
               return route.abort("failed");
             }
             expect(input).toEqual(previousReply);
+          } else if (input.action === "reattach") {
+            const thread = threads.find((t) => t.id === id)!;
+            expect(thread.version).toBe(input.threadVersion);
+            expect(input.noteVersion).toBe(1);
+            const { from, to } = input.selection;
+            expect(content.slice(from, to)).toBe("recorder.");
+            thread.range = { from, to };
+            thread.version++;
           } else throw new Error(`Unexpected comment action: ${input.action}`);
           return route.fulfill({
             json: { success: true, data: { threadId: id } },
@@ -145,6 +158,8 @@ for (const width of [1440, 390, 320]) {
       await page.screenshot({ path: info.outputPath("detached-390.png") });
     await dialog.getByRole("button", { name: "Resolved", exact: true }).click();
     await expect(dialog.getByRole("button", { name: "Reopen" })).toBeVisible();
+    if (width === 390)
+      await page.screenshot({ path: info.outputPath("resolved-390.png") });
     await dialog.press("Escape");
     await page.getByRole("button", { name: "Markdown", exact: true }).click();
     const editor = page.getByRole("textbox", {
@@ -162,5 +177,19 @@ for (const width of [1440, 390, 320]) {
       .getByRole("button", { name: "Add comment", exact: true })
       .click();
     await expect(dialog.getByText("Test it before departure.")).toBeVisible();
+    await dialog
+      .getByRole("combobox", { name: "Discussion" })
+      .selectOption(threads[3].id);
+    await dialog.getByRole("button", { name: "Choose new passage" }).click();
+    await editor.focus();
+    await editor.press("Control+End");
+    for (let i = 0; i < "recorder.".length; i++)
+      await editor.press("Shift+ArrowLeft");
+    await page.getByRole("button", { name: "Comments", exact: true }).click();
+    await dialog.getByRole("button", { name: "Attach here" }).click();
+    await expect(dialog.getByText("Bring the updated map.")).toBeVisible();
+    await expect(
+      dialog.getByRole("button", { name: "Go to passage" }),
+    ).toBeEnabled();
   });
 }
