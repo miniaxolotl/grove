@@ -51,7 +51,13 @@ export function mergeWritingIssues(
         ...issue,
         replacements: [...new Set(issue.replacements)].slice(0, 3),
       });
-    else if (hit && hit.from === issue.from && hit.to === issue.to)
+    else if (
+      hit &&
+      hit.from === issue.from &&
+      hit.to === issue.to &&
+      (hit.message === issue.message ||
+        (hit.message === hit.rule && issue.message === issue.rule))
+    )
       hit.replacements = [
         ...new Set([
           ...hit.replacements.slice(0, 1),

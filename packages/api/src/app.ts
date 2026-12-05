@@ -737,7 +737,11 @@ export function createApp(deps: AppDependencies) {
       .parse(c.req.header("x-grove-proofing-mode") ?? "manual");
     const generation = await proofing.grant(principal, mode);
     liveSession(principal);
-    const result = await checkParagraph(input, c.get("signal"));
+    const result = await checkParagraph(
+      input,
+      c.get("signal"),
+      c.req.query("explanations") === "1",
+    );
     await proofing.grant(principal, mode, generation);
     liveSession(principal);
     return c.json(result);
@@ -768,7 +772,11 @@ export function createApp(deps: AppDependencies) {
     const { site, mode, ...input } = await body(c, browserProofingCheckSchema);
     const principal = c.get("principal");
     const generation = await proofing.browserGrant(principal, site, mode);
-    const result = await checkParagraph(input, c.get("signal"));
+    const result = await checkParagraph(
+      input,
+      c.get("signal"),
+      c.req.query("explanations") === "1",
+    );
     // Opaque OAuth revocation/expiry is authoritative at the issuer, not cached
     // in connection metadata. Reverify after remote I/O, outside a SQL transaction.
     const current = await deps.auth.principal(c.req.raw);

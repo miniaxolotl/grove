@@ -246,6 +246,8 @@ export const englishMessages = {
   pastCondition: "Use “had” for an imagined past event in an if-clause.",
   despiteOf: "Use “despite” without “of”, or use “in spite of”.",
   objectPronoun: "Use “me” as the object of the preposition.",
+  itsContraction: "Use an apostrophe when “it’s” means “it is” or “it has”.",
+  countableFewer: "Use “fewer” for things you can count individually.",
 } as const;
 export function writingMessage(
   message: keyof typeof englishMessages,

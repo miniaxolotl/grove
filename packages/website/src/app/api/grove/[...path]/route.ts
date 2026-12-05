@@ -160,6 +160,11 @@ async function forward(
           );
     if (content === null) return fail(413, "Request body is too large");
     const target = new URL(`/v1/${path}`, origin.origin);
+    if (
+      path === "proofing/check" &&
+      request.headers.get("X-Grove-Writing-Explanations") === "1"
+    )
+      target.searchParams.set("explanations", "1");
     if (linkPreview && request.nextUrl.searchParams.has("revision")) {
       const revisions = request.nextUrl.searchParams.getAll("revision");
       if (revisions.length !== 1)
