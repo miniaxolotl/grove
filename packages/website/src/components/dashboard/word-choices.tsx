@@ -414,11 +414,11 @@ export default function WordChoices({
       ) : choice && !availability.consented ? (
         <>
           <p>
-            Send “{word.original}” to {availability.provider} for{" "}
+            Send “{word.original}” for{" "}
             {choice === "antonyms" ? "opposite words" : "synonyms"}? Future word
-            choices on this account send only the selected word when you choose
-            a tool.
+            choices on this account send only the word you select.
           </p>
+          <p>{availability.provider}</p>
           <button type="button" onClick={() => void generate(choice, true)}>
             Generate alternatives
           </button>
