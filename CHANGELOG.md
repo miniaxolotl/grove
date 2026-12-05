@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.12.3](https://github.com/miniaxolotl/grove/compare/v1.12.2...v1.12.3) (2026-12-05)
+
+
+### Features
+
+* **writing:** streamline Grove suggestion reviews ([#409](https://github.com/miniaxolotl/grove/issues/409)) ([b42e46a](https://github.com/miniaxolotl/grove/commit/b42e46aefbec18a3eeba0a6e4d5c50fc1a0758a8))
+
+
+### Bug Fixes
+
+* **release:** guard migration locks and rollback retries ([#408](https://github.com/miniaxolotl/grove/issues/408)) ([3d71f0b](https://github.com/miniaxolotl/grove/commit/3d71f0b530fe2c01960a3953b25a88e871ea3d1e))
+
 ## [1.12.2](https://github.com/miniaxolotl/grove/compare/v1.12.1...v1.12.2) (2026-12-05)
 
 
