@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.12.2](https://github.com/miniaxolotl/grove/compare/v1.12.1...v1.12.2) (2026-12-05)
+
+
+### Features
+
+* **connections:** simplify permission approval ([#402](https://github.com/miniaxolotl/grove/issues/402)) ([94425e0](https://github.com/miniaxolotl/grove/commit/94425e095855461267f2f0bd654d53d16c1c2e1e))
+* **notes:** link live sections from other notes ([#404](https://github.com/miniaxolotl/grove/issues/404)) ([47e10f5](https://github.com/miniaxolotl/grove/commit/47e10f5fd3a156b1b6c21f55b475f0b50e85be34))
+
+
+### Bug Fixes
+
+* **release:** automate registered forward migrations ([#405](https://github.com/miniaxolotl/grove/issues/405)) ([3af5d99](https://github.com/miniaxolotl/grove/commit/3af5d9938bb7574ecd68f431ce43712f76163dae))
+
 ## [1.12.1](https://github.com/miniaxolotl/grove/compare/v1.12.0...v1.12.1) (2026-12-04)
 
 
