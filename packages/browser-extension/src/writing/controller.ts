@@ -15,6 +15,7 @@ import {
 import { PROOFING_CONTENT_MAX } from "@lib/shared/limits";
 import { resolveWritingLocale } from "@lib/shared/writing-locales";
 import { mergeEnhanced } from "./enhanced.ts";
+import { placeWritingOverlay } from "@lib/shared/writing-ui";
 import {
   WritingReview,
   reviewStyle,
@@ -27,7 +28,8 @@ import {
 const style = `${reviewStyle}
 .mirror{position:fixed;pointer-events:none;overflow:hidden;color:transparent;z-index:2147483645}.text{white-space:pre-wrap;overflow-wrap:break-word;color:transparent}
 mark{color:transparent;background:transparent;text-decoration:underline wavy light-dark(#b42318,#ffb4ab);text-underline-offset:3px}mark.grammar{text-decoration-style:dotted;text-decoration-color:light-dark(#9a4d00,#ffd08a)}
-.card{position:fixed;z-index:2147483647;width:min(320px,calc(100vw - 24px));max-height:min(420px,calc(100dvh - 24px));padding:12px;border:1px solid light-dark(#dce2dc,#465446);border-radius:6px;background:light-dark(#fff,#222624);color:light-dark(#212722,#edf2e8);box-shadow:0 4px 12px #0001;overflow:hidden;display:flex;flex-direction:column}
+mark[data-active=true]{text-decoration-thickness:2px}
+.card{position:fixed;z-index:2147483647;width:min(340px,calc(100vw - 24px));max-height:min(420px,calc(100dvh - 24px));padding:14px;border:1px solid light-dark(#dce2dc,#465446);border-radius:8px;background:light-dark(#fff,#222624);color:light-dark(#212722,#edf2e8);box-shadow:0 4px 16px #15251b20;overflow:hidden;display:flex;flex-direction:column}
 .badge{--ink:light-dark(#697369,#b5c3b4);--fill:light-dark(#f4f5f4,#2b302c);position:fixed;z-index:2147483646;display:flex;gap:4px;align-items:center;justify-content:center;min-width:28px;min-height:28px;padding:0 7px;border:0;border-radius:5px;background:var(--fill);color:var(--ink);font:500 13px/18px system-ui,sans-serif;cursor:pointer;font-variant-numeric:tabular-nums}
 .badge-count{font-weight:600;min-width:1ch;text-align:center}.badge-icon{width:14px;height:14px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .badge[data-kind=spelling]{--ink:light-dark(#b42318,#ffb4ab);--fill:light-dark(#faf0ef,#352b2a)}.badge[data-kind=grammar]{--ink:light-dark(#9a4d00,#ffd08a);--fill:light-dark(#f8f3ed,#352f27)}.badge[data-kind=clean]{--ink:light-dark(#24633b,#b6d5ad);--fill:light-dark(#f0f4f1,#29322c)}
@@ -96,6 +98,9 @@ export class WritingController {
     | { key: string; left: number; top: number; width: number; height: number }
     | undefined;
   private returnTo: HTMLElement;
+  private pendingWord: string | undefined;
+  private quickReview = false;
+  private reviewSelection: { from: number; to: number } | null = null;
   constructor(
     private editor: HTMLElement,
     private options: {
@@ -260,6 +265,19 @@ export class WritingController {
       },
       event,
     );
+    this.card.addEventListener(
+      "focusout",
+      (focus) => {
+        const next = focus.relatedTarget;
+        if (
+          next instanceof Node &&
+          !this.shadow.contains(next) &&
+          !this.editor.contains(next)
+        )
+          this.close(false);
+      },
+      event,
+    );
     document.addEventListener(
       "pointerdown",
       (event) => {
@@ -372,6 +390,7 @@ export class WritingController {
             }))
           : [],
       ...(this.feedback ? { feedback: this.feedback } : {}),
+      ...(this.pendingWord ? { pendingWord: this.pendingWord } : {}),
     };
   }
   private context(issue: WritingIssue) {
@@ -888,27 +907,72 @@ export class WritingController {
         marker.bottom <= rect.bottom
           ? marker
           : rect;
-      const width = Math.min(320, innerWidth - 24),
-        height = this.card.getBoundingClientRect().height;
-      const below = innerHeight - anchor.bottom - 12,
-        above = anchor.top - 12;
-      const top =
-        below >= Math.min(height, 200) || below >= above
-          ? anchor.bottom + 6
-          : Math.max(12, anchor.top - height - 6);
-      this.card.style.left = `${Math.max(12, Math.min(anchor.right - width, innerWidth - width - 12))}px`;
-      this.card.style.top = `${Math.max(12, Math.min(top, innerHeight - height - 12))}px`;
-      this.card.style.maxHeight = `${Math.max(100, Math.min(420, below >= above ? below : above))}px`;
+      const viewport = window.visualViewport;
+      const left = viewport?.offsetLeft ?? 0;
+      const top = viewport?.offsetTop ?? 0;
+      const width = Math.min(
+        viewport?.width ?? innerWidth,
+        document.documentElement.clientWidth,
+      );
+      this.card.style.width = `${Math.min(340, width - 24)}px`;
+      const card = this.card.getBoundingClientRect();
+      const list = this.card.querySelector<HTMLElement>(".review-list");
+      const placement = placeWritingOverlay(
+        anchor,
+        {
+          left,
+          top,
+          right: left + width,
+          bottom: top + (viewport?.height ?? innerHeight),
+        },
+        {
+          width: card.width,
+          height:
+            card.height +
+            Math.max(0, (list?.scrollHeight ?? 0) - (list?.clientHeight ?? 0)),
+        },
+      );
+      if (!placement || (this.reviewIssue && anchor === rect)) {
+        this.close(false);
+        return;
+      }
+      this.card.style.left = `${placement.left}px`;
+      this.card.style.top = `${placement.top}px`;
+      this.card.style.maxHeight = `${placement.maxHeight}px`;
     }
   }
   private reviewIssue: WritingIssue | undefined;
-  private reveal(issue: WritingIssue) {
+  private reveal(issue?: WritingIssue) {
     this.reviewIssue = issue;
+    for (const mark of this.text.querySelectorAll<HTMLElement>(
+      "mark[data-issue]",
+    ))
+      mark.dataset.active = String(mark.dataset.issue === issue?.id);
+    if (issue && this.allowed()) {
+      const marker =
+        this.snapshot?.range(issue.from, issue.to)?.getBoundingClientRect() ??
+        this.text
+          .querySelector<HTMLElement>(
+            `mark[data-issue="${CSS.escape(issue.id)}"]`,
+          )
+          ?.getBoundingClientRect();
+      if (marker) {
+        const field = this.editor.getBoundingClientRect();
+        if (marker.top < field.top + 8)
+          this.editor.scrollTop += marker.top - field.top - 8;
+        else if (marker.bottom > field.bottom - 8)
+          this.editor.scrollTop += marker.bottom - field.bottom + 8;
+      }
+    }
     this.schedulePosition();
   }
   reviewOpen(issue?: WritingIssue) {
     this.tools?.close(false);
     if (!this.eligible() || this.composing) return;
+    this.quickReview = !!issue;
+    this.reviewSelection = this.snapshot
+      ? this.adapter.selection(this.snapshot)
+      : null;
     this.returnTo =
       this.shadow.activeElement === this.badge
         ? this.badge
@@ -923,7 +987,7 @@ export class WritingController {
       if (this.phase === "ready") this.invalidate();
       void this.check(false, { localOnly: true });
     }
-    this.reviewIssue = issue;
+    this.reveal(issue);
     this.reviewView.select(issue?.id);
     this.card.hidden = false;
     this.badge.setAttribute("aria-expanded", "true");
@@ -979,12 +1043,20 @@ export class WritingController {
     }
     if (action.action === "ignore") {
       this.ignored.set(`${issue.rule}:${issue.from}:${issue.original}`, issue);
+      this.reviewIssue = undefined;
       this.render();
       this.emit();
+      if (this.quickReview) {
+        this.close(false);
+        this.restoreReviewSelection();
+      }
       return;
     }
     if (action.action === "word" && issue.rule === "spelling") {
+      if (this.pendingWord) return;
       const epoch = this.epoch;
+      this.pendingWord = issue.original;
+      this.emit();
       try {
         await this.options.addWord(issue.original);
         if (epoch === this.epoch) this.refresh();
@@ -993,6 +1065,9 @@ export class WritingController {
           this.feedback = "Word could not be saved. Try again.";
           this.emit();
         }
+      } finally {
+        this.pendingWord = undefined;
+        this.emit();
       }
       return;
     }
@@ -1004,6 +1079,11 @@ export class WritingController {
       return;
     const snapshot = this.snapshot;
     if (!this.adapter.control && !snapshot.complete) {
+      if (action.replacement === "") {
+        this.feedback = "Remove the marked text manually.";
+        this.emit();
+        return;
+      }
       const epoch = this.epoch,
         ok = await copyText(action.replacement);
       if (epoch === this.epoch) {
@@ -1038,12 +1118,28 @@ export class WritingController {
   close(focus = true) {
     const open = !this.card.hidden;
     this.card.hidden = true;
+    this.reveal();
     this.badge.setAttribute("aria-expanded", "false");
     if (focus && open && this.editor.isConnected)
       (this.returnTo.isConnected && this.returnTo.getClientRects().length
         ? this.returnTo
         : this.editor
       ).focus({ preventScroll: true });
+  }
+  private restoreReviewSelection() {
+    if (!this.reviewSelection || !this.snapshot || !this.allowed()) return;
+    if (this.snapshot.text !== this.adapter.read().text) return;
+    this.editor.focus({ preventScroll: true });
+    const { from, to } = this.reviewSelection;
+    if (this.adapter.control) this.adapter.control.setSelectionRange(from, to);
+    else {
+      const range = this.snapshot.range(from, to);
+      if (range) {
+        const selection = document.getSelection();
+        selection?.removeAllRanges();
+        selection?.addRange(range);
+      }
+    }
   }
   destroy() {
     this.tools?.destroy();

@@ -1,4 +1,4 @@
-/* global URL, chrome, document, innerWidth, getComputedStyle, Event */
+/* global URL, chrome, document, innerWidth, getComputedStyle, Event, navigator */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
@@ -12,24 +12,47 @@ const require = createRequire(
 const { chromium, expect } = require("@playwright/test");
 const { default: AxeBuilder } = require("@axe-core/playwright");
 
-async function writingUiFixture(run) {
+async function writingUiFixture(
+  run,
+  { partial = false, deletion = false, ai = false } = {},
+) {
   const { build } = await import("esbuild");
   const result = await build({
     stdin: {
       contents: `
         import { WritingController } from "./packages/browser-extension/src/writing/controller.ts";
         import { writingSettingsSchema } from "./packages/browser-extension/src/writing/core.ts";
-        const editor = document.querySelector("textarea");
+        import { writingPolicy } from "./lib/shared/src/writing-assistance.ts";
+        let editor = document.querySelector("textarea");
+        if (${partial}) {
+          const rich = document.createElement("div");
+          rich.contentEditable = "true";
+          rich.setAttribute("aria-label","Message");
+          rich.style.cssText = editor.style.cssText + ";overflow:auto";
+          rich.textContent = editor.value + " word".repeat(1400);
+          editor.replaceWith(rich);
+          editor = rich;
+        }
         const issues = [
-          {id:"typo",rule:"spelling",message:"spelling",original:"sentnce",from:10,to:17,replacements:["sentence","sentences"]},
-          {id:"article",rule:"articles",message:"a_an",original:"a",from:29,to:30,replacements:["an"]}
+          {id:"typo",rule:"spelling",message:"spelling",original:"sentnce",from:10,to:17,replacements:${deletion ? '[""]' : '["sentence","sentences"]'}},
+          {id:"article",rule:"articles",message:"articles",original:"a",from:29,to:30,replacements:["an"]}
         ];
-        globalThis.writingUi = {enhanced:0, settings:writingSettingsSchema.parse({automatic:false})};
+        globalThis.writingUi = {enhanced:0, requests:[], consented:false, settings:writingSettingsSchema.parse({automatic:false,aiRewrites:${ai}})};
+        const availability = () => ({available:true, authorized:true, consented:globalThis.writingUi.consented, policy:writingPolicy+":aaaaaaaaaaaaaaaa",provider:"Synthetic AI provider. Selection and nearby text are sent."});
         globalThis.writingUi.controller = new WritingController(editor, {
           settings:()=>globalThis.writingUi.settings,
-          check:async()=>({language:"en",issues,checkedTo:editor.value.length,complete:true}),
+          check:async()=>({language:"en",issues,checkedTo:37,complete:true}),
           enhanced:async()=>{globalThis.writingUi.enhanced++;return {issues:[],notice:""};},
-          addWord:async()=>{}, status:()=>{}, indicator:true
+          addWord:async()=>{}, status:()=>{}, indicator:true,
+          ...(${ai} ? {tools:{
+            availability,
+            consent:async()=>{globalThis.writingUi.consented=true;return availability();},
+            request:async(input)=>{globalThis.writingUi.requests.push(input);return {
+              id:input.id,tool:input.tool,status:"completed",expiresAt:new Date(Date.now()+60000).toISOString(),
+              result:{original:input.sentence,tool:input.tool,language:"en",alternatives:["This sentence is clearer.","Here is another sentence.","<script>literal</script>"]}
+            };},
+            get:async()=>{throw new Error("No work pending");},cancel:async()=>{}
+          }} : {})
         });
       `,
       resolveDir: process.cwd(),
@@ -41,7 +64,9 @@ async function writingUiFixture(run) {
   });
   const browser = await chromium.launch();
   try {
-    const page = await browser.newPage();
+    const page = await browser.newPage({
+      permissions: ["clipboard-read", "clipboard-write"],
+    });
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.route("https://writing-ui.test/", (route) =>
@@ -90,7 +115,131 @@ test("writing detail preserves its category filter when returning to all issues"
       card.getByRole("button", { name: "Spelling 1", exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
     await expect(card.locator(".issue-label:visible")).toHaveCount(1);
+    await card.locator(".issue-label").click();
+    const ignore = card.getByRole("button", {
+      name: "Ignore “sentnce”",
+      exact: true,
+    });
+    await ignore.evaluate((button) => {
+      button.textContent = "Keep this wording";
+    });
+    await ignore.click();
+    await expect(
+      card.getByRole("button", { name: "Spelling 0", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(card).toContainText("No spelling issues.");
+    await expect(page.locator("textarea")).toHaveValue(
+      "This is a sentnce. This is an a apple.",
+    );
   });
+});
+
+test("partial rich-text corrections offer copying without editing or hiding the issue", async () => {
+  await writingUiFixture(
+    async (page) => {
+      await page.evaluate(() => globalThis.writingUi.controller.reviewOpen());
+      const card = page.getByRole("dialog", { name: "Writing suggestions" });
+      await card.locator('.issue-label[data-original="sentnce"]').click();
+      const before = await page
+        .locator('[contenteditable="true"]')
+        .textContent();
+      await card
+        .getByRole("button", {
+          name: "Copy correction “sentence” for “sentnce”",
+          exact: true,
+        })
+        .click();
+      await expect(card).toContainText("Correction copied.");
+      assert.equal(
+        await page.evaluate(() => navigator.clipboard.readText()),
+        "sentence",
+      );
+      assert.equal(
+        await page.locator('[contenteditable="true"]').textContent(),
+        before,
+      );
+      await expect(
+        card.locator(".issue-row:visible .issue-original"),
+      ).toHaveText("sentnce");
+    },
+    { partial: true },
+  );
+});
+
+test("copy-only deletion explains manual removal and never offers an empty clipboard fix", async () => {
+  await writingUiFixture(
+    async (page) => {
+      await page.evaluate(() => globalThis.writingUi.controller.reviewOpen());
+      const card = page.getByRole("dialog", { name: "Writing suggestions" });
+      await card.locator('.issue-label[data-original="sentnce"]').click();
+      await expect(card.locator(".manual-correction")).toContainText(
+        "Remove “sentnce” in the text.",
+      );
+      await expect(card.locator(".replacement")).toHaveCount(0);
+    },
+    { partial: true, deletion: true },
+  );
+});
+
+test("rewrite review uses explicit consent and separate readable Replace and Copy actions", async () => {
+  await writingUiFixture(
+    async (page) => {
+      const field = page.locator("textarea");
+      await field.evaluate((element) => {
+        element.focus();
+        element.setSelectionRange(0, 18);
+      });
+      await page.getByRole("button", { name: "Use AI", exact: true }).click();
+      assert.equal(
+        await page.evaluate(() => globalThis.writingUi.requests.length),
+        0,
+      );
+      await page
+        .getByRole("menuitem", { name: "Rewrite", exact: true })
+        .click();
+      const card = page.getByRole("dialog", { name: "AI writing tools" });
+      await expect(
+        card.getByRole("button", { name: "Generate alternatives" }),
+      ).toBeVisible();
+      assert.equal(
+        await page.evaluate(() => globalThis.writingUi.requests.length),
+        0,
+      );
+      await card.getByRole("button", { name: "Generate alternatives" }).click();
+      await expect(card.locator(".alternative-text")).toHaveCount(3);
+      await expect(card.locator("script")).toHaveCount(0);
+      await expect(card.locator(".alternative-text").last()).toHaveText(
+        "<script>literal</script>",
+      );
+      const before = await field.inputValue();
+      await card
+        .getByRole("button", { name: "Copy", exact: true })
+        .first()
+        .click();
+      await expect(card.getByRole("status")).toHaveText("Copied");
+      assert.equal(await field.inputValue(), before);
+      await card.locator("summary").filter({ hasText: "Original" }).click();
+      await card.press("Escape");
+      await expect(card).toBeVisible();
+      await expect(card.locator("details")).not.toHaveAttribute("open", "");
+      await card
+        .getByRole("button", {
+          name: "Replace with This sentence is clearer.",
+          exact: true,
+        })
+        .click();
+      await expect(field).toHaveValue(
+        "This sentence is clearer. This is an a apple.",
+      );
+      await field.press("Control+z");
+      await expect(field).toHaveValue(before);
+      assert.equal(
+        await page.evaluate(() => globalThis.writingUi.requests.length),
+        1,
+      );
+    },
+    { ai: true },
+  );
 });
 
 test("installed margin writing keeps counts, pause, prose adapters and review scoped to the field", async () => {
@@ -227,7 +376,12 @@ test("installed margin writing keeps counts, pause, prose adapters and review sc
       "open",
       "",
     );
-    await card.getByRole("button", { name: "sentence", exact: true }).click();
+    await card
+      .getByRole("button", {
+        name: "sentence — replace “sentnce”",
+        exact: true,
+      })
+      .click();
     await expect(field).toHaveValue("This is a sentence. This is a apple.");
     await expect(badge.locator(".badge-count")).toHaveText("1");
     await field.press("Control+z");
@@ -322,7 +476,12 @@ test("installed margin writing keeps counts, pause, prose adapters and review sc
         '.issue-label[data-original="sentnce"][data-category="spelling"]',
       )
       .click();
-    await card.getByRole("button", { name: "sentence", exact: true }).click();
+    await card
+      .getByRole("button", {
+        name: "sentence — replace “sentnce”",
+        exact: true,
+      })
+      .click();
     await expect(rich.locator("b")).toHaveText("sentence");
     await expect(rich.locator("em")).toHaveText("this formatting");
     await rich.press("Control+z");
