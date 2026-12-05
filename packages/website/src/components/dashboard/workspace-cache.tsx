@@ -12,6 +12,7 @@ import { useClerk } from "@clerk/nextjs";
 import { WorkspaceCache } from "@/lib/workspace-cache";
 import { createSessionApi } from "@/lib/dashboard-session";
 import { WorkspaceNavigationState } from "./workspace-navigation-state";
+import { PlaybackSpeedProvider } from "./playback-speed";
 
 const Context = createContext<WorkspaceCache | null>(null);
 export function WorkspaceCacheProvider({
@@ -51,7 +52,7 @@ export function WorkspaceCacheProvider({
     <Context.Provider value={cache}>
       <QueryClientProvider client={cache.client}>
         <WorkspaceNavigationState key={account} account={account}>
-          {children}
+          <PlaybackSpeedProvider>{children}</PlaybackSpeedProvider>
         </WorkspaceNavigationState>
       </QueryClientProvider>
     </Context.Provider>

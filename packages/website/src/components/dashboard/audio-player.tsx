@@ -1,19 +1,27 @@
 "use client";
 
 import {
+  useContext,
   useEffect,
   useRef,
   useState,
   useSyncExternalStore,
   type CSSProperties,
 } from "react";
-import { Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { Pause, Play, RotateCcw, Volume2, VolumeX } from "lucide-react";
+import { PlaybackSpeed } from "./playback-speed";
+import { Select } from "./ui/select";
 import { claimAudio, releaseAudio } from "./audio-focus";
 import "./audio-player.css";
 
 const subscribe = () => () => {};
 const clientSnapshot = () => true;
 const serverSnapshot = () => false;
+const speedOptions = [0.75, 1, 1.25, 1.5, 2].map((rate) => ({
+  value: String(rate),
+  label: `${rate}×`,
+  description: rate === 1 ? "Normal" : undefined,
+}));
 
 function timeLabel(seconds: number) {
   const whole = Math.max(0, Math.floor(seconds));
@@ -24,14 +32,26 @@ function timeLabel(seconds: number) {
 export function AudioPlayer({
   src,
   label = "recording",
+  durationMs,
 }: {
   src: string;
   label?: string;
+  durationMs?: number;
 }) {
-  return <AudioPlayback key={src} src={src} label={label} />;
+  return (
+    <AudioPlayback key={src} src={src} label={label} durationMs={durationMs} />
+  );
 }
 
-function AudioPlayback({ src, label }: { src: string; label: string }) {
+function AudioPlayback({
+  src,
+  label,
+  durationMs = 0,
+}: {
+  src: string;
+  label: string;
+  durationMs?: number;
+}) {
   const displayLabel = label.charAt(0).toUpperCase() + label.slice(1);
   const enhanced = useSyncExternalStore(
     subscribe,
@@ -42,11 +62,30 @@ function AudioPlayback({ src, label }: { src: string; label: string }) {
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
   const [position, setPosition] = useState(0);
-  const [duration, setDuration] = useState(0);
+  const [mediaDuration, setMediaDuration] = useState(0);
+  const duration =
+    mediaDuration ||
+    (Number.isFinite(durationMs) && durationMs > 0 ? durationMs / 1000 : 0);
+  const [ended, setEnded] = useState(false);
   const [muted, setMuted] = useState(false);
-  const [rate, setRate] = useState(1);
+  const localSpeed = useState(1);
+  const [rate, setRate] = useContext(PlaybackSpeed) ?? localSpeed;
+  const action = playing
+    ? "Pause"
+    : ended
+      ? "Replay"
+      : position > 0
+        ? "Resume"
+        : "Play";
   const [error, setError] = useState("");
   const intent = useRef({ value: 0 });
+  useEffect(() => {
+    const element = audio.current;
+    if (element) {
+      element.defaultPlaybackRate = rate;
+      element.playbackRate = rate;
+    }
+  }, [rate]);
 
   useEffect(() => {
     const element = audio.current;
@@ -105,11 +144,12 @@ function AudioPlayback({ src, label }: { src: string; label: string }) {
         src={enhanced ? undefined : src}
         onDurationChange={(event) => {
           const value = event.currentTarget.duration;
-          setDuration(Number.isFinite(value) && value > 0 ? value : 0);
+          setMediaDuration(Number.isFinite(value) && value > 0 ? value : 0);
         }}
         onTimeUpdate={(event) => setPosition(event.currentTarget.currentTime)}
         onPlay={(event) => {
           claimAudio(event.currentTarget);
+          setEnded(false);
           setPlaying(true);
         }}
         onPlaying={() => setLoading(false)}
@@ -119,6 +159,7 @@ function AudioPlayback({ src, label }: { src: string; label: string }) {
           setLoading(false);
         }}
         onEnded={() => {
+          setEnded(true);
           setPlaying(false);
           setLoading(false);
         }}
@@ -133,62 +174,56 @@ function AudioPlayback({ src, label }: { src: string; label: string }) {
         <button
           type="button"
           className="audio-player-play"
-          aria-label={`${playing ? "Pause" : "Play"} ${label}`}
-          title={`${playing ? "Pause" : "Play"} ${label}`}
+          aria-label={`${action} ${label}`}
+          title={`${action} ${label}`}
           onClick={() => void toggle()}
         >
           {playing ? (
             <Pause size={18} aria-hidden="true" />
+          ) : ended ? (
+            <RotateCcw size={18} aria-hidden="true" />
           ) : (
             <Play size={18} aria-hidden="true" />
           )}
         </button>
-        <span className="audio-player-timeline">
-          <input
-            type="range"
-            className="audio-player-seek"
-            aria-label={`${displayLabel} position`}
-            aria-valuetext={`${timeLabel(position)} of ${duration ? timeLabel(duration) : "unknown duration"}`}
-            min={0}
-            max={duration || 1}
-            step={0.1}
-            value={Math.min(position, duration || 0)}
-            style={
-              {
-                "--audio-progress": `${duration ? Math.min(100, (position / duration) * 100) : 0}%`,
-              } as CSSProperties
-            }
-            disabled={!duration || !!error}
-            onChange={(event) => {
-              const value = Number(event.target.value);
-              if (audio.current) audio.current.currentTime = value;
-              setPosition(value);
-            }}
-          />
-          <span className="audio-player-time" aria-hidden="true">
-            <span>
-              {timeLabel(position)} / {duration ? timeLabel(duration) : "–:––"}
-            </span>
-            {loading && <span>Loading…</span>}
-          </span>
-        </span>
-        <select
-          className="audio-player-speed"
-          aria-label="Playback speed"
-          title="Playback speed"
-          value={rate}
+        <input
+          type="range"
+          className="audio-player-seek"
+          aria-label={`${displayLabel} position`}
+          aria-valuetext={`${timeLabel(position)} of ${duration ? timeLabel(duration) : "unknown duration"}`}
+          min={0}
+          max={duration || 1}
+          step={0.1}
+          value={Math.min(position, duration || 0)}
+          style={
+            {
+              "--audio-progress": `${duration ? Math.min(100, (position / duration) * 100) : 0}%`,
+            } as CSSProperties
+          }
+          disabled={!mediaDuration || !!error}
           onChange={(event) => {
             const value = Number(event.target.value);
+            if (audio.current) audio.current.currentTime = value;
+            setPosition(value);
+            setEnded(false);
+          }}
+        />
+        <span className="audio-player-time">
+          {timeLabel(position)}
+          {duration > 0 && ` / ${timeLabel(duration)}`}
+        </span>
+        <Select
+          inline
+          className="audio-player-speed"
+          aria-label={`Playback speed: ${rate}×`}
+          options={speedOptions}
+          value={String(rate)}
+          onValueChange={(selected) => {
+            const value = Number(selected);
             if (audio.current) audio.current.playbackRate = value;
             setRate(value);
           }}
-        >
-          {[0.75, 1, 1.25, 1.5, 2].map((value) => (
-            <option key={value} value={value}>
-              {value}×
-            </option>
-          ))}
-        </select>
+        />
         <button
           type="button"
           className="audio-player-mute"
@@ -205,7 +240,7 @@ function AudioPlayback({ src, label }: { src: string; label: string }) {
           )}
         </button>
       </span>
-      <span className="sr-only" role="status">
+      <span className="audio-player-status" role="status">
         {loading ? "Loading audio…" : ""}
       </span>
       {error && (
