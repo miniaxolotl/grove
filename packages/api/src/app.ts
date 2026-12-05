@@ -1347,6 +1347,27 @@ export function createApp(deps: AppDependencies) {
       .finally(c.get("finish"));
     return c.body(Readable.toWeb(stream) as ReadableStream, range ? 206 : 200);
   };
+  app.get("/v1/memories/:memoryId/recording-lengths", async (c) => {
+    const version = z.coerce
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .parse(c.req.query("version"));
+    const items = await attachments.listForNote(
+      c.get("principal"),
+      uuidSchema.parse(c.req.param("memoryId")),
+      version,
+    );
+    return c.json({
+      success: true,
+      data: Object.fromEntries(
+        items
+          .filter((item) => item.durationMs != null)
+          .map((item) => [item.id, item.durationMs]),
+      ),
+    });
+  });
   app.get("/v1/memories/:memoryId/media/:id", async (c) => {
     const memoryId = uuidSchema.parse(c.req.param("memoryId")),
       id = uuidSchema.parse(c.req.param("id"));

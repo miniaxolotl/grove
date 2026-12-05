@@ -243,20 +243,30 @@ async function validate(
     throw changed();
   return current;
 }
-const descriptor = (row: Row, error?: string): SpeechTask => ({
-  id: row.id,
-  kind: row.kind === "speech_transcribe" ? "transcription" : "readAloud",
-  status: error ? "failed" : row.status,
-  error: error ?? row.errorCode ?? null,
-  ...(row.kind === "speech_synthesize" && isSpeechVoice(row.payload.voiceId)
-    ? { voiceId: row.payload.voiceId }
-    : {}),
-  playable:
-    !error && row.status === "succeeded" && row.kind === "speech_synthesize",
-  ...(!error && row.status === "succeeded" && row.kind === "speech_transcribe"
-    ? { transcript: String(row.result?.transcript ?? "") }
-    : {}),
-});
+function descriptor(row: Row, error?: string): SpeechTask {
+  const playable =
+    !error && row.status === "succeeded" && row.kind === "speech_synthesize";
+  const durationMs = row.result?.durationMs;
+  return {
+    id: row.id,
+    kind: row.kind === "speech_transcribe" ? "transcription" : "readAloud",
+    status: error ? "failed" : row.status,
+    error: error ?? row.errorCode ?? null,
+    ...(row.kind === "speech_synthesize" && isSpeechVoice(row.payload.voiceId)
+      ? { voiceId: row.payload.voiceId }
+      : {}),
+    playable,
+    ...(playable &&
+    typeof durationMs === "number" &&
+    Number.isFinite(durationMs) &&
+    durationMs > 0
+      ? { durationMs }
+      : {}),
+    ...(!error && row.status === "succeeded" && row.kind === "speech_transcribe"
+      ? { transcript: String(row.result?.transcript ?? "") }
+      : {}),
+  };
+}
 async function artifact(trx: Knex.Transaction, row: Row) {
   const object =
     row.result?.key &&
@@ -394,9 +404,14 @@ export class SpeechJobs {
         );
       const cached =
         kind === "speech_synthesize" &&
-        (await trx("export_objects")
-          .where({ accountId: account.id, speechCacheKey: payload.cacheKey })
-          .where("expiresAt", ">", trx.fn.now())
+        (await trx("export_objects as o")
+          .leftJoin("background_tasks as producer", "producer.id", "o.taskId")
+          .select("o.*", "producer.result as producerResult")
+          .where({
+            "o.accountId": account.id,
+            "o.speechCacheKey": payload.cacheKey,
+          })
+          .where("o.expiresAt", ">", trx.fn.now())
           .first());
       const [row] = await trx("background_tasks")
         .insert({
@@ -413,6 +428,10 @@ export class SpeechJobs {
                   key: cached.objectKey,
                   bytes: Number(cached.bytes),
                   sha256: cached.speechSha256,
+                  durationMs:
+                    cached.producerResult?.key === cached.objectKey
+                      ? cached.producerResult.durationMs
+                      : undefined,
                 }),
                 finishedAt: trx.fn.now(),
               }
