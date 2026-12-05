@@ -59,6 +59,12 @@ const blank: CheckState = {
   notice: "",
   enhancedStatus: "",
 };
+export type SelectedWritingWord = WritingSelection & {
+  noteId?: string;
+  sessionId: string;
+  view: EditorView;
+  document: EditorView["state"]["doc"];
+};
 export function useWritingProofing(
   view: EditorView | null,
   {
@@ -74,14 +80,7 @@ export function useWritingProofing(
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const { session } = useSession();
   const sessionId = session?.id;
-  const [word, setWord] = useState<
-    | (WritingSelection & {
-        noteId?: string;
-        sessionId: string;
-        view: EditorView;
-      })
-    | null
-  >(null);
+  const [word, setWord] = useState<SelectedWritingWord | null>(null);
   const [listOpen, setListOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [wordPending, setWordPending] = useState(false);
@@ -203,19 +202,23 @@ export function useWritingProofing(
         return false;
       setSelectedId(null);
       setListOpen(false);
-      setWord({ ...selection, sessionId, noteId, view });
+      setWord({
+        ...selection,
+        sessionId,
+        noteId,
+        view,
+        document: view.state.doc,
+      });
       return true;
     };
     const click = (event: MouseEvent) => {
-      if (
-        !event.isTrusted ||
-        view.composing ||
-        event.button !== 0 ||
-        event.detail > 2
-      )
-        return;
+      if (!event.isTrusted || view.composing || event.button !== 0) return;
       const selection = view.state.selection.main;
-      if (!selection.empty && event.detail !== 2) return;
+      if (event.detail > 2 || (!selection.empty && event.detail !== 2)) {
+        setSelectedId(null);
+        setWord(null);
+        return;
+      }
       const mark =
         event.target instanceof Element
           ? event.target.closest<HTMLElement>("[data-writing-id]")
@@ -357,6 +360,7 @@ export function useWritingProofing(
     word:
       active &&
       settings.aiRewrites &&
+      resolveWritingLocale(settings.locale)?.language === "en" &&
       word?.view === view &&
       word?.noteId === noteId &&
       word?.sessionId === sessionId

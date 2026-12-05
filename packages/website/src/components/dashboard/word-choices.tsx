@@ -12,11 +12,9 @@ import {
 import {
   writingAvailabilitySchema,
   type WritingAvailability,
-  type WritingSelection,
   type WritingWork,
 } from "@lib/shared/writing-assistance";
-import type { EditorView } from "@codemirror/view";
-import { useWritingAnchor } from "./note-writing";
+import { useWritingAnchor, type SelectedWritingWord } from "./note-writing";
 
 type Tool = "synonyms" | "antonyms";
 type Operation = { id: string; tool: Tool };
@@ -44,7 +42,7 @@ export default function WordChoices({
   word,
   onClose,
 }: {
-  word: WritingSelection & { view: EditorView; sessionId: string };
+  word: SelectedWritingWord;
   onClose: (restore: boolean) => void;
 }) {
   const clerk = useClerk();
@@ -143,7 +141,9 @@ export default function WordChoices({
     !view.state.readOnly &&
     view.dom.isConnected &&
     !lifetime.current?.signal.aborted &&
-    view.state.sliceDoc(word.from, word.to) === word.original;
+    view.state.doc === word.document &&
+    view.state.selection.main.from <= word.from &&
+    view.state.selection.main.to >= word.to;
   function accept(next: WritingWork, active: Operation) {
     if (!current() || active !== operation.current) return;
     if (

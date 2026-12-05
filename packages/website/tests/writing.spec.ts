@@ -126,6 +126,34 @@ test("a grammar double-click explains the repair; clicking the following space p
   );
 });
 
+test("triple-click and drag preserve native text selection without a correction card", async ({
+  page,
+}) => {
+  const sentence = "Despite of the rain, we left.";
+  await openDraft(page, sentence);
+  const mark = page
+    .locator("[data-writing-id]")
+    .filter({ hasText: "Despite of" })
+    .first();
+  await expect(mark).toBeVisible({ timeout: 30000 });
+  const box = (await mark.boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.click(box.x + 8, y, { clickCount: 3 });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => getSelection()?.toString().trim()))
+    .toBe(sentence);
+  await page.keyboard.press("ArrowRight");
+  await page.mouse.move(box.x + 2, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width + 17, y, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(await page.evaluate(() => getSelection()?.toString())).toContain(
+    "Despite of",
+  );
+});
+
 test("a clean-word double-click sends only the chosen word after consent and replaces its occurrence", async ({
   page,
 }, info) => {
@@ -152,7 +180,10 @@ test("a clean-word double-click sends only the chosen word after consent and rep
     if (req.method() === "POST") {
       sent.push(req.postDataJSON());
       id = req.postDataJSON().id;
+      // The server accepted the operation, but the response didn't reach the editor.
+      return route.abort("failed");
     }
+    expect(path).toBe(`/api/grove/word-choices/requests/${id}`);
     return route.fulfill({
       json: {
         data: {
@@ -190,6 +221,7 @@ test("a clean-word double-click sends only the chosen word after consent and rep
   await card.getByRole("button", { name: "Synonyms", exact: true }).click();
   expect(sent).toEqual([]);
   await card.getByRole("button", { name: "Generate alternatives" }).click();
+  await card.getByRole("button", { name: "Check status" }).click();
   await expect(
     card.getByRole("button", { name: "Replace “bright” with “radiant”" }),
   ).toBeVisible();
@@ -209,6 +241,88 @@ test("a clean-word double-click sends only the chosen word after consent and rep
   ]);
   await page.locator(".cm-content").press(await writingHistoryKey(page));
   await expect(line).toHaveText("Bright days and bright evenings.");
+});
+
+test("keyboard word choices exclude Markdown code and discard results revoked before Apply", async ({
+  page,
+}) => {
+  const text = "Keep `bright` and bright.";
+  await openDraft(page, text);
+  const content = page.locator(".cm-content");
+  let id = "";
+  const calls: string[] = [];
+  await page.route("**/api/grove/word-choices/**", async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    calls.push(`${req.method()} ${path}`);
+    if (path.endsWith("/consent"))
+      return route.fulfill({
+        json: {
+          data: {
+            available: true,
+            authorized: true,
+            consented: true,
+            provider: "Fixture",
+            policy: "fixture",
+          },
+        },
+      });
+    if (path.endsWith("/cancel"))
+      return route.fulfill({ json: { data: { id, status: "cancelled" } } });
+    const submit = req.method() === "POST";
+    if (submit) id = req.postDataJSON().id;
+    return route.fulfill({
+      json: {
+        data: {
+          id,
+          tool: "antonyms",
+          status: submit ? "completed" : "cancelled",
+          expiresAt: new Date(Date.now() + 60000).toISOString(),
+          result: submit
+            ? {
+                language: "en",
+                tool: "antonyms",
+                original: "bright",
+                alternatives: ["dim", "dull"],
+              }
+            : null,
+        },
+      },
+    });
+  });
+  // Use source mode so the key movements include the literal backticks.
+  await page
+    .getByRole("group", { name: "Editor mode" })
+    .getByRole("button", { name: "Markdown", exact: true })
+    .click();
+  await content.focus();
+  async function select(from: number) {
+    await content.press("Home");
+    for (let index = 0; index < from; index++)
+      await content.press("ArrowRight");
+    for (let index = 0; index < 6; index++)
+      await content.press("Shift+ArrowRight");
+    await content.press("Alt+Enter");
+  }
+  await select(text.indexOf("bright"));
+  await expect(
+    page.getByRole("dialog", { name: "Word choices for bright" }),
+  ).toHaveCount(0);
+  expect(calls).toEqual([]);
+  await page.keyboard.press("Escape");
+  await select(text.lastIndexOf("bright"));
+  const card = page.getByRole("dialog", { name: "Word choices for bright" });
+  await card.getByRole("button", { name: "Opposite words" }).click();
+  await card
+    .getByRole("button", { name: "Replace “bright” with “dim”" })
+    .click();
+  await expect(card.getByRole("status")).toHaveText(
+    "Couldn’t confirm this word choice.",
+  );
+  await expect(content).toHaveText(text);
+  expect(
+    calls.filter((call) => call === "POST /api/grove/word-choices/requests"),
+  ).toHaveLength(1);
 });
 
 test("Preview offers a compact return to Write without changing the draft", async ({

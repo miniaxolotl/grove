@@ -129,6 +129,30 @@ test("opening writing review is local-only while explicit checking can use enhan
   });
 });
 
+test("double-clicking a marked word opens its correction without swallowing the next caret placement", async () => {
+  await writingUiFixture(async (page) => {
+    await page.evaluate(() => globalThis.writingUi.controller.reviewOpen());
+    const card = page.getByRole("dialog", { name: "Writing suggestions" });
+    await expect(card.locator(".issue-label")).toHaveCount(2);
+    await card
+      .getByRole("button", { name: "Close writing suggestions" })
+      .click();
+    const marker = page.locator('mark[data-issue="typo"]');
+    const box = await marker.boundingBox();
+    assert.ok(box);
+    const y = box.y + box.height / 2;
+    await page.mouse.dblclick(box.x + box.width / 2, y);
+    await expect(card.locator(".replacement").first()).toHaveText("sentence");
+    await page.mouse.click(box.x + box.width + 1, y);
+    await expect(card).toBeHidden();
+    await page.keyboard.type("!");
+    await expect(page.locator("textarea")).toHaveValue(
+      "This is a sentnce!. This is an a apple.",
+    );
+    assert.equal(await page.evaluate(() => globalThis.writingUi.enhanced), 0);
+  });
+});
+
 test("writing popup styles survive content-script wrappers without constructed sheet adoption", async () => {
   await writingUiFixture(
     async (page) => {
