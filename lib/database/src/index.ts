@@ -95,10 +95,6 @@ export async function probeDatabase(db: Knex) {
   await db.raw("SELECT status, archive_operation_id FROM projects LIMIT 0");
   await db.raw("SELECT duration_ms FROM speech_usage LIMIT 0");
   await db.raw("SELECT archive_operation_id FROM memories LIMIT 0");
-  await db.raw(
-    "SELECT mapped_version, range_start, range_end FROM note_comment_threads LIMIT 0",
-  );
-  await db.raw("SELECT thread_id, body FROM note_comment_messages LIMIT 0");
   await db.raw("SELECT context FROM conversation_turns LIMIT 0");
   await db.raw(
     "SELECT tools, tools_version, documents_version FROM conversations LIMIT 0",
@@ -203,6 +199,10 @@ export async function probeDatabase(db: Knex) {
       has_function_privilege(current_user,'public.grove_routing_cleanup(boolean)','EXECUTE')) AS ready`);
   if (!routing.rows[0]?.ready)
     throw new Error("The routing schema and runtime grants are required");
+  await db.raw(
+    "SELECT mapped_version, range_start, range_end FROM note_comment_threads LIMIT 0",
+  );
+  await db.raw("SELECT thread_id, body FROM note_comment_messages LIMIT 0");
 }
 
 /** Explicit transaction binding; no module-global connection or tenant state. */

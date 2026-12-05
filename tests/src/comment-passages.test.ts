@@ -44,6 +44,16 @@ test("an inferred deletion cannot choose which duplicate survived", () => {
   );
 });
 
+test("remapped endpoints cannot fall inside a newly formed CRLF", () => {
+  const suffix = commentPassageMapper("a\nb", "a\r\nb");
+  assert.equal(suffix({ from: 1, to: 2 }), null);
+  assert.deepEqual(suffix({ from: 2, to: 3 }), { from: 3, to: 4 });
+  assert.equal(
+    commentPassageMapper("a\rb", "a\r\nb")({ from: 0, to: 2 }),
+    null,
+  );
+});
+
 test("insertions on either edge exclude the new text, even for a repeated passage", () => {
   const before = "open\nopen";
   const range = { from: 5, to: 9 };

@@ -78,6 +78,10 @@ export function commentPassageMapper(before: string, after: string) {
   const prefixEnd = Math.min(prefix, shortest - suffix);
   const suffixStart = before.length - Math.min(suffix, shortest - prefix);
   const delta = after.length - before.length;
+  function destination(from: number, length: number) {
+    const range = { from, to: from + length };
+    return validRange(after, range) ? range : null;
+  }
   function unchangedOccurrence(from: number, length: number) {
     if (from + length <= prefixEnd) return from;
     if (from >= suffixStart) return from + delta;
@@ -104,7 +108,7 @@ export function commentPassageMapper(before: string, after: string) {
         oldOffset = before.indexOf(quote, oldOffset + 1);
         newOffset = after.indexOf(quote, newOffset + 1);
       }
-      return newOffset < 0 ? { from: mapped, to: mapped + quote.length } : null;
+      return newOffset < 0 ? destination(mapped, quote.length) : null;
     }
     // Distant edits may have been saved as one replacement. Preserve an intact
     // interior passage only with unchanged surrounding source on both sides.
@@ -116,6 +120,6 @@ export function commentPassageMapper(before: string, after: string) {
     if (uniqueOffset(before, context) !== from) return null;
     const match = uniqueOffset(after, context);
     if (match < 0) return null;
-    return { from: match + range.from - from, to: match + range.to - from };
+    return destination(match + range.from - from, quote.length);
   };
 }
