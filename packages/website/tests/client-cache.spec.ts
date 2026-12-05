@@ -169,6 +169,31 @@ test("fresh Notes, Settings and note-detail revisits reuse snapshots without new
   expect(state.reads).toHaveLength(reads);
 });
 
+test("draft recovery help fits a narrow pane without changing the setting", async ({
+  page,
+}, info) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 320, height: 560 });
+  await page.goto(`${base}/app/settings/account`);
+  const help = page.getByRole("button", {
+    name: "Draft recovery privacy and limits",
+  });
+  await help.focus();
+  await help.press("Enter");
+  const popup = page.getByRole("dialog", { name: "Privacy and limits" });
+  await expect(popup).toContainText("32 drafts and 16 MiB");
+  const bounds = await popup.boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320);
+  await expect(popup.getByRole("button")).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("privacy-limits-phone.png") });
+  await page.keyboard.press("Escape");
+  await expect(help).toBeFocused();
+  await expect(
+    page.getByRole("checkbox", { name: "Recover drafts on this device" }),
+  ).toBeChecked();
+});
+
 test("session replacement clears snapshots and tab-only drafts, including held old-session responses", async ({
   page,
 }) => {
