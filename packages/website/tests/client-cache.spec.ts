@@ -840,7 +840,11 @@ test("closed linked notes stay idle and expanded connections reuse batched title
   await page.locator(".memory-open").click();
   await expect(page.locator(".editor-preview")).toBeVisible();
   expect(reads).toHaveLength(0);
-  await page.locator(".linked-notes summary").click();
+  const linked = page.getByRole("button", {
+    name: "Linked notes",
+    exact: true,
+  });
+  await linked.click();
   await expect.poll(() => reads.length).toBe(1);
   expect(reads[0]).toMatchObject({ endpointId: note.id, limit: 5 });
   release.resolve();
@@ -849,12 +853,16 @@ test("closed linked notes stay idle and expanded connections reuse batched title
   await expect(page.locator(".connection-row")).toHaveCount(9);
   expect(reads).toHaveLength(2);
   expect(reads[1].cursor).toBe("next");
-  await page.locator(".linked-notes summary").click();
-  await page.locator(".linked-notes summary").click();
+  await page.keyboard.press("Escape");
+  await expect(linked).toBeFocused();
+  await linked.click();
   await expect(page.locator(".connection-row").last()).toContainText(
     `Linked ${ids.at(-1)}`,
   );
   expect(reads).toHaveLength(2);
+  expect(state.reads.some((path) => path.endsWith("/document-sources"))).toBe(
+    false,
+  );
   expect(
     state.reads.some((path) => ids.some((id) => path === `/memories/${id}`)),
   ).toBe(false);

@@ -859,6 +859,11 @@ function ReadyMemoryEditor({
                 <NotebookBreadcrumbs projects={projects} id={projectId} />
                 <h1>{noteTitle}</h1>
               </div>
+              {autoSave && base && !dirty && !busy && !error ? (
+                <span className="note-save-button" aria-hidden="true" />
+              ) : (
+                saveButton
+              )}
               <span className="note-save-feedback">
                 <span
                   className="note-save-status"
@@ -937,11 +942,6 @@ function ReadyMemoryEditor({
                 {focused ? <Minimize2 size={17} /> : <Focus size={17} />}
                 {focused && <span>Exit focus</span>}
               </button>
-              {autoSave && base && !dirty && !busy && !error ? (
-                <span className="note-save-button" aria-hidden="true" />
-              ) : (
-                saveButton
-              )}
               {workspace && !fullPage && !expanded && (
                 <button
                   type="button"

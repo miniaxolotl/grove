@@ -7,6 +7,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   History,
+  Network,
   Share2,
 } from "lucide-react";
 import type { Memory } from "@lib/shared/contracts";
@@ -24,7 +25,7 @@ import { useToast } from "./toasts";
 import { useWorkspaceCommands } from "./workspace-commands";
 import { workspaceCommand } from "@/lib/workspace-commands";
 import { ShareDialog } from "./share-dialog";
-import { ConnectionPanel } from "./connection-panel";
+import { LinkedNotesDialog } from "./connection-panel";
 import { NoteActions } from "./note-actions";
 import { AssistanceAction } from "./assistance-action";
 
@@ -109,14 +110,7 @@ export function MemoryDetail({
   const historyError = historyQuery.error
     ? errorMessage(historyQuery.error)
     : "";
-  const [relatedOpen, setRelatedOpen] = useState(false);
-  const [documentsOpen, setDocumentsOpen] = useState(false);
-  const documentSources = useQuery({
-    ...cache.resource<
-      { id: string; filename: string; version: number; quote: string }[]
-    >(`/memories/${memory?.id}/document-sources`),
-    enabled: documentsOpen && !!memory,
-  });
+  const [linkedNoteId, setLinkedNoteId] = useState<string>();
   const operations = useRef(new Map<string, string>());
   const setDialogBusy = useDialogBusy();
   const locked = !memory || busy || actionBusy || editorLocked;
@@ -256,6 +250,19 @@ export function MemoryDetail({
                   <ArrowRight size={16} />
                 </button>
               </>
+            )}
+            {memory && (
+              <button
+                type="button"
+                className="app-icon note-linked-trigger"
+                aria-label="Linked notes"
+                title="Linked notes"
+                aria-haspopup="dialog"
+                onClick={() => setLinkedNoteId(memory.id)}
+              >
+                <Network size={16} aria-hidden="true" />
+                <span>Linked notes</span>
+              </button>
             )}
             <ActionMenu label="Note actions">
               <NoteActions
@@ -411,60 +418,14 @@ export function MemoryDetail({
             </>
           )
         }
-      >
-        {memory && (
-          <details
-            className="note-document-sources"
-            onToggle={(event) => setDocumentsOpen(event.currentTarget.open)}
-          >
-            <summary>Private document sources</summary>
-            {documentsOpen && (
-              <>
-                {documentSources.isPending ? (
-                  <p role="status">Loading sources…</p>
-                ) : documentSources.error ? (
-                  <p role="alert">
-                    {errorMessage(documentSources.error)}{" "}
-                    <button
-                      type="button"
-                      className="text-button"
-                      onClick={() => void documentSources.refetch()}
-                    >
-                      Retry
-                    </button>
-                  </p>
-                ) : documentSources.data?.length ? (
-                  <ul>
-                    {documentSources.data.map((source, index) => (
-                      <li key={`${source.id}:${source.version}:${index}`}>
-                        <a
-                          href={`/api/grove/memories/${memory.id}/document-sources/${source.id}/original`}
-                        >
-                          {source.filename} · note version {source.version}
-                        </a>
-                        <blockquote>{source.quote}</blockquote>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p>No Ask document sources linked to this note.</p>
-                )}
-              </>
-            )}
-          </details>
-        )}
-        {memory && (
-          <details
-            className="linked-notes"
-            onToggle={(event) => setRelatedOpen(event.currentTarget.open)}
-          >
-            <summary>Linked notes</summary>
-            {relatedOpen && (
-              <ConnectionPanel level="note" endpointId={memory.id} />
-            )}
-          </details>
-        )}
-      </MemoryEditor>
+      />
+      {memory && linkedNoteId === memory.id && (
+        <LinkedNotesDialog
+          key={memory.id}
+          noteId={memory.id}
+          close={() => setLinkedNoteId(undefined)}
+        />
+      )}
       {sharing && memory && (
         <ShareDialog
           target={{ kind: "note", id: memory.id }}
