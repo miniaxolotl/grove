@@ -1689,6 +1689,16 @@
     padding: 16px;
     gap: 12px;
   }
+  .connect-form-actions {
+    position: sticky;
+    bottom: 0;
+    background: white;
+    border-top: 1px solid var(--color-line);
+    padding-block: 8px max(8px, env(safe-area-inset-bottom));
+  }
+  .connect-form :is(input, select, summary, button) {
+    scroll-margin-bottom: 64px;
+  }
   .workspace-search {
     flex-wrap: wrap;
   }

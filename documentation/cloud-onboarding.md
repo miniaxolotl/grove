@@ -30,12 +30,13 @@ and returns to the pending setup. Fresh `grove login` defaults to Cloud.
    client/connection IDs, and an approval URL containing only the attempt UUID.
 4. The loopback OAuth callback redirects the same browser to `/app/connect/:id`.
    Clerk preserves this destination through website sign-in/sign-up. The page shows
-   the agent, repository and proposed access. All permission and scope checkboxes
-   are selected for a new connection: read/write/delete, Personal and all current
-   and future notebooks, including the current project. The user can uncheck them
-   before approving. Existing grants
-   are preserved when adding a project. Customization exposes name, actions,
-   selected/all projects and optional expiry.
+   the agent, repository and proposed access. Fresh OAuth connections propose
+   **All access**: all note actions, Personal, all current and future notebooks,
+   AI writing tools and sharing links. Choose a one-notebook shortcut or change
+   individual switches before approving. Adding a repository preserves saved
+   permissions. **Connection details** includes the name, expiry and client ID.
+   The API returns the proposed OAuth switches separately from `grant` so older
+   approval pages cannot submit switches they did not display.
 5. Owner-session `POST /v1/connect/:id/approve` takes the grant plus `currentProject`.
    It validates ownership, expiry and scopes, links/creates the account's project,
    and writes the grant in one transaction. Agents cannot approve. Repeated approval

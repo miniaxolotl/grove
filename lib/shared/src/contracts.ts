@@ -11,6 +11,12 @@ export const capabilities = [
 ] as const;
 export const capabilitySchema = z.enum(capabilities);
 export type Capability = z.infer<typeof capabilitySchema>;
+export enum ConnectionAccessPreset {
+  All = "all",
+  ReadNotebook = "read-notebook",
+  WriteNotebook = "write-notebook",
+  Custom = "custom",
+}
 // Clerk accepts OIDC identity scopes; Grove's database grant owns memory authorization.
 export const oauthScopes = ["openid", "offline_access"] as const;
 export const uuidSchema = z.uuid();
@@ -232,6 +238,8 @@ export type ConnectAttempt = ConnectInput & {
   expiresAt: string;
   projectId: string | null;
   grant: Grant;
+  /** First-review values, separate so older forms cannot submit unseen permissions. */
+  oauthPermissions?: { writingEnabled: boolean; sharingEnabled: boolean };
 };
 export type ConnectResponse = ConnectAttempt & { approvalUrl: string };
 export const memorySchema = z.object({

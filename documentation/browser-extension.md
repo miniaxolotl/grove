@@ -68,8 +68,10 @@ Local spelling and grammar work without an account. To save and find notes,
 choose **Sign in to Grove** or **Create an account**. The extension uses native
 browser OAuth with PKCE; no key or website cookie is copied. After sign-in, a
 new connection opens **Connect your browser** in the same browser window. Review
-the prefilled name and choose note access; Personal read and save are suggested.
-AI writing access is optional and off by default. Return to the panel after
+the prefilled name and switches. **All access** starts selected, including
+deletion, Personal, current and future notebooks, AI writing and sharing links.
+Choose **Read one notebook** for recall only, or switch off individual permissions.
+Return to the panel after
 approving. Use **Choose note access** to reopen a dismissed setup screen or
 **Check access** if the panel hasn't updated. Existing approved connections skip
 this step. If the website asks you to sign in, use the same Grove account.
@@ -753,9 +755,9 @@ states the exact host/source and remaining limits.
 Apply migrations `037`–`039` as explicit forward-only owner operations after `036`,
 deploy the compatible API/worker, then distribute a matching extension. Source CI
 does not do this rollout. Configure optional AI staging/disclosure only after reviewing
-the actual generation provider and retention; keep connection writing permission off
-until explicitly approved. Sharing permission likewise defaults off and needs
-separate owner approval; reading alone never authorizes publication. Local checking
+the actual generation provider and retention. Pending connections cannot write with
+AI or share. The owner approves those switches in the connection form; writing
+still requires consent, and creating a link requires a separate action. Local checking
 needs neither provider nor writing secrets.
 Existing stores/provider registration and production
 schema are not modified by build or tests. Store identities/signing, real native

@@ -189,6 +189,14 @@ test("the preference consumer keeps group placement, voice control and permissio
   const preferences = consumer(changed, "AiPreferences", {
     Group: shared.AiPreferenceGroup,
     preferenceGroupBehavior: shared.preferenceGroupBehavior,
+    PreferenceRow: consumer(
+      extract(
+        "packages/website/src/components/dashboard/ui/preference-row.tsx",
+        named("PreferenceRow"),
+      ),
+      "PreferenceRow",
+      { useId: React.useId },
+    ),
     VoicePreference: () =>
       React.createElement("span", { "data-voice-control": "present" }),
     Link: ({
