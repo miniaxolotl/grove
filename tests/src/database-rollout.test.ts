@@ -245,6 +245,40 @@ for (const retained of [baseline, reviewed]) {
         });
         const notes = await owner("memories");
         const revisions = await owner("memory_revisions");
+        const connectionId = randomUUID();
+        await owner("connections").insert({
+          id: connectionId,
+          accountId,
+          name: "Retained extension",
+          capabilities: ["memory:read"],
+          writingEnabled: true,
+        });
+        const grant = {
+          accountId,
+          connectionId,
+          policy: "retained-policy",
+          profile: "retained",
+          version: 3,
+          accepted: true,
+        };
+        await owner("writing_consents").insert(grant);
+        const requestId = randomUUID();
+        await owner("writing_requests").insert({
+          id: requestId,
+          accountId,
+          connectionId,
+          sessionId: randomUUID(),
+          tool: "rewrite",
+          fingerprint: "retained",
+          profile: grant.profile,
+          consentVersion: grant.version,
+          epoch: 1,
+          status: "completed",
+          resultCiphertext: "retained-ciphertext",
+        });
+        const request = await owner("writing_requests")
+          .where({ id: requestId })
+          .first();
         const completed = {
           id: randomUUID(),
           accountId,
@@ -269,6 +303,15 @@ for (const retained of [baseline, reviewed]) {
         assert.deepEqual(result.applied, expected);
         assert.deepEqual(await owner("memories"), notes);
         assert.deepEqual(await owner("memory_revisions"), revisions);
+        assert.deepEqual(await owner("writing_consents"), [grant]);
+        assert.deepEqual(
+          await owner("writing_requests").where({ id: requestId }).first(),
+          {
+            ...request,
+            webSessionId: null,
+            webSessionExpiresAt: null,
+          },
+        );
         assert.deepEqual(
           (await owner("knex_migrations").orderBy("id")).slice(
             0,
