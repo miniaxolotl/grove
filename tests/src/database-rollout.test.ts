@@ -12,11 +12,11 @@ import {
 import { migrations } from "../../lib/database/src/migrations.ts";
 import {
   rolloutMigrations,
+  checkMigrationReadiness,
   type RolloutDependencies,
 } from "../../scripts/release/database-rollout.mjs";
 
-// Exercise the reviewed online batch, not every future registry entry. A new
-// migration is not automatically authorized for rolling API/worker overlap.
+// Keep historical lock/rollback coverage as well as current-registry coverage.
 const reviewed = migrations.filter(
   (migration) => migration.name <= "20261129_053_browser_proofing_consent",
 );
@@ -28,8 +28,7 @@ const pending = reviewed
   .slice(baseline.length)
   .map((migration) => migration.name);
 
-// Historical online-batch verification, not current-source readiness. New source
-// requires later manual cutovers; routing-readiness.test.ts verifies that gate.
+// Historical batch verification is intentionally not current-source readiness.
 async function probeReviewedBatch(db: Knex) {
   await db.raw(
     "SELECT source_from,source_to FROM memory_embedding_chunks LIMIT 0",
@@ -52,6 +51,8 @@ async function fixture(
     env: Record<string, string>;
     dependencies: RolloutDependencies;
   }) => Promise<void>,
+  registered = reviewed,
+  retained = baseline,
 ) {
   const url = process.env.TEST_MIGRATION_DATABASE_URL!;
   assert(new URL(url).pathname.endsWith("_test"));
@@ -71,7 +72,7 @@ async function fixture(
     await owner.migrate.latest({
       migrationSource: {
         ...migrationSource,
-        getMigrations: async () => baseline,
+        getMigrations: async () => retained,
       },
     });
     const env = {
@@ -91,7 +92,7 @@ async function fixture(
     const dependencies = {
       assertCurrent: () => {},
       assertSource: () => {},
-      registry: reviewed,
+      registry: registered,
       connect: (
         value: string,
         options: Parameters<typeof createDatabase>[1],
@@ -106,7 +107,7 @@ async function fixture(
         db.client.config.migrations = {
           migrationSource: {
             ...migrationSource,
-            getMigrations: async () => reviewed,
+            getMigrations: async () => registered,
           },
         };
         return db;
@@ -217,22 +218,162 @@ test("automatic 048→053 preserves populated authored rows, consents, history, 
   });
 });
 
-test("unreviewed speech/routing cutovers stop automatic rollout without touching retained history or owner locks", async () => {
-  await fixture(async ({ owner, env, dependencies }) => {
-    assert(
-      migrations.some(
-        (migration) => migration.name === "20261130_054_speech_cutover",
-      ),
+for (const retained of [baseline, reviewed]) {
+  test(`CI/CD upgrades populated ${retained.length}→current with ready runtimes and no provider activation`, async () => {
+    await fixture(
+      async ({ owner, runtime, worker, env, dependencies }) => {
+        const accountId = randomUUID(),
+          noteId = randomUUID();
+        await owner("accounts").insert({
+          id: accountId,
+          clerkSubject: `current_rollout_${accountId}`,
+          readAloudVoiceId: "willow",
+        });
+        await owner("memories").insert({
+          id: noteId,
+          accountId,
+          kind: "fact",
+          content: "Retained authored note",
+          source: { agent: "api" },
+        });
+        await owner("memory_revisions").insert({
+          accountId,
+          memoryId: noteId,
+          version: 1,
+          content: "Retained authored note",
+          source: { agent: "api" },
+        });
+        const notes = await owner("memories");
+        const revisions = await owner("memory_revisions");
+        const completed = {
+          id: randomUUID(),
+          accountId,
+          kind: "speech_synthesize",
+          dedupeKey: randomUUID(),
+          status: "succeeded",
+          payload: JSON.stringify({ voiceId: "willow", profile: "retained" }),
+          result: JSON.stringify({ key: "narration/retained.mp3", bytes: 203 }),
+        };
+        await owner("background_tasks").insert(completed);
+        const audio = await owner("background_tasks")
+          .where({ id: completed.id })
+          .first();
+        const history = await owner("knex_migrations").orderBy("id");
+        const expected = migrations.slice(retained.length).map((m) => m.name);
+        const readiness = await checkMigrationReadiness(env, dependencies);
+        assert.equal(readiness.status, "ready");
+        assert.deepEqual(readiness.pending, expected);
+        assert.deepEqual(await owner("knex_migrations").orderBy("id"), history);
+        assert.equal(await owner.schema.hasTable("routing_control"), false);
+        const result = await rolloutMigrations(env, dependencies);
+        assert.deepEqual(result.applied, expected);
+        assert.deepEqual(await owner("memories"), notes);
+        assert.deepEqual(await owner("memory_revisions"), revisions);
+        assert.deepEqual(
+          (await owner("knex_migrations").orderBy("id")).slice(
+            0,
+            retained.length,
+          ),
+          history,
+        );
+        assert.deepEqual(
+          await owner("background_tasks").where({ id: completed.id }).first(),
+          audio,
+        );
+        assert.equal(
+          (await owner("accounts").where({ id: accountId }).first())
+            .readAloudVoiceId,
+          "willow",
+        );
+        assert.equal((await owner("knex_migrations_lock").first()).isLocked, 0);
+        assert.equal((await owner("routing_control").first()).enabled, false);
+        await probeDatabase(runtime);
+        await probeDatabase(worker);
+        assert.equal(
+          (await tenant(runtime, randomUUID(), (trx) => trx("memories")))
+            .length,
+          0,
+        );
+        assert.equal(
+          (await rolloutMigrations(env, dependencies)).status,
+          "unchanged",
+        );
+      },
+      migrations,
+      retained,
     );
-    const history = await owner("knex_migrations").orderBy("id");
-    await assert.rejects(
-      rolloutMigrations(env, { ...dependencies, registry: migrations }),
-      /retained migration history and Knex lock/,
-    );
-    assert.deepEqual(await owner("knex_migrations").orderBy("id"), history);
-    assert.equal((await owner("knex_migrations_lock").first()).isLocked, 0);
-    assert.equal(await owner.schema.hasTable("routing_control"), false);
   });
+}
+
+test("a future registered migration without lock hints retries DDL contention only after all changes roll back", async () => {
+  const next = {
+    name: "20990101_999_future_pipeline_fixture",
+    async up(trx: Knex) {
+      await trx.raw("CREATE TABLE rollout_future_fixture(id integer)");
+      await trx.raw(
+        "ALTER TABLE accounts ADD COLUMN rollout_future_fixture boolean",
+      );
+    },
+    async down(): Promise<never> {
+      throw new Error("Forward only");
+    },
+  };
+  await fixture(
+    async ({ owner, worker, env, dependencies }) => {
+      const history = await owner("knex_migrations").orderBy("id");
+      assert.deepEqual(
+        (await checkMigrationReadiness(env, dependencies)).pending,
+        [next.name],
+      );
+      assert.equal(
+        await owner.schema.hasTable("rollout_future_fixture"),
+        false,
+      );
+      const writer = await worker.transaction();
+      await writer.raw("LOCK TABLE accounts IN ROW EXCLUSIVE MODE");
+      let released = false;
+      const retries: string[] = [];
+      try {
+        const result = await rolloutMigrations(env, {
+          ...dependencies,
+          onRetry: ({ code }) => {
+            retries.push(code);
+          },
+          wait: async () => {
+            assert.equal(
+              await owner.schema.hasTable("rollout_future_fixture"),
+              false,
+            );
+            assert.deepEqual(
+              await owner("knex_migrations").orderBy("id"),
+              history,
+            );
+            assert.equal(
+              (await owner("knex_migrations_lock").first()).isLocked,
+              0,
+            );
+            await writer.rollback();
+            released = true;
+          },
+        });
+        assert.deepEqual(retries, ["55P03"]);
+        assert.equal(result.attempts, 2);
+        assert.deepEqual(result.applied, [next.name]);
+        assert.equal(
+          await owner.schema.hasColumn("accounts", "rollout_future_fixture"),
+          true,
+        );
+        assert.equal(
+          (await rolloutMigrations(env, dependencies)).status,
+          "unchanged",
+        );
+      } finally {
+        if (!released) await writer.rollback();
+      }
+    },
+    [...migrations, next],
+    migrations,
+  );
 });
 
 test("DDL failure rolls back the entire pending batch and durable history before a safe retry", async () => {
@@ -508,6 +649,10 @@ test("concurrent rollout and retained Knex locks reject execution without cleari
       );
     });
     await owner("knex_migrations_lock").update({ isLocked: 1 });
+    await assert.rejects(
+      checkMigrationReadiness(env, dependencies),
+      /retained Knex lock/,
+    );
     await assert.rejects(rolloutMigrations(env, dependencies), /Knex lock/);
     assert.equal((await owner("knex_migrations_lock").first()).isLocked, 1);
     assert.equal((await owner("knex_migrations")).length, baseline.length);

@@ -1,11 +1,21 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import process from "node:process";
 import test from "node:test";
-import { rolloutMigrations } from "./database-rollout.mjs";
+import {
+  rolloutMigrations,
+  checkMigrationReadiness,
+} from "./database-rollout.mjs";
 
 const names = [
   "20261119_048_lifecycle_reconciliation",
@@ -27,9 +37,51 @@ const base = {
 };
 const environment = () => ({ ...base });
 
+test("the actual workflow readiness command selects a separate receipt and invalid CLI modes never fall through to migrations", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "grove-readiness-cli-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  symlinkSync(resolve("node_modules"), join(directory, "node_modules"), "dir");
+  const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
+  const command = workflow
+    .split("- name: Check retained migration readiness without changes\n")[1]
+    ?.match(/run: node ([^\n]+)/)?.[1];
+  assert(command, "Missing workflow readiness command");
+  const args = command
+    .split(" ")
+    .map((arg) =>
+      arg === "scripts/release/database-rollout.mjs" ? resolve(arg) : arg,
+    );
+  const result = spawnSync(process.execPath, args, {
+    cwd: directory,
+    encoding: "utf8",
+    env: { ...process.env, GITHUB_REPOSITORY: "foreign/denied" },
+  });
+  assert.equal(result.status, 1, result.stderr);
+  const receipt = JSON.parse(
+    readFileSync(join(directory, "migration-readiness.json"), "utf8"),
+  );
+  assert.equal(receipt.phase, "protected release identity");
+  assert.equal(receipt.attempts, 0);
+  assert.equal(existsSync(join(directory, "migration-rollout.json")), false);
+  for (const invalid of [["--chek"], ["--check", "extra"]]) {
+    const rejected = spawnSync(
+      process.execPath,
+      [resolve("scripts/release/database-rollout.mjs"), ...invalid],
+      {
+        cwd: directory,
+        encoding: "utf8",
+      },
+    );
+    assert.equal(rejected.status, 1);
+    assert.match(rejected.stderr, /Use --check/);
+    assert.equal(existsSync(join(directory, "migration-rollout.json")), false);
+  }
+});
+
 function fixture(options = {}) {
   const calls = [];
-  const history = options.history ?? names.slice(0, 1);
+  const registered = options.names ?? names;
+  const history = options.history ?? registered.slice(0, 1);
   const trx = {
     raw: async (sql) => {
       calls.push(sql);
@@ -62,7 +114,7 @@ function fixture(options = {}) {
         const error = options.errors?.shift();
         if (error) throw error;
         if (options.error) throw options.error;
-        const pending = names.slice(history.length);
+        const pending = registered.slice(history.length);
         history.push(...pending);
         return [1, pending];
       },
@@ -70,7 +122,7 @@ function fixture(options = {}) {
   };
   return {
     calls,
-    registry: names.map((name) => ({ name })),
+    registry: registered.map((name) => ({ name })),
     assertSource: () => calls.push("source"),
     assertCurrent: () => {
       calls.push("fence");
@@ -269,9 +321,24 @@ test("persistent deadlocks stop after four attempts without leaking SQL or crede
   assert.equal(deps.calls.at(-1), "close");
 });
 
-test("DDL lock timeouts, permanent errors and uncertain connection outcomes never retry", async () => {
+test("DDL lock contention retries only after rollback, including migrations without early lock hints", async () => {
+  const deps = fixture({
+    errors: [pgError("55P03")],
+    names: [names[0], "20261205_062_future_feature"],
+  });
+  const result = await rolloutMigrations(environment(), deps);
+  assert.equal(result.attempts, 2);
+  assert.equal(deps.calls.filter((call) => call === "rollback").length, 1);
+  assert.equal(deps.calls.filter((call) => call === "migrate").length, 2);
+  assert(
+    !deps.calls.some(
+      (call) => typeof call === "string" && call.startsWith("LOCK TABLE"),
+    ),
+  );
+});
+
+test("permanent errors and uncertain connection outcomes never retry", async () => {
   for (const code of [
-    "55P03",
     "57014",
     "42501",
     "42703",
@@ -286,6 +353,45 @@ test("DDL lock timeouts, permanent errors and uncertain connection outcomes neve
     );
     assert.equal(deps.calls.filter((call) => call === "begin").length, 1);
     assert.equal(deps.calls.filter(Array.isArray).length, 0);
+  }
+});
+
+test("readiness uses a read-only transaction without DDL, advisory locks or Knex lock writes", async () => {
+  const deps = fixture();
+  const result = await checkMigrationReadiness(environment(), deps);
+  assert.equal(result.status, "ready");
+  assert.deepEqual(result.pending, [names[1]]);
+  assert.deepEqual(result.applied, []);
+  assert(deps.calls.includes("SET TRANSACTION READ ONLY"));
+  assert(!deps.calls.includes("migrate"));
+  assert(
+    !deps.calls.some(
+      (call) =>
+        typeof call === "string" &&
+        /FOR UPDATE|LOCK TABLE|pg_try_advisory/.test(call),
+    ),
+  );
+  assert.equal(deps.calls.at(-1), "close");
+});
+
+test("readiness distinguishes retained Knex locks from history/policy failures without copying private errors", async () => {
+  for (const [options, phase] of [
+    [{ knexLocked: true }, "retained Knex lock"],
+    [
+      { history: ["private-unknown-history"] },
+      "retained migration history and transaction policy",
+    ],
+  ]) {
+    const deps = fixture(options);
+    await assert.rejects(
+      checkMigrationReadiness(environment(), deps),
+      (error) => {
+        assert.equal(error.receipt.phase, phase);
+        assert.doesNotMatch(error.message, /private-/);
+        return true;
+      },
+    );
+    assert(!deps.calls.includes("migrate"));
   }
 });
 
