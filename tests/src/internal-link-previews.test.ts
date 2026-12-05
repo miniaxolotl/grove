@@ -31,6 +31,64 @@ async function fixture() {
   return { owner, note, notebook };
 }
 
+test("linked sections follow current saved text, preserve duplicate heading identity and respect access", async () => {
+  const { owner, note } = await fixture();
+  const other = await fixture();
+  let saved = note;
+  const update = async (from: number, oldText: string, text: string) => {
+    saved = await service.updateMemory(owner, {
+      id: note.id,
+      operationId: randomUUID(),
+      expectedVersion: saved.version,
+      capture: "explicit",
+      edits: [{ from, to: from + oldText.length, oldText, text }],
+    });
+  };
+  await update(
+    0,
+    note.content,
+    "# Field notes\n\n## Schedule\n\nWinter\n\n## Schedule\n\nFriday\n\n### Time\n\nMorning\n\n## Tools\n\nSpade",
+  );
+  const index = await service.linkedSections(owner, note.id);
+  assert(index && "headings" in index);
+  const { id } = index.headings[2];
+  const read = () => service.linkedSections(owner, note.id, id);
+  await update(saved.content.indexOf("Friday"), "Friday", "Monday");
+  const current = await read();
+  assert(current && "content" in current);
+  assert.equal(
+    current.content,
+    "## Schedule\n\nMonday\n\n### Time\n\nMorning\n\n",
+  );
+  assert.equal(current.heading.anchor, "section-schedule-2");
+  saved = await service.updateMemory(owner, {
+    id: note.id,
+    operationId: randomUUID(),
+    expectedVersion: saved.version,
+    capture: "explicit",
+    content: saved.content.replace("Winter", "Early spring"),
+  });
+  const replaced = await read();
+  assert(replaced && "content" in replaced);
+  assert.equal(replaced.content, current.content);
+  await update(saved.content.lastIndexOf("Schedule"), "Schedule", "Watering");
+  const renamed = await read();
+  assert(renamed && "heading" in renamed);
+  assert.equal(renamed.heading.title, "Watering");
+  await assert.rejects(service.linkedSections(other.owner, note.id, id), {
+    code: "not_found",
+  });
+  await update(saved.content.indexOf("## Watering"), "## Watering\n\n", "");
+  assert.equal(await read(), null);
+  await update(saved.content.indexOf("Monday"), "", "## Watering\n\n");
+  assert.equal(await read(), null);
+  await service.lifecycle(owner, note.id, "archive", {
+    operationId: randomUUID(),
+    expectedVersion: saved.version,
+  });
+  await assert.rejects(read(), { code: "not_found" });
+});
+
 test("internal previews return bounded readable metadata without exposing full source or ancestry", async () => {
   const { owner, note, notebook } = await fixture();
   const snapshot = () =>
@@ -196,6 +254,15 @@ test("preview HTTP reads are session-only, private and reject ambiguous resource
     /private.*no-store/,
   );
   assert.equal((await response.json()).data.id, note.id);
+  const sectionsPath = `/v1/linked-sections/note/${note.id}`;
+  const listing = await app.request(sectionsPath);
+  assert.equal(listing.status, 200);
+  const {
+    data: { headings },
+  } = await listing.json();
+  const section = await app.request(`${sectionsPath}/${headings[0].id}`);
+  assert.match(section.headers.get("cache-control") ?? "", /private.*no-store/);
+  assert.equal((await section.json()).data.content, note.content);
   for (const invalid of [
     "?revision=0",
     "?revision=1&revision=2",
@@ -210,6 +277,7 @@ test("preview HTTP reads are session-only, private and reject ambiguous resource
     400,
   );
   principal = { ...owner, type: "key", connectionId: randomUUID() };
+  assert.equal((await app.request(sectionsPath)).status, 403);
   assert.equal((await app.request(path)).status, 403);
   principal = { ...owner, type: "oauth", connectionId: randomUUID() };
   assert.equal((await app.request(path)).status, 403);

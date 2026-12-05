@@ -19,6 +19,15 @@ import { RecordingPlayer } from "./recording-player";
 import { mediaSource } from "@/lib/media-path";
 import { followsGroveTitle } from "@lib/shared/internal-links";
 import { InternalLink } from "./internal-link";
+import { useQuery } from "@tanstack/react-query";
+import Link from "next/link";
+import {
+  parseSectionHref,
+  type LinkedSection,
+} from "@lib/shared/linked-sections";
+import { parseNoteMarkdown } from "@lib/shared/markdown";
+import { NOTE_CONTENT_MAX } from "@lib/shared/limits";
+import { useWorkspaceCache } from "./workspace-cache";
 
 type SharedLinks = { root: string; origin: string; linkedNoteIds: string[] };
 type MarkdownOptions = {
@@ -37,6 +46,9 @@ type MarkdownOptions = {
   headings?: NoteHeading[];
   onCopySection?: (heading: NoteHeading) => void;
   targets?: Map<number, NoteHeading>;
+  liveSections?: boolean;
+  quoted?: boolean;
+  sections?: Map<number, { noteId: string; headingId: string }>;
 };
 const MarkdownContext = createContext<MarkdownOptions>({ source: "" });
 const TaskContext = createContext<{ offset: number; label: string } | null>(
@@ -173,16 +185,64 @@ function Heading({ node, children }: ComponentProps<"h1"> & ExtraProps) {
   );
 }
 
+function SectionQuote({
+  noteId,
+  headingId,
+  from,
+  to,
+}: {
+  noteId: string;
+  headingId: string;
+  from?: number;
+  to?: number;
+}) {
+  const cache = useWorkspaceCache();
+  const section = useQuery(cache.sectionRead<LinkedSection>(noteId, headingId));
+  if (section.isPending || (section.isFetching && !section.data))
+    return <p role="status">Opening linked section…</p>;
+  if (section.isError || !section.data)
+    return <p role="status">Section unavailable.</p>;
+  const { heading, content } = section.data;
+  return (
+    <blockquote
+      className="linked-section"
+      data-source-from={from}
+      data-source-to={to}
+    >
+      {content === null ? (
+        <p>{heading.title} · Too long to preview</p>
+      ) : (
+        <Markdown headings={[]} quoted>
+          {content}
+        </Markdown>
+      )}
+      <Link prefetch={false} href={`/app/memories/${noteId}#${heading.anchor}`}>
+        Open source section
+      </Link>
+    </blockquote>
+  );
+}
+
 // Stable renderer identities preserve the focused task control during autosave.
 const components: Components = {
-  p: ({ node, children }) => (
-    <p
-      data-source-from={node?.position?.start.offset}
-      data-source-to={node?.position?.end.offset}
-    >
-      {children}
-    </p>
-  ),
+  p: function Paragraph({ node, children }) {
+    const { sections, quoted } = useContext(MarkdownContext);
+    const section = sections?.get(node?.position?.start.offset ?? -1);
+    return section ? (
+      <SectionQuote
+        {...section}
+        from={node?.position?.start.offset}
+        to={node?.position?.end.offset}
+      />
+    ) : (
+      <p
+        data-source-from={quoted ? undefined : node?.position?.start.offset}
+        data-source-to={quoted ? undefined : node?.position?.end.offset}
+      >
+        {children}
+      </p>
+    );
+  },
   li: TaskItem,
   input: TaskCheckbox,
   a: function Link({ href, children, node, title }) {
@@ -357,9 +417,32 @@ export function Markdown({
     () => new Map(headings.map((heading) => [heading.from, heading])),
     [headings],
   );
+  const sections = useMemo(() => {
+    if (
+      !options.liveSections ||
+      options.shared ||
+      !children.includes("#grove-section-v1-") ||
+      children.length > NOTE_CONTENT_MAX
+    )
+      return;
+    const refs = new Map<number, { noteId: string; headingId: string }>();
+    for (const block of parseNoteMarkdown(children).children) {
+      if (
+        block.type !== "paragraph" ||
+        block.children.length !== 1 ||
+        !block.position
+      )
+        continue;
+      const link = block.children[0];
+      const ref = link.type === "link" && parseSectionHref(link.url);
+      if (ref) refs.set(block.position.start.offset!, ref);
+      if (refs.size === 12) break;
+    }
+    return refs;
+  }, [children, options.liveSections, options.shared]);
   return (
     <MarkdownContext.Provider
-      value={{ source: children, ...options, headings, targets }}
+      value={{ source: children, ...options, headings, targets, sections }}
     >
       <div className="memory-markdown">
         <ReactMarkdown
