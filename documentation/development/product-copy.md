@@ -95,10 +95,9 @@ quoted content and user-authored text are not a blanket jargon ban.
   opening the controls nor enabling a preference starts that work.
 - Use availability language, not configuration diagnoses: “Read aloud is currently
   unavailable.” Do not tell an ordinary user to configure an installation/server.
-- Use nature names for voice choices: **Reed · Basic**, **Willow**, **Cedar**,
-  **Brook**. Basic is not a pricing tier. Keep ordinary playback compact, with the
-  applied voice identified once. **Read aloud options** → **Change voice** opens
-  **Choose a voice**; descriptions and sample previews belong in that dialog.
+- Use the voice’s nature name on the dropdown, such as **Reed** or **Moss**.
+  The dropdown opens **Choose a voice** with the applied voice selected.
+  Descriptions, the Basic label and sample previews belong in that dialog.
   Use labelled play/pause icons for previews and a quiet selected-row highlight.
   Browsing and samples do not apply the choice; **Use voice** confirms it.
   **Prepare audio** and Play remain separate actions. Samples use fixed example
