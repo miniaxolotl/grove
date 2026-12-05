@@ -14,7 +14,13 @@ const { default: AxeBuilder } = require("@axe-core/playwright");
 
 async function writingUiFixture(
   run,
-  { partial = false, deletion = false, ai = false, uncertain = false } = {},
+  {
+    partial = false,
+    deletion = false,
+    ai = false,
+    uncertain = false,
+    wrappedStyles = false,
+  } = {},
 ) {
   const { build } = await import("esbuild");
   const result = await build({
@@ -23,6 +29,9 @@ async function writingUiFixture(
         import { WritingController } from "./packages/browser-extension/src/writing/controller.ts";
         import { writingSettingsSchema } from "./packages/browser-extension/src/writing/core.ts";
         import { writingPolicy } from "./lib/shared/src/writing-assistance.ts";
+        if (${wrappedStyles}) Object.defineProperty(ShadowRoot.prototype, "adoptedStyleSheets", {
+          configurable:true, get(){return []}, set(){throw new Error("Accessing from Xray wrapper is not supported.")}
+        });
         let editor = document.querySelector("textarea");
         if (${partial}) {
           const rich = document.createElement("div");
@@ -111,6 +120,31 @@ test("opening writing review is local-only while explicit checking can use enhan
       .poll(() => page.evaluate(() => globalThis.writingUi.enhanced))
       .toBe(1);
   });
+});
+
+test("writing popup styles survive content-script wrappers without constructed sheet adoption", async () => {
+  await writingUiFixture(
+    async (page) => {
+      await page.locator("textarea").focus();
+      await page.evaluate(() => globalThis.writingUi.controller.reviewOpen());
+      const card = page.getByRole("dialog", { name: "Writing suggestions" });
+      await expect(card).toBeVisible();
+      await expect(card).toHaveCSS("position", "fixed");
+      await card.locator(".issue-label").first().click();
+      await expect(card.locator(".replacement").first()).toHaveText("sentence");
+      await card
+        .getByRole("button", { name: "Close writing suggestions" })
+        .click();
+      await page
+        .locator("textarea")
+        .evaluate((element) => element.setSelectionRange(0, 18));
+      await page.getByRole("button", { name: "Use AI", exact: true }).click();
+      await expect(
+        page.getByRole("dialog", { name: "AI writing tools" }),
+      ).toHaveCSS("position", "fixed");
+    },
+    { ai: true, wrappedStyles: true },
+  );
 });
 
 test("writing detail preserves its category filter when returning to all issues", async () => {

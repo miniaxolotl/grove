@@ -17,6 +17,7 @@ import { copyText, copyWritingChoice } from "./clipboard.ts";
 import { GroveError } from "@lib/shared/contracts";
 import { PROOFING_CONTENT_MAX } from "@lib/shared/limits";
 import { placeWritingOverlay } from "@lib/shared/writing-ui";
+import { writingShadowStyles } from "./styles.ts";
 
 export type WritingToolTransport = {
   availability: () => WritingAvailability;
@@ -71,9 +72,7 @@ export class WritingToolsController {
   ) {
     this.host.dataset.groveWritingUi = "true";
     this.host.dataset.groveWritingTools = "true";
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(css);
-    this.shadow.adoptedStyleSheets = [sheet];
+    writingShadowStyles(this.shadow, css);
     this.trigger.type = "button";
     this.trigger.className = "trigger";
     this.trigger.textContent = "Use AI";

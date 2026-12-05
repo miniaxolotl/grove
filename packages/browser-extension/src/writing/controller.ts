@@ -16,6 +16,7 @@ import { PROOFING_CONTENT_MAX } from "@lib/shared/limits";
 import { resolveWritingLocale } from "@lib/shared/writing-locales";
 import { mergeEnhanced } from "./enhanced.ts";
 import { placeWritingOverlay } from "@lib/shared/writing-ui";
+import { writingShadowStyles } from "./styles.ts";
 import {
   WritingReview,
   reviewStyle,
@@ -130,9 +131,7 @@ export class WritingController {
     this.adapter = new WritingAdapter(editor);
     this.returnTo = editor;
     this.host.dataset.groveWritingUi = "true";
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(style);
-    this.shadow.adoptedStyleSheets = [sheet];
+    writingShadowStyles(this.shadow, style);
     this.mirror.className = "mirror";
     this.mirror.setAttribute("aria-hidden", "true");
     this.text.className = "text";
