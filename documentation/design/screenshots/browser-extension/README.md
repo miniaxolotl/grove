@@ -1,5 +1,25 @@
 # Browser extension evidence
 
+## Review refinement — 5 December 2026
+
+| Dark results, 390px                                                                                    | Short results, 320px                                                                                                  |
+| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| ![Alternatives follow Original directly, with feedback below the results](review-rewrite-dark-390.png) | ![The short viewport retains separate Replace and Copy actions with internal scrolling](review-rewrite-short-320.png) |
+
+Source `e4d0d71`, unsigned product `1.12.2`, installed Chromium `156.0.8078.4`.
+Synthetic HTTP/alternatives; viewports are 390 × 844 and 320 × 480. Chrome ZIP
+SHA-256: `f2e0edc9cc8539e9c038b1f8f898c3e8edde0729d67641bd4253175af9d55d68`.
+Compared with the 4 December captures below, reserved feedback now follows the
+results instead of creating a blank strip above them. State messages no longer
+repeat their adjacent action or routine unchanged-text reassurance. Consent,
+original-wording comparison and explicit Replace/Copy remain.
+
+Actual-controller regressions reproduce and check internal-source-scroll dismissal,
+copy-only deletion focus, and hidden-tab expiry before/after the original deadline
+without another generation. These captures do not add physical-device,
+screen-reader, human usability or live-model qualification. Prior dated evidence
+and its limitations below remain unchanged; the PR owns final-source checks.
+
 ## Focused writing reviews — 4 December 2026
 
 | Before, dark                                                                          | After, dark                                                                                         | Rewrite, narrow                                                                                              | Rewrite, dark                                                                                |

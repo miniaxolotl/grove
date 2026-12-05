@@ -330,6 +330,13 @@ wording, not an AI-detection guarantee. Output can be wrong: structural validati
 does not establish factual or semantic equivalence. English is the supported contract;
 sentence segmentation is not language detection or an automatic translation feature.
 
+Feedback sits below the alternatives, without an empty status block before them.
+Returning to a tab rechecks expiry; expired alternatives are removed, while
+unexpired results keep their original deadline. Scrolling the selected passage out
+of its textarea closes its anchored results without requesting replacements.
+When a correction has no applicable replacement, selecting it focuses **Ignore**
+instead of leaving focus on the issue label.
+
 In extension Settings, **AI writing → Show AI tools in this browser** is
 independent of spelling and grammar under **Writing checks**.
 Site restrictions and Grove Off still win. Enabling a switch never generates text.
