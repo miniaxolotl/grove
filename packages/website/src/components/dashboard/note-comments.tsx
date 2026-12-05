@@ -20,9 +20,9 @@ import {
 } from "@lib/shared/comment-passages";
 import {
   commentLimits,
-  type CommentIndex,
+  commentIndexSchema,
+  commentPageSchema,
   type CommentMessage,
-  type CommentPage,
   type CommentMutation,
 } from "@lib/shared/note-comments";
 import { DashboardApiError, errorMessage } from "@/lib/dashboard-api";
@@ -71,7 +71,11 @@ export const commentMarks = StateField.define<DecorationSet>({
   provide: (field) => EditorView.decorations.from(field),
 });
 
-function useCommentsRead<T>(path: string | null, refresh: string) {
+function useCommentsRead<T>(
+  path: string | null,
+  refresh: string,
+  parse: (data: unknown) => { success: true; data: T } | { success: false },
+) {
   const { api } = useWorkspaceCache();
   const key = JSON.stringify([path, refresh]);
   const [result, setResult] = useState<{
@@ -82,9 +86,15 @@ function useCommentsRead<T>(path: string | null, refresh: string) {
   useEffect(() => {
     if (!path) return;
     const request = new AbortController();
-    void api<T>(path, undefined, undefined, request.signal).then(
+    void api<unknown>(path, undefined, undefined, request.signal).then(
       (data) => {
-        if (!request.signal.aborted) setResult({ key, data });
+        if (request.signal.aborted) return;
+        const parsed = parse(data);
+        setResult(
+          parsed.success
+            ? { key, data: parsed.data }
+            : { key, error: "Comments couldn’t load." },
+        );
       },
       (error) => {
         if (!request.signal.aborted)
@@ -92,7 +102,7 @@ function useCommentsRead<T>(path: string | null, refresh: string) {
       },
     );
     return () => request.abort();
-  }, [api, key, path]);
+  }, [api, key, path, parse]);
   return result?.key === key ? result : undefined;
 }
 
@@ -178,7 +188,11 @@ export function NoteComments({
       window.removeEventListener("online", refresh);
     };
   }, [cache, noteId, projectId]);
-  const index = useCommentsRead<CommentIndex>(path, `${version}:${tick}`);
+  const index = useCommentsRead(
+    path,
+    `${version}:${tick}`,
+    commentIndexSchema.safeParse,
+  );
   const group =
     index?.data?.threads.filter((t) => t.resolved === resolved) ?? [];
   const byId = new Map(group.map((t) => [t.id, t]));
@@ -201,11 +215,12 @@ export function NoteComments({
     messagePage.version === active.version
       ? messagePage.page
       : 0;
-  const messages = useCommentsRead<CommentPage>(
+  const messages = useCommentsRead(
     open && active && !newThread
       ? `${path}/${active.id}?page=${page}&version=${active.version}`
       : null,
     `${tick}`,
+    commentPageSchema.safeParse,
   );
   useEffect(() => {
     if (open && index?.data && focusAfterMutation.current) {

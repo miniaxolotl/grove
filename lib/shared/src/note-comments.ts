@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { NOTE_CONTENT_MAX } from "./limits.ts";
-import type { PassageRange } from "./comment-passages.ts";
 
 export const commentLimits = { threads: 100, messages: 100, characters: 4000 };
 export const commentPageSize = 20;
@@ -49,13 +48,26 @@ export const commentMutationSchema = z.discriminatedUnion("action", [
   z.object({ ...target, action: z.literal("delete") }).strict(),
 ]);
 export type CommentMutation = z.infer<typeof commentMutationSchema>;
-export type CommentThread = {
-  id: string;
-  version: number;
-  resolved: boolean;
-  excerpt: string;
-  range: PassageRange | null;
-};
-export type CommentIndex = { noteVersion: number; threads: CommentThread[] };
-export type CommentMessage = { id: string; body: string; root: boolean };
-export type CommentPage = { messages: CommentMessage[]; hasMore: boolean };
+const thread = z.object({
+  id: z.uuid(),
+  version,
+  resolved: z.boolean(),
+  excerpt: z.string(),
+  range: selection
+    .omit({ digest: true })
+    .refine(({ from, to }) => from < to)
+    .nullable(),
+});
+const message = z.object({ id: z.uuid(), body: z.string(), root: z.boolean() });
+export const commentIndexSchema = z.object({
+  noteVersion: version,
+  threads: z.array(thread).max(commentLimits.threads),
+});
+export const commentPageSchema = z.object({
+  messages: z.array(message).max(commentPageSize),
+  hasMore: z.boolean(),
+});
+export type CommentThread = z.infer<typeof thread>;
+export type CommentIndex = z.infer<typeof commentIndexSchema>;
+export type CommentMessage = z.infer<typeof message>;
+export type CommentPage = z.infer<typeof commentPageSchema>;

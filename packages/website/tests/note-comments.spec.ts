@@ -7,6 +7,28 @@ import type {
 } from "@lib/shared/note-comments";
 
 const base = `http://127.0.0.1:${process.env.DASHBOARD_TEST_PORT || 3101}`;
+test("a malformed comments response leaves the note readable and can be retried", async ({
+  page,
+}) => {
+  await fixture(page, [note]);
+  let data: unknown = [];
+  await page.route(`**/api/grove/memories/${note.id}/comments`, (route) =>
+    route.fulfill({ json: { success: true, data } }),
+  );
+  await page.goto(`${base}/app/memories/${note.id}`);
+  await expect(page.locator(".editor-preview")).toContainText(
+    "Review preferences",
+  );
+  await page.getByRole("button", { name: "Comments", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Comments" });
+  await expect(dialog.getByRole("alert")).toContainText(
+    "Comments couldn’t load.",
+  );
+  data = { noteVersion: note.version, threads: [] };
+  await dialog.getByRole("button", { name: "Retry comments" }).click();
+  await expect(dialog.getByText("No open comments")).toBeVisible();
+});
+
 for (const width of [1440, 390, 320]) {
   test(`passage review and unfinished replies at ${width}px`, async ({
     page,
