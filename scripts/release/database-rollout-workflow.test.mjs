@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-test("protected exact-source migrations precede publication with owner credentials scoped to one step", () => {
+test("protected exact-source migrations precede publication with owner credentials scoped to readiness and migration steps", () => {
   const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
   assert.match(
     workflow,
@@ -33,7 +33,7 @@ test("protected exact-source migrations precede publication with owner credentia
   assert.match(publish, /needs: \[candidate, migrate\]/);
   assert.equal(
     (workflow.match(/secrets.GROVE_MIGRATION_DATABASE_URL/g) ?? []).length,
-    1,
+    2,
   );
   assert.doesNotMatch(
     migrate,

@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 
-// Reviewed for old/new API and worker overlap. Everything else defaults to the
-// operator procedure: names alone must never opt future migrations into rollout.
+// Optional early lock hints for busy historical upgrades, not an admission list.
+// Registered transactional migrations run even without a hint; PostgreSQL takes
+// their DDL locks under the same bounded timeout and whole-transaction retry.
 // Existing relations only; new tables are private to the pending transaction.
 // Include FK parents and trigger/index targets, not just ALTER TABLE targets.
-const online = new Map([
+const lockHints = new Map([
   [
     "20261127_049_note_capacity",
     {
@@ -39,11 +40,7 @@ const online = new Map([
 export function migrationLocks(pending) {
   const locks = new Map();
   for (const name of pending) {
-    assert(
-      online.has(name),
-      "Migration locks require online compatibility review",
-    );
-    for (const [table, mode] of Object.entries(online.get(name))) {
+    for (const [table, mode] of Object.entries(lockHints.get(name) ?? {})) {
       if (!locks.has(table) || mode === "ACCESS EXCLUSIVE")
         locks.set(table, mode);
     }
@@ -69,10 +66,6 @@ export function migrationPlan(registry, history) {
     "Retained migration history must be an exact registry prefix; do not rewrite or skip history",
   );
   const pending = registry.slice(history.length);
-  assert(
-    pending.every((migration) => online.has(migration.name)),
-    "Pending migrations need online compatibility review or the manual owner procedure",
-  );
   assert(
     pending.every((migration) => migration.config?.transaction !== false),
     "Automatic migrations must support transactional execution",

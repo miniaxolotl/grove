@@ -119,7 +119,7 @@ providers/dimensions never silently fall back. See [models](models.md).
    required. Rerun the original failed Source Release attempt to resume preparation;
    it reuses the same tag/ref/PR. Automatic admission uses the successful source
    workflow identity, not a selection artifact with an expiry date.
-3. Deploy automatically applies reviewed online-compatible pending migrations from
+3. Deploy automatically applies registered transactional pending migrations from
    the admitted source before publication, using a separate migration-owner secret.
    No backup/restore evidence is required by that stage. Before an incompatible
    rollout, follow the manual [schema procedure](operations/schema.md):
@@ -163,8 +163,10 @@ providers/dimensions never silently fall back. See [models](models.md).
 
 Configure `GROVE_MIGRATION_DATABASE_URL` as a protected production environment
 secret for the owner login, on the same database as both runtime URLs. Only the
-`migrate` job's migration step receives it. Missing/mismatched credentials, changed
-history, unsafe pending migrations or retained locks stop the release. See
+early read-only migration readiness step and the `migrate` job's migration step
+receive it. Missing/mismatched credentials, changed history, nontransactional
+pending migrations or retained locks stop the release. New registered transactional
+migrations require no separate name allowlist. See
 [automatic migration rollout](operations/schema.md#automatic-production-rollout)
 for compatibility policy, transaction bounds and recovery. This stage never runs
 on development or pull requests, and never migrates with runtime credentials.

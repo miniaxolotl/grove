@@ -39,10 +39,10 @@ test("reviewed pending migrations declare all existing DDL and foreign-key lock 
     { table: "memory_revisions", mode: "SHARE ROW EXCLUSIVE" },
   ]);
   assert.deepEqual(migrationLocks([names[5]]), []);
-  assert.throws(() => migrationLocks(["unreviewed"]), /review/);
+  assert.deepEqual(migrationLocks(["20261205_062_future_feature"]), []);
 });
 
-test("only an exact retained history prefix and reviewed online-compatible pending migrations are automated", () => {
+test("registered transactional migrations run without a second name allowlist, but history remains exact", () => {
   assert.deepEqual(migrationPlan(registry, names.slice(0, 2)), {
     applied: names.slice(0, 2),
     pending: names.slice(2),
@@ -59,9 +59,10 @@ test("only an exact retained history prefix and reviewed online-compatible pendi
   ]) {
     assert.throws(() => migrationPlan(registry, history), /history|baseline/i);
   }
-  assert.throws(
-    () => migrationPlan([...registry, { name: "20261128_053_unknown" }], names),
-    /review|manual/i,
+  const future = "20261205_062_future_feature";
+  assert.deepEqual(
+    migrationPlan([...registry, { name: future }], names).pending,
+    [future],
   );
   assert.throws(
     () => migrationPlan([registry[0], registry[0]], []),
