@@ -70,7 +70,12 @@ export async function reconcileRestore(authority: Knex, restored: Knex) {
       string,
       { id: string; accountId: string; deletedAt: Date }[]
     >();
-    for (const table of ["projects", "connections"])
+    for (const table of [
+      "projects",
+      "connections",
+      "note_comment_threads",
+      "note_comment_messages",
+    ])
       tombstones.set(
         table,
         await source(table)

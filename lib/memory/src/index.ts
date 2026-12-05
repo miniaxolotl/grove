@@ -604,6 +604,7 @@ export class MemoryService {
           );
         throw error;
       });
+    await remapCommentThreads(trx, row);
     await trx("memory_embeddings").where({ memoryId: row.id }).delete();
     await this.changed(trx, row.accountId);
     await this.queue(trx, row);
@@ -1311,6 +1312,33 @@ export class MemoryService {
       const row = await this.query(trx, grant).findById(id);
       if (!row) throw missing();
       return this.present(trx, row);
+    });
+  }
+  async comments(principal: Principal, id: string) {
+    if (principal.type !== "session") throw forbidden();
+    return this.access(principal, "memory:read", async ({ trx }) =>
+      commentIndex(trx, id, (await commentNote(trx, id, false)).version),
+    );
+  }
+  async commentMessages(principal: Principal, id: string, threadId: string) {
+    if (principal.type !== "session") throw forbidden();
+    return this.access(principal, "memory:read", async ({ trx }) => {
+      await commentNote(trx, id, false);
+      return commentMessages(trx, id, threadId);
+    });
+  }
+  async changeComment(principal: Principal, id: string, raw: unknown) {
+    if (principal.type !== "session") throw forbidden();
+    const input = commentMutationSchema.parse(raw);
+    return this.access(principal, "memory:write", async ({ trx, account }) => {
+      const note = await commentNote(trx, id, true);
+      return this.operation(
+        trx,
+        account.id,
+        input.operationId,
+        { comment: id, input },
+        () => writeComment(trx, note, input),
+      );
     });
   }
   async linkedSections(principal: Principal, id: string, headingId?: string) {
@@ -3529,3 +3557,11 @@ export {
   generationRoutingManifestKey,
   generationRoutingCredentialKey,
 } from "./routed-generation.ts";
+import {
+  commentIndex,
+  commentMessages,
+  commentNote,
+  remapCommentThreads,
+  writeComment,
+} from "./note-comments.ts";
+import { commentMutationSchema } from "@lib/shared/note-comments";

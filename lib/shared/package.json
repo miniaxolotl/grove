@@ -24,6 +24,7 @@
     "./note-headings": "./src/note-headings.ts",
     "./linked-sections": "./src/linked-sections.ts",
     "./comment-passages": "./src/comment-passages.ts",
+    "./note-comments": "./src/note-comments.ts",
     "./web-capture": "./src/web-capture.ts",
     "./files": "./src/files.ts",
     "./conversation-documents": "./src/conversation-documents.ts",
