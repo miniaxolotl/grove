@@ -1,5 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import type { Memory } from "@lib/shared/contracts";
+import AxeBuilder from "@axe-core/playwright";
+import { writingHistoryKey } from "./fixtures/writing-shortcut";
 import { fixture } from "./fixtures/workspace-fixture";
 
 const base = `http://127.0.0.1:${process.env.DASHBOARD_TEST_PORT || 3101}`;
@@ -176,9 +178,7 @@ for (const width of [1440, 390, 320]) {
       await page.keyboard.press("Escape");
       await expect(review).toBeFocused();
       await editor.focus();
-      await page.keyboard.press(
-        process.platform === "darwin" ? "Meta+z" : "Control+z",
-      );
+      await page.keyboard.press(await writingHistoryKey(page));
       await expect(editor).toHaveText(source.replaceAll("\n", ""));
 
       // A fresh edit contributes new results without losing feedback in the
@@ -204,9 +204,7 @@ for (const width of [1440, 390, 320]) {
       await expect(editor).toContainText("the newest note.");
       await page.keyboard.press("Escape");
       await editor.focus();
-      await page.keyboard.press(
-        process.platform === "darwin" ? "Meta+z" : "Control+z",
-      );
+      await page.keyboard.press(await writingHistoryKey(page));
       await expect(editor).toHaveText(
         `${source.replaceAll("\n", "")}This is teh newest note.`,
       );
@@ -401,9 +399,7 @@ test("similar corrections protect Markdown code and link destinations", async ({
     .replace("[teh notebook]", "[the notebook]");
   await expect(editor).toHaveText(corrected.replaceAll("\n", ""));
   await editor.focus();
-  await page.keyboard.press(
-    process.platform === "darwin" ? "Meta+z" : "Control+z",
-  );
+  await page.keyboard.press(await writingHistoryKey(page));
   await expect(editor).toHaveText(source.replaceAll("\n", ""));
 });
 
@@ -465,9 +461,72 @@ test("superseding a check during worker startup keeps the next check usable", as
   expect(requests).toBe(1);
 });
 
-for (const width of [1440, 390]) {
+for (const width of [1440, 390, 320]) {
   test.describe(`webapp writing at ${width}px`, () => {
-    test.use({ viewport: { width, height: 900 }, hasTouch: width < 600 });
+    test.use({
+      viewport: { width, height: width === 320 ? 480 : 900 },
+      hasTouch: width < 600,
+    });
+    test("quick correction keeps one primary fix, scrollable options and a single review handoff", async ({
+      page,
+    }, info) => {
+      await openDraft(page, "This is teh notebook. This is a apple.");
+      const typo = page.locator(".grove-writing-spelling").first();
+      await expect(typo).toBeVisible();
+      await typo.click();
+      const card = page.locator(".grove-writing-card");
+      await expect(card).toBeVisible();
+      await expect(
+        card.getByText("Possible spelling mistake.", { exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        card.locator(".grove-writing-replacements > button"),
+      ).toHaveCount(1);
+      await expect(card.locator(".grove-writing-excerpt")).toContainText("teh");
+      const options = card.locator("summary");
+      await options.click();
+      await expect(
+        card.getByRole("button", { name: "Add word “teh”", exact: true }),
+      ).toBeVisible();
+      await card.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
+      await expect(card).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(card).toBeVisible();
+      await expect(options).toBeFocused();
+      await expect(card.locator("details")).not.toHaveAttribute("open", "");
+      await page.screenshot({
+        path: info.outputPath(`quick-card-${width}.png`),
+      });
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include(".grove-writing-card")
+            .analyze()
+        ).violations,
+      ).toEqual([]);
+      const source = await typo.boundingBox();
+      const popup = await card.boundingBox();
+      expect(popup!.x).toBeGreaterThanOrEqual(0);
+      expect(popup!.x + popup!.width).toBeLessThanOrEqual(width);
+      expect(
+        popup!.y + popup!.height <= source!.y ||
+          popup!.y >= source!.y + source!.height,
+      ).toBe(true);
+      await card
+        .getByRole("button", { name: "All issues", exact: true })
+        .click();
+      await expect(card).toHaveCount(0);
+      await expect(
+        page.getByRole("dialog", { name: "Writing suggestions", exact: true }),
+      ).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(
+        page.getByRole("textbox", { name: "What should stay with you?" }),
+      ).toBeFocused();
+    });
+
     test("local proofing underlines, cards and one-click apply with undo", async ({
       page,
     }, info) => {
@@ -505,9 +564,7 @@ for (const width of [1440, 390]) {
       await card.locator(".grove-writing-replacement").first().click();
       expect(await editor.textContent()).not.toBe(before);
       expect(replacement?.trim().length).toBeGreaterThan(0);
-      await page.keyboard.press(
-        process.platform === "darwin" ? "Meta+z" : "Control+z",
-      );
+      await page.keyboard.press(await writingHistoryKey(page));
       // Native undo restores the exact original text.
       await expect(editor).toContainText("teh", { timeout: 5000 });
       // Dismissal returns focus to the editor for uninterrupted writing.

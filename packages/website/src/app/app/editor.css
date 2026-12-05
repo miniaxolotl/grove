@@ -875,7 +875,7 @@
 .grove-writing-grammar {
   text-decoration-line: underline;
   text-decoration-style: dotted;
-  text-decoration-color: #32684b;
+  text-decoration-color: #805000;
   text-underline-offset: 3px;
 }
 .editor-writing {
@@ -896,18 +896,36 @@ button.grove-writing-status:hover {
   text-decoration: underline;
 }
 .grove-writing-card {
+  visibility: hidden;
   position: fixed;
   z-index: 60;
   width: min(340px, calc(100vw - 24px));
   max-height: min(420px, calc(100dvh - 24px));
   overflow: auto;
+  overscroll-behavior: contain;
   padding: 14px;
-  border: 1px solid var(--color-border, #d6dfd3);
-  border-radius: 20px;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  color: var(--color-forest);
   background: var(--color-surface, #fff);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.12);
+  box-shadow: 0 4px 16px rgb(21 37 27 / 0.12);
+  font-family: var(--font-interface);
   font-size: 14px;
   line-height: 1.5;
+}
+.grove-writing-card :is(button, summary):focus-visible {
+  outline: 2px solid var(--color-leaf);
+  outline-offset: 2px;
+}
+.grove-writing-card header strong {
+  font-size: 13px;
+  font-weight: 600;
+}
+.grove-writing-card[data-writing-kind="spelling"] header strong {
+  color: #b42318;
+}
+.grove-writing-card[data-writing-kind="grammar"] header strong {
+  color: #805000;
 }
 .grove-writing-card header {
   display: flex;
@@ -925,19 +943,87 @@ button.grove-writing-status:hover {
   margin-bottom: 8px;
 }
 .grove-writing-replacement {
-  background: #e6eee3;
+  background: var(--color-sage);
+  color: var(--color-forest);
   border: 0;
-  border-radius: 12px;
+  border-radius: 5px;
   padding: 8px 12px;
   min-height: 40px;
   cursor: pointer;
   overflow-wrap: anywhere;
 }
+.grove-writing-card .grove-writing-replacements {
+  display: grid;
+}
+.grove-writing-card .grove-writing-replacement {
+  text-align: start;
+  white-space: pre-wrap;
+  font-weight: 500;
+  unicode-bidi: isolate;
+}
+.grove-writing-replacement:hover {
+  background: color-mix(in srgb, var(--color-forest) 10%, var(--color-sage));
+}
+.grove-writing-card .grove-writing-excerpt {
+  color: var(--color-forest);
+  overflow-wrap: anywhere;
+}
+.grove-writing-card .grove-writing-excerpt mark {
+  color: inherit;
+  background: transparent;
+  text-decoration: underline wavy #b42318;
+  unicode-bidi: isolate;
+}
+.grove-writing-card[data-writing-kind="grammar"] .grove-writing-excerpt mark {
+  text-decoration: underline dotted #805000;
+}
+.grove-writing-card .grove-writing-explanation {
+  color: var(--color-muted);
+  font-size: 13px;
+}
+.grove-writing-card .grove-writing-actions {
+  gap: 4px;
+  font-size: 13px;
+}
+.grove-writing-card .grove-writing-actions button {
+  padding-inline: 10px;
+}
+.grove-writing-options summary {
+  cursor: pointer;
+  padding: 8px 10px;
+  min-height: 40px;
+  list-style: none;
+  border-radius: 5px;
+}
+.grove-writing-options summary::after {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: rotate(45deg);
+  margin-inline-start: 8px;
+  vertical-align: 2px;
+}
+.grove-writing-options[open] {
+  flex-basis: 100%;
+}
+.grove-writing-options[open] summary::after {
+  transform: rotate(225deg);
+  vertical-align: 0;
+}
+.grove-writing-options > button {
+  display: block;
+  width: 100%;
+  margin-block: 4px;
+  text-align: start;
+}
 .grove-writing-original {
   overflow-wrap: anywhere;
   background: #f0f5ed;
   padding: 12px;
-  border-radius: 12px;
+  border-radius: 5px;
 }
 .grove-writing-actions {
   display: flex;
@@ -950,7 +1036,7 @@ button.grove-writing-status:hover {
   background: none;
   padding: 8px 12px;
   min-height: 40px;
-  border-radius: 12px;
+  border-radius: 5px;
   cursor: pointer;
 }
 .grove-writing-close {
@@ -959,6 +1045,24 @@ button.grove-writing-status:hover {
   font-size: 18px;
   cursor: pointer;
   padding: 4px 8px;
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: 5px;
+}
+.grove-writing-card
+  :is(.grove-writing-actions button, summary, .grove-writing-close):hover {
+  background: var(--color-sage);
+}
+.grove-writing-active {
+  background: var(--color-sage);
+}
+@media (any-pointer: coarse) {
+  .grove-writing-card :is(button, summary) {
+    min-height: 44px;
+  }
+  .grove-writing-card .grove-writing-close {
+    min-width: 44px;
+  }
 }
 .grove-writing-notice {
   color: var(--color-muted);

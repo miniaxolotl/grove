@@ -134,6 +134,26 @@ try:
     script('const note=document.querySelector("textarea"); note.focus();note.value="This is a sentnce. This is a apple.";note.dispatchEvent(new Event("input",{bubbles:true}));')
     wait_for('document.querySelector("div[data-grove-writing-ui]")?.shadowRoot.querySelector("mark.spelling")?.textContent === "sentnce"')
     assert script('return document.querySelector("div[data-grove-writing-ui]").shadowRoot.querySelector("mark.grammar").textContent;') == 'a'
+    # Use native clicks: popup controls intentionally reject scripted gestures.
+    shadow = 'document.querySelector("div[data-grove-writing-ui]").shadowRoot'
+    click_current('return ' + shadow + '.querySelector(".badge");')
+    wait_for('!' + shadow + '.querySelector(".card").hidden')
+    click_current('return ' + shadow + '.querySelector(\'.issue-label[data-original="sentnce"]\');')
+    wait_for(shadow + '.querySelector(".review-title").textContent==="Spelling"')
+    assert script('return getComputedStyle(' + shadow + '.querySelector(".card")).position;') == 'fixed'
+    click_current('return ' + shadow + '.querySelector("summary");')
+    assert script('return ' + shadow + '.querySelector("details").open;') is True
+    click_current('return ' + shadow + '.querySelector(".replacement");')
+    assert script('return document.querySelector("textarea").value;') == 'This is a sentence. This is a apple.'
+    call("WebDriver:PerformActions", {"actions": [{
+        "type": "key", "id": "history", "actions": [
+            {"type": "keyDown", "value": "\ue009"},
+            {"type": "keyDown", "value": "z"},
+            {"type": "keyUp", "value": "z"},
+            {"type": "keyUp", "value": "\ue009"},
+        ],
+    }]})
+    assert script('return document.querySelector("textarea").value;') == 'This is a sentnce. This is a apple.'
     call("Marionette:SetContext", {"value": "chrome"})
     script("Services.io.offline = false;")
     call("Marionette:SetContext", {"value": "content"})
@@ -247,12 +267,26 @@ try:
         script('document.querySelector("[data-nav=capture]").click();const note=document.getElementById("note");note.focus();note.value=' + json.dumps(text) + ';note.dispatchEvent(new Event("input",{bubbles:true}));')
         original = "coluor" if language == "en" else "ordinnateur" if language == "fr" else "Straße" if locale == "de-CH" else "Computter"
         wait_for('Array.from(document.querySelectorAll("[data-grove-writing-ui]")).some(host=>Array.from(host.shadowRoot?.querySelectorAll("mark.spelling")??[]).some(mark=>mark.textContent===' + json.dumps(original) + '))')
-        element = call("WebDriver:FindElement", {"using": "css selector", "value": "#writing-review"})
-        call("WebDriver:ElementClick", {"id": element["value"]["element-6066-11e4-a52e-4f735466cecf"]})
-        wait_for('Array.from(document.querySelectorAll("[data-grove-writing-ui]")).some(host=>Array.from(host.shadowRoot?.querySelectorAll(".issue-label")??[]).some(label=>label.dataset.original===' + json.dumps(original) + '))')
-        click_current('for(const host of document.querySelectorAll("[data-grove-writing-ui]")){const row=Array.from(host.shadowRoot?.querySelectorAll(".issue-label")??[]).find(label=>label.dataset.original===' + json.dumps(original) + ');if(row)return row;}')
-        wait_for('Array.from(document.querySelectorAll("[data-grove-writing-ui]")).some(host=>host.shadowRoot?.textContent.includes(' + json.dumps(expected) + '))')
-    print("PASS Firefox", session["capabilities"]["browserVersion"], "temporary install, 13 offline regional spelling choices, separate enhanced consent, bounded manual paragraph, native sidebar, capture/search/reader (synthetic HTTP/auth)")
+        # After opening the native sidebar, scrolling to the toolbar button can
+        # hide the source. Enter from the visible editor instead, with native keys.
+        script('const note=document.getElementById("note");note.focus();note.setSelectionRange(0,0);note.scrollIntoView({block:"center"});')
+        call("WebDriver:PerformActions", {"actions": [{
+            "type": "key", "id": "writing-review", "actions": [
+                {"type": "keyDown", "value": "\ue00a"},
+                {"type": "keyDown", "value": "\ue007"},
+                {"type": "keyUp", "value": "\ue007"},
+                {"type": "keyUp", "value": "\ue00a"},
+            ],
+        }]})
+        wait_for('Array.from(document.querySelectorAll("[data-grove-writing-ui]")).some(host=>host.shadowRoot?.querySelector(".card")?.hidden===false&&host.shadowRoot.activeElement?.dataset.original===' + json.dumps(original) + ')')
+        call("WebDriver:PerformActions", {"actions": [{
+            "type": "key", "id": "choose-issue", "actions": [
+                {"type": "keyDown", "value": "\ue007"},
+                {"type": "keyUp", "value": "\ue007"},
+            ],
+        }]})
+        wait_for('Array.from(document.querySelectorAll("[data-grove-writing-ui]")).some(host=>host.shadowRoot?.querySelector(".card")?.hidden===false&&Array.from(host.shadowRoot.querySelectorAll(".replacement")).some(button=>button.textContent===' + json.dumps(expected) + '))')
+    print("PASS Firefox", session["capabilities"]["browserVersion"], "temporary install, local correction/Options/native Undo, 13 offline regional spelling choices, separate enhanced consent, bounded manual paragraph, native sidebar, capture/search/reader (synthetic HTTP/auth)")
     call("Marionette:Quit", {"flags": ["eAttemptQuit"]})
 finally:
     try:

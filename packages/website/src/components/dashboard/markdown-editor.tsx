@@ -73,7 +73,7 @@ import { useWorkspaceCommands } from "./workspace-commands";
 import { workspaceCommand } from "@/lib/workspace-commands";
 import { NoteContextMenu } from "./note-context-menu";
 import { NOTE_CONTENT_MAX } from "@lib/shared/limits";
-import { writingField } from "@/lib/writing/proofing";
+import { writingField, writingActiveField } from "@/lib/writing/proofing";
 import {
   useWritingProofing,
   WritingIssueCard,
@@ -450,7 +450,7 @@ export function MarkdownEditor({
         syntaxHighlighting(highlighting),
         compartments.current.mode.of(liveMarkdown),
         compartments.current.editable.of([]),
-        compartments.current.writing.of(writingField),
+        compartments.current.writing.of([writingField, writingActiveField]),
         editorPlaceholder(initial.current.placeholder ?? "Start writing…"),
         EditorView.contentAttributes.of({
           id,
@@ -1182,7 +1182,7 @@ export function MarkdownEditor({
           </span>
         </div>
       </div>
-      {proofing.selected && proofingView && (
+      {proofing.selected && proofingView && !proofing.listOpen && (
         <WritingIssueCard
           view={proofingView}
           issue={proofing.selected}
@@ -1192,8 +1192,11 @@ export function MarkdownEditor({
             proofing.applyReplacement(proofing.selected!, replacement)
           }
           onIgnore={() =>
-            proofing.selected && proofing.ignoreIssue(proofing.selected)
+            proofing.selected &&
+            proofing.ignoreIssue(proofing.selected) &&
+            proofingView.focus()
           }
+          wordPending={proofing.wordPending}
           onAddWord={() =>
             proofing.selected && proofing.addWord(proofing.selected.original)
           }
@@ -1201,7 +1204,11 @@ export function MarkdownEditor({
             proofing.selectIssue(null);
             if (restore) proofingView?.focus();
           }}
-          onAllIssues={() => proofing.setListOpen(true)}
+          onAllIssues={() => {
+            proofingView.focus();
+            proofing.selectIssue(null);
+            proofing.setListOpen(true);
+          }}
         />
       )}
       {proofing.listOpen && (
