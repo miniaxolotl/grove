@@ -82,6 +82,7 @@ export function useEnhancedConsent(eligible = true) {
           "Content-Type": "application/json",
           "X-Grove-Proofing-Session": sessionId!,
           "X-Grove-Telemetry": "off",
+          ...(path === "check" && { "X-Grove-Writing-Explanations": "1" }),
           ...(mode && { "X-Grove-Proofing-Mode": mode }),
         },
         body: body === undefined ? undefined : JSON.stringify(body),

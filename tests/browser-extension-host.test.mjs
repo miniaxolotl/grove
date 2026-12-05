@@ -1801,15 +1801,41 @@ for (const target of targets)
         ["Opposite words", "dim"],
       ]) {
         await page.locator("#note").fill("A bright idea.");
-        await page.locator("#note").evaluate((element) => {
-          element.focus();
-          element.setSelectionRange(2, 8);
-        });
-        await page.getByRole("button", { name: "Use AI", exact: true }).click();
+        const note = page.locator("#note");
+        if (label === "Synonyms") {
+          const position = await note.evaluate((element) => {
+            const style = globalThis.getComputedStyle(element);
+            const context = document.createElement("canvas").getContext("2d");
+            context.font = style.font;
+            return {
+              x:
+                parseFloat(style.paddingLeft) +
+                context.measureText("A bri").width,
+              y: parseFloat(style.paddingTop) + parseFloat(style.fontSize) / 2,
+            };
+          });
+          const requests = await worker.evaluate(
+            () => globalThis.fixtureWritingInputs.length,
+          );
+          await note.dblclick({ position });
+          await page.getByRole("menu", { name: "Writing tools" }).waitFor();
+          assert.equal(
+            await worker.evaluate(() => globalThis.fixtureWritingInputs.length),
+            requests,
+          );
+        } else {
+          await note.evaluate((element) => {
+            element.focus();
+            element.setSelectionRange(2, 8);
+          });
+          await page
+            .getByRole("button", { name: "Use AI", exact: true })
+            .click();
+        }
         const wordMenu = page.getByRole("menu", { name: "Writing tools" });
         assert.equal(
           await wordMenu.getByRole("menuitem").count(),
-          4,
+          label === "Synonyms" ? 2 : 4,
           "word choices stay compact instead of adding a larger command menu",
         );
         if (label === "Synonyms" && process.env.EXTENSION_SCREENSHOTS)

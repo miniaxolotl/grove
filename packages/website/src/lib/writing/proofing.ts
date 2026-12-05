@@ -34,15 +34,6 @@ export const writingActiveField = StateField.define({
   provide: (field) => EditorView.decorations.from(field),
 });
 
-const spellingMark = Decoration.mark({
-  class: "grove-writing-spelling",
-  attributes: { "data-grove-writing": "spelling" },
-});
-const grammarMark = Decoration.mark({
-  class: "grove-writing-grammar",
-  attributes: { "data-grove-writing": "grammar" },
-});
-
 function buildDecorations(issues: WritingIssue[]) {
   const builder = new RangeSetBuilder<ReturnType<typeof Decoration.mark>>();
   for (const issue of [...issues].sort(
@@ -55,10 +46,14 @@ function buildDecorations(issues: WritingIssue[]) {
       issue.to <= issue.from
     )
       continue;
+    const kind = issue.rule === "spelling" ? "spelling" : "grammar";
     builder.add(
       issue.from,
       issue.to,
-      issue.rule === "spelling" ? spellingMark : grammarMark,
+      Decoration.mark({
+        class: `grove-writing-${kind}`,
+        attributes: { "data-grove-writing": kind, "data-writing-id": issue.id },
+      }),
     );
   }
   return builder.finish();

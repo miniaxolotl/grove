@@ -7,6 +7,7 @@ import { importSuggestionCommands } from "./import-suggestion-migration.ts";
 import { conversationCommands } from "./conversation-command-migration.ts";
 import { askCommands } from "./ask-command-migration.ts";
 import { askEffort } from "./ask-effort-migration.ts";
+import { webWordChoices } from "./web-word-choices-migration.ts";
 import { browserProofing } from "./browser-proofing-migration.ts";
 import { lifecycleReconciliation } from "./lifecycle-migration.ts";
 import { noteCapacity } from "./note-capacity-migration.ts";
@@ -323,6 +324,7 @@ export const migrations = [
   conversationCommands,
   askCommands,
   askEffort,
+  webWordChoices,
 ];
 
 export const migrationSource: Knex.MigrationSource<

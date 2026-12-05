@@ -13,6 +13,8 @@ import {
 } from "@lib/shared/writing-assistance";
 import { editorMetadata } from "./editor.ts";
 import { eligibleEditor, type WritingSettings } from "./core.ts";
+import { projectWritingText } from "@lib/shared/writing-settings";
+import { resolveWritingLocale } from "@lib/shared/writing-locales";
 import { copyText, copyWritingChoice } from "./clipboard.ts";
 import { GroveError } from "@lib/shared/contracts";
 import { PROOFING_CONTENT_MAX } from "@lib/shared/limits";
@@ -61,6 +63,7 @@ export class WritingToolsController {
   private pollingEpoch: number | undefined;
   private generating = false;
   private composing = false;
+  private wordMenu = false;
   private sessionId = crypto.randomUUID();
   private availability: WritingAvailability | undefined;
   constructor(
@@ -367,13 +370,37 @@ export class WritingToolsController {
     );
     this.card.append(header);
   }
+  openSelectedWord() {
+    if (
+      !this.allowed() ||
+      document.activeElement !== this.editor ||
+      this.editor.selectionStart === this.editor.selectionEnd ||
+      resolveWritingLocale(this.settings().locale)?.language !== "en"
+    )
+      return;
+    this.update();
+    if (
+      !this.trigger.hidden &&
+      this.selection &&
+      isWritingWord(this.selection.original) &&
+      !projectWritingText(this.snapshot).protectedSpans.some(
+        (span) =>
+          this.selection!.from < span.to && this.selection!.to > span.from,
+      )
+    ) {
+      this.wordMenu = true;
+      this.menu();
+    }
+  }
   menu() {
     if (!this.current()) return;
     this.closeOther();
     this.trigger.hidden = true;
     this.card.replaceChildren();
     this.header(
-      isWritingWord(this.selection!.original) ? "Word choices" : "Rewrite",
+      isWritingWord(this.selection!.original)
+        ? this.selection!.original
+        : "Rewrite",
     );
     const availability =
       this.availability ?? this.transport.availability() ?? unavailableWriting;
@@ -383,9 +410,11 @@ export class WritingToolsController {
     menu.setAttribute("aria-label", "Writing tools");
     const word = isWritingWord(this.selection!.original);
     const visibleTools = writingTools.filter((tool) =>
-      word
-        ? ["synonyms", "antonyms", "rewrite", "humanize"].includes(tool.id)
-        : !["synonyms", "antonyms"].includes(tool.id),
+      this.wordMenu
+        ? tool.id === "synonyms" || tool.id === "antonyms"
+        : word
+          ? ["synonyms", "antonyms", "rewrite", "humanize"].includes(tool.id)
+          : !["synonyms", "antonyms"].includes(tool.id),
     );
     if (word)
       visibleTools.sort(
@@ -769,6 +798,7 @@ export class WritingToolsController {
   }
   close(focus = true) {
     const open = !this.card.hidden;
+    this.wordMenu = false;
     this.card.hidden = true;
     this.stopWork();
     if (focus && open && this.allowed() && this.selection) {

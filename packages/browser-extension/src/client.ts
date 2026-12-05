@@ -90,7 +90,7 @@ export class ExtensionClient {
     signal: AbortSignal,
   ) {
     return proofingResultSchema.parse(
-      await this.api.request("/v1/browser/proofing/check", {
+      await this.api.request("/v1/browser/proofing/check?explanations=1", {
         body: { site, mode, ...input },
         signal,
       }),

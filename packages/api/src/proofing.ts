@@ -73,11 +73,21 @@ export function proofingEndpoint(origin?: string) {
   }
 }
 
+const enhancedExplanations = new Map<
+  string,
+  ProofingResult["issues"][number]["message"]
+>([
+  ["BETWEEN_YOU_AND_I", "objectPronoun"],
+  ["ITS_TO_IT_S", "itsContraction"],
+  ["FEWER_LESS", "countableFewer"],
+]);
+
 export function languageTool(origin?: string) {
   const endpoint = proofingEndpoint(origin);
   return async (
     input: ProofingCheck,
     signal: AbortSignal,
+    specificExplanations = false,
   ): Promise<ProofingResult> => {
     signal.throwIfAborted();
     const profile = enhancedWritingProfile(input.locale);
@@ -166,7 +176,9 @@ export function languageTool(origin?: string) {
         result.issues.push({
           id: `${rule}:${from}:${to}`,
           rule,
-          message: rule,
+          message: specificExplanations
+            ? (enhancedExplanations.get(match.rule.id) ?? rule)
+            : rule,
           from,
           to,
           original,

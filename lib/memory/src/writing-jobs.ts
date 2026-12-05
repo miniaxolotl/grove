@@ -31,7 +31,9 @@ import { checkpointTask, TaskError, type TaskHandler } from "./task-runner.ts";
 type Row = {
   accountId: string;
   id: string;
-  connectionId: string;
+  connectionId: string | null;
+  webSessionId: string | null;
+  webSessionExpiresAt: Date | null;
   sessionId: string;
   tool: WritingRequest["tool"];
   fingerprint: string;
@@ -156,15 +158,27 @@ async function valid(
       adminSuspended: false,
     })
     .first();
-  const connection = await trx("connections")
-    .where({ id: row.connectionId, writingEnabled: true })
-    .whereNull("revokedAt")
-    .where((q) =>
-      q.whereNull("expiresAt").orWhere("expiresAt", ">", trx.fn.now()),
-    )
-    .first();
+  const connection =
+    row.connectionId === null
+      ? !!row.webSessionId &&
+        !!row.webSessionExpiresAt &&
+        new Date(row.webSessionExpiresAt).getTime() > Date.now() &&
+        (row.tool === "synonyms" || row.tool === "antonyms") &&
+        !(
+          await trx.raw("SELECT grove_session_revoked(?) AS revoked", [
+            row.webSessionId,
+          ])
+        ).rows[0].revoked
+      : await trx("connections")
+          .where({ id: row.connectionId, writingEnabled: true })
+          .whereNull("revokedAt")
+          .where((q) =>
+            q.whereNull("expiresAt").orWhere("expiresAt", ">", trx.fn.now()),
+          )
+          .first();
   const consent = await trx("writing_consents")
     .where({
+      accountId: row.accountId,
       connectionId: row.connectionId,
       accepted: true,
       version: row.consentVersion,
@@ -190,7 +204,24 @@ export class WritingTools {
     private service: MemoryService,
     private key?: string,
     private providerNotice?: string,
+    private surface: "extension" | "web-word-choices" = "extension",
   ) {}
+  private connection(principal: Principal) {
+    if (
+      this.surface === "extension" &&
+      principal.type === "oauth" &&
+      principal.connectionId
+    )
+      return principal.connectionId;
+    if (
+      this.surface === "web-word-choices" &&
+      principal.type === "session" &&
+      principal.sessionId &&
+      (principal.sessionExpiresAt ?? 0) > Date.now()
+    )
+      return null;
+    throw permission();
+  }
   private configured() {
     return (
       !!this.key &&
@@ -200,11 +231,10 @@ export class WritingTools {
     );
   }
   private async authorized(trx: Knex.Transaction, principal: Principal) {
-    if (principal.type !== "oauth" || !principal.connectionId)
-      throw permission();
-    const connection = await trx("connections")
-      .where({ id: principal.connectionId, writingEnabled: true })
-      .first();
+    const id = this.connection(principal);
+    const connection =
+      id === null ||
+      (await trx("connections").where({ id, writingEnabled: true }).first());
     const account = await trx("accounts")
       .where({ id: principal.accountId, sentenceRewritesEnabled: true })
       .first();
@@ -213,12 +243,16 @@ export class WritingTools {
   }
   async describe(principal: Principal): Promise<WritingAvailability> {
     return this.service.access(principal, "self", async ({ trx }) => {
+      const web =
+        this.surface === "web-word-choices" &&
+        this.connection(principal) === null;
       const grant =
-        principal.type === "oauth" && principal.connectionId
+        web ||
+        (principal.type === "oauth" && principal.connectionId
           ? await trx("connections")
               .where({ id: principal.connectionId, writingEnabled: true })
               .first()
-          : undefined;
+          : undefined);
       const account = await trx("accounts")
         .where({ id: principal.accountId, sentenceRewritesEnabled: true })
         .first();
@@ -226,7 +260,8 @@ export class WritingTools {
       const consent = grant
         ? await trx("writing_consents")
             .where({
-              connectionId: grant.id,
+              accountId: principal.accountId,
+              connectionId: web ? null : principal.connectionId,
               accepted: true,
               policy,
               profile: this.service.providers.generation?.profile ?? "",
@@ -249,24 +284,23 @@ export class WritingTools {
     if (input.accepted && input.policy !== consentPolicy(this.providerNotice))
       throw changed();
     await this.service.access(principal, "self", async ({ trx }) => {
+      const connectionId = this.connection(principal);
       if (input.accepted) {
         await this.authorized(trx, principal);
         if (!this.configured()) throw unavailable();
-      } else if (principal.type !== "oauth" || !principal.connectionId)
-        throw permission();
-      const old = await trx("writing_consents")
-        .where({ connectionId: principal.connectionId })
-        .first();
+      }
+      const scope = { accountId: principal.accountId, connectionId };
+      const old = await trx("writing_consents").where(scope).first();
       await cancelRows(
         trx,
         await trx<Row>("writing_requests")
-          .where({ connectionId: principal.connectionId })
+          .where(scope)
           .whereNotIn("status", ["cancelled", "expired"]),
       );
       await trx("writing_consents")
         .insert({
           accountId: principal.accountId,
-          connectionId: principal.connectionId,
+          connectionId,
           accepted: input.accepted,
           policy: consentPolicy(this.providerNotice),
           profile: this.service.providers.generation?.profile ?? "",
@@ -279,6 +313,14 @@ export class WritingTools {
   }
   async request(principal: Principal, raw: unknown): Promise<WritingWork> {
     const input = writingRequestSchema.parse(raw);
+    const connectionId = this.connection(principal);
+    const webSessionId = connectionId === null ? principal.sessionId! : null;
+    if (
+      connectionId === null &&
+      input.tool !== "synonyms" &&
+      input.tool !== "antonyms"
+    )
+      throw permission();
     return this.service.access(principal, "self", async ({ trx }) => {
       await this.authorized(trx, principal);
       if (!this.configured()) throw unavailable();
@@ -296,7 +338,8 @@ export class WritingTools {
         .first();
       if (old) {
         if (
-          old.connectionId !== principal.connectionId ||
+          old.connectionId !== connectionId ||
+          old.webSessionId !== webSessionId ||
           old.fingerprint !== fingerprint
         )
           throw new GroveError(
@@ -309,7 +352,8 @@ export class WritingTools {
       const profile = this.service.providers.generation!.profile;
       const consent = await trx("writing_consents")
         .where({
-          connectionId: principal.connectionId,
+          accountId: principal.accountId,
+          connectionId,
           accepted: true,
           policy: consentPolicy(this.providerNotice),
           profile,
@@ -325,7 +369,8 @@ export class WritingTools {
         trx,
         await trx<Row>("writing_requests")
           .where({
-            connectionId: principal.connectionId,
+            connectionId,
+            webSessionId,
             sessionId: input.sessionId,
           })
           .whereIn("status", ["queued", "processing", "backoff"]),
@@ -344,7 +389,11 @@ export class WritingTools {
       const control = await trx("processing_control").first();
       const row = {
         accountId: principal.accountId,
-        connectionId: principal.connectionId!,
+        connectionId,
+        webSessionId,
+        webSessionExpiresAt: webSessionId
+          ? new Date(principal.sessionExpiresAt!)
+          : null,
         id: input.id,
         sessionId: input.sessionId,
         tool: input.tool,
@@ -377,20 +426,22 @@ export class WritingTools {
     });
   }
   async get(principal: Principal, id: string) {
-    if (principal.type !== "oauth" || !principal.connectionId) throw missing();
+    const connectionId = this.connection(principal);
+    const webSessionId = connectionId === null ? principal.sessionId! : null;
     return this.service.access(principal, "self", async ({ trx }) => {
       const row = await trx<Row>("writing_requests")
-        .where({ id, connectionId: principal.connectionId! })
+        .where({ id, connectionId, webSessionId })
         .first();
-      if (!row || principal.type !== "oauth") throw missing();
+      if (!row) throw missing();
       return this.present(trx, row);
     });
   }
   async cancel(principal: Principal, id: string) {
-    if (principal.type !== "oauth" || !principal.connectionId) throw missing();
+    const connectionId = this.connection(principal);
+    const webSessionId = connectionId === null ? principal.sessionId! : null;
     return this.service.access(principal, "self", async ({ trx }) => {
       const row = await trx<Row>("writing_requests")
-        .where({ id, connectionId: principal.connectionId! })
+        .where({ id, connectionId, webSessionId })
         .first();
       if (!row && (await trx("writing_requests").where({ id }).first()))
         throw missing();
@@ -398,12 +449,17 @@ export class WritingTools {
         .insert({
           id,
           accountId: principal.accountId,
-          connectionId: principal.connectionId,
+          connectionId,
+          webSessionId,
         })
         .onConflict(["accountId", "id"])
         .ignore();
       const receipt = await trx("writing_cancellations").where({ id }).first();
-      if (receipt.connectionId !== principal.connectionId) throw missing();
+      if (
+        receipt.connectionId !== connectionId ||
+        receipt.webSessionId !== webSessionId
+      )
+        throw missing();
       if (row) await cancelRows(trx, [row]);
       return { id, status: "cancelled" as const };
     });
