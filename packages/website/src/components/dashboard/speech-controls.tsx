@@ -290,9 +290,11 @@ function ReadAloudSource({ noteId, version }: Source) {
               access={access}
               remembering={remembering}
               receiptId={receipt?.voiceId === voiceId ? receipt.id : undefined}
-              onDiscard={() => {
-                cache.narrations.delete(noteId);
+              onDiscard={(accessLost) => {
+                if (savedReceipt()?.id === receipt?.id)
+                  cache.narrations.delete(noteId);
                 setReceipt(undefined);
+                if (accessLost) close();
               }}
               onRetry={() => void remember(voiceId)}
               onPrepare={() => setSelected(voiceId)}
@@ -330,7 +332,7 @@ function ReadAloudVoice({
   access: ReturnType<typeof useSpeechAccess>;
   remembering: "saved" | "saving" | "failed";
   receiptId?: string;
-  onDiscard: () => void;
+  onDiscard: (accessLost: boolean) => void;
   onRetry: () => void;
   onPrepare: () => void;
 }) {
@@ -384,7 +386,7 @@ function SavedNarration({
 }: {
   id: string;
   voiceId: SpeechVoiceId;
-  onDiscard: () => void;
+  onDiscard: (accessLost: boolean) => void;
 }) {
   const cache = useWorkspaceCache();
   const status = useQuery({
@@ -394,10 +396,14 @@ function SavedNarration({
     gcTime: 0,
   });
   const job = status.data;
+  const denied =
+    status.error instanceof DashboardApiError &&
+    [401, 403].includes(status.error.status);
   const unavailable =
     status.isFetchedAfterMount &&
-    ((status.error instanceof DashboardApiError &&
-      [404, 410].includes(status.error.status)) ||
+    (denied ||
+      (status.error instanceof DashboardApiError &&
+        [404, 410].includes(status.error.status)) ||
       (status.isSuccess &&
         !(
           job?.id === id &&
@@ -407,8 +413,8 @@ function SavedNarration({
           job.playable
         )));
   useEffect(() => {
-    if (unavailable) onDiscard();
-  }, [unavailable, onDiscard]);
+    if (unavailable) onDiscard(denied);
+  }, [unavailable, denied, onDiscard]);
   if (status.isError)
     return (
       <span role="alert">
