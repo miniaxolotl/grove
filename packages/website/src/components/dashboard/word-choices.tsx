@@ -11,6 +11,7 @@ import {
 } from "react";
 import {
   writingAvailabilitySchema,
+  readWritingWork,
   type WritingAvailability,
   type WritingWork,
 } from "@lib/shared/writing-assistance";
@@ -18,16 +19,6 @@ import { useWritingAnchor, type SelectedWritingWord } from "./note-writing";
 
 type Tool = "synonyms" | "antonyms";
 type Operation = { id: string; tool: Tool };
-function usableResult(work: WritingWork, active: Operation, original: string) {
-  return (
-    work.id === active.id &&
-    work.tool === active.tool &&
-    work.result?.tool === active.tool &&
-    work.result.original === original &&
-    work.status === "completed" &&
-    Date.parse(work.expiresAt) > Date.now()
-  );
-}
 class RequestError extends Error {
   constructor(
     readonly status: number,
@@ -144,22 +135,12 @@ export default function WordChoices({
     view.state.doc === word.document &&
     view.state.selection.main.from <= word.from &&
     view.state.selection.main.to >= word.to;
-  function accept(next: WritingWork, active: Operation) {
+  function accept(data: unknown, active: Operation) {
     if (!current() || active !== operation.current) return;
-    if (
-      next.id !== active.id ||
-      next.tool !== active.tool ||
-      (next.result &&
-        (next.result.original !== word.original ||
-          next.result.tool !== active.tool))
-    ) {
-      setNotice("The selection changed.");
-      setWork(null);
-      return;
-    }
+    const next = readWritingWork(data, active, word.original);
     setWork(next);
-    setCanCheck(false);
-    setNotice("");
+    setCanCheck(next.status === "uncertain");
+    setNotice(next.status === "uncertain" ? "Result not confirmed." : "");
   }
   async function status() {
     const active = operation.current;
@@ -278,15 +259,20 @@ export default function WordChoices({
     pending.current = true;
     const active = operation.current;
     async function confirmedValue() {
-      const next: WritingWork = await request(
-        `requests/${active.id}`,
-        undefined,
-        lifetime.current!.signal,
+      const next = readWritingWork(
+        await request(
+          `requests/${active.id}`,
+          undefined,
+          lifetime.current!.signal,
+        ),
+        active,
+        word.original,
       );
       if (
         !current() ||
         active !== operation.current ||
-        !usableResult(next, active, word.original) ||
+        next.status !== "completed" ||
+        Date.parse(next.expiresAt) <= Date.now() ||
         !next.result?.alternatives.includes(value)
       )
         throw new Error("Word choice expired");
@@ -322,12 +308,14 @@ export default function WordChoices({
       });
       onClose(true);
     } catch {
-      if (current())
+      if (current()) {
+        setCanCheck(true);
         setNotice(
           copyOnly
             ? "Couldn’t copy this word."
             : "Couldn’t confirm this word choice.",
         );
+      }
     } finally {
       pending.current = false;
     }
@@ -399,14 +387,12 @@ export default function WordChoices({
         </div>
       ) : work || busy ? (
         <p role="status">
-          {work &&
-          ["cancelled", "failed", "expired", "uncertain"].includes(work.status)
+          {work && ["cancelled", "failed", "expired"].includes(work.status)
             ? (
                 {
                   cancelled: "Request cancelled.",
                   failed: "Couldn’t find alternatives.",
                   expired: "Word choices expired.",
-                  uncertain: "Result not confirmed.",
                 } as Record<string, string>
               )[work.status]
             : "Finding alternatives…"}

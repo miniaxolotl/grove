@@ -166,6 +166,7 @@ test("a clean-word double-click sends only the chosen word after consent and rep
   };
   const sent: unknown[] = [];
   let id = "";
+  let reads = 0;
   await openDraft(page, "Bright days and bright evenings.");
   await page.route("**/api/grove/word-choices/**", async (route) => {
     const req = route.request();
@@ -184,6 +185,19 @@ test("a clean-word double-click sends only the chosen word after consent and rep
       return route.abort("failed");
     }
     expect(path).toBe(`/api/grove/word-choices/requests/${id}`);
+    reads++;
+    if (reads === 1)
+      return route.fulfill({
+        json: {
+          data: {
+            id,
+            tool: "synonyms",
+            status: "uncertain",
+            result: null,
+            expiresAt: new Date(Date.now() + 60000).toISOString(),
+          },
+        },
+      });
     return route.fulfill({
       json: {
         data: {
@@ -195,7 +209,7 @@ test("a clean-word double-click sends only the chosen word after consent and rep
             tool: "synonyms",
             language: "en",
             original: "bright",
-            alternatives: ["radiant", "luminous"],
+            alternatives: reads === 2 ? null : ["radiant", "luminous"],
           },
         },
       },
@@ -221,6 +235,11 @@ test("a clean-word double-click sends only the chosen word after consent and rep
   await card.getByRole("button", { name: "Synonyms", exact: true }).click();
   expect(sent).toEqual([]);
   await card.getByRole("button", { name: "Generate alternatives" }).click();
+  await card.getByRole("button", { name: "Check status" }).click();
+  await expect(card.getByRole("status")).toHaveText("Result not confirmed.");
+  await card.getByRole("button", { name: "Check status" }).click();
+  await expect(card.getByRole("status")).toHaveText("Request not confirmed.");
+  await expect(line).toHaveText("Bright days and bright evenings.");
   await card.getByRole("button", { name: "Check status" }).click();
   await expect(
     card.getByRole("button", { name: "Replace “bright” with “radiant”" }),
@@ -296,14 +315,20 @@ test("keyboard word choices exclude Markdown code and discard results revoked be
     .getByRole("button", { name: "Markdown", exact: true })
     .click();
   await content.focus();
-  async function select(from: number) {
+  async function select(from: number, length = 6) {
     await content.press("Home");
     for (let index = 0; index < from; index++)
       await content.press("ArrowRight");
-    for (let index = 0; index < 6; index++)
+    for (let index = 0; index < length; index++)
       await content.press("Shift+ArrowRight");
     await content.press("Alt+Enter");
   }
+  await select(text.lastIndexOf("bright") + 1, 3);
+  await expect(
+    page.getByRole("dialog", { name: "Writing suggestions", exact: true }),
+  ).toBeVisible();
+  expect(calls).toEqual([]);
+  await page.keyboard.press("Escape");
   await select(text.indexOf("bright"));
   await expect(
     page.getByRole("dialog", { name: "Word choices for bright" }),

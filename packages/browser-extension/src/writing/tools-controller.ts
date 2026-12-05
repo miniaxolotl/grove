@@ -1,7 +1,8 @@
 import {
   selectWritingSentence,
+  readWritingWork,
   writingTools,
-  isWritingWord,
+  isWholeWritingWord,
   writingContextFor,
   hasCurrentWritingConsent,
   unavailableWriting,
@@ -59,7 +60,7 @@ export class WritingToolsController {
   private frame: number | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   private work: WritingWork | undefined;
-  private pendingId: string | undefined;
+  private pending: Pick<WritingRequest, "id" | "tool"> | undefined;
   private pollingEpoch: number | undefined;
   private generating = false;
   private composing = false;
@@ -382,7 +383,7 @@ export class WritingToolsController {
     if (
       !this.trigger.hidden &&
       this.selection &&
-      isWritingWord(this.selection.original) &&
+      isWholeWritingWord(this.snapshot, this.selection) &&
       !projectWritingText(this.snapshot).protectedSpans.some(
         (span) =>
           this.selection!.from < span.to && this.selection!.to > span.from,
@@ -397,18 +398,14 @@ export class WritingToolsController {
     this.closeOther();
     this.trigger.hidden = true;
     this.card.replaceChildren();
-    this.header(
-      isWritingWord(this.selection!.original)
-        ? this.selection!.original
-        : "Rewrite",
-    );
+    const word = isWholeWritingWord(this.snapshot, this.selection!);
+    this.header(word ? this.selection!.original : "Rewrite");
     const availability =
       this.availability ?? this.transport.availability() ?? unavailableWriting;
     const menu = document.createElement("div");
     menu.className = "menu";
     menu.setAttribute("role", "menu");
     menu.setAttribute("aria-label", "Writing tools");
-    const word = isWritingWord(this.selection!.original);
     const visibleTools = writingTools.filter((tool) =>
       this.wordMenu
         ? tool.id === "synonyms" || tool.id === "antonyms"
@@ -549,13 +546,13 @@ export class WritingToolsController {
         sentence: this.selection!.original,
         ...(context ? { context } : {}),
       };
-      this.pendingId = input.id;
+      this.pending = { id: input.id, tool };
       const work = await this.transport.request(input);
       if (!this.current(epoch)) {
         void this.transport.cancel(input.id).catch(() => {});
         return;
       }
-      this.work = work;
+      this.work = readWritingWork(work, input, input.sentence);
       this.renderWork();
       if (
         ["queued", "processing", "backoff", "recovering"].includes(work.status)
@@ -584,10 +581,10 @@ export class WritingToolsController {
             : null;
         status.textContent = `Rewrite limit reached.${reset ? ` Try again after ${reset}.` : ""}`;
       } else {
-        status.textContent = this.pendingId
+        status.textContent = this.pending
           ? "Request not confirmed."
           : "Couldn’t start. Your text is unchanged.";
-        if (this.pendingId) this.statusAction();
+        if (this.pending) this.statusAction();
       }
       this.position();
     } finally {
@@ -715,7 +712,7 @@ export class WritingToolsController {
   }
   private async poll(epoch: number, manual = false) {
     if (
-      !this.pendingId ||
+      !this.pending ||
       !this.current(epoch) ||
       document.hidden ||
       this.pollingEpoch === epoch ||
@@ -730,9 +727,10 @@ export class WritingToolsController {
     clearTimeout(this.timer);
     this.timer = undefined;
     try {
-      const work = await this.transport.get(this.pendingId);
+      const pending = this.pending;
+      const work = await this.transport.get(pending.id);
       if (!this.current(epoch)) return;
-      this.work = work;
+      this.work = readWritingWork(work, pending, this.selection!.original);
       this.renderWork();
       if (
         ["queued", "processing", "backoff", "recovering"].includes(work.status)
@@ -789,9 +787,9 @@ export class WritingToolsController {
     this.epoch++;
     this.generating = false;
     clearTimeout(this.timer);
-    if (this.pendingId) {
-      const id = this.pendingId;
-      this.pendingId = undefined;
+    if (this.pending) {
+      const { id } = this.pending;
+      this.pending = undefined;
       void this.transport.cancel(id).catch(() => {});
     }
     this.work = undefined;
@@ -821,7 +819,7 @@ export class WritingToolsController {
       !this.allowed() ||
       !availability.available ||
       !availability.authorized ||
-      (this.pendingId && !availability.consented)
+      (this.pending && !availability.consented)
     )
       this.invalidate();
     else this.schedule();

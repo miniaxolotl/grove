@@ -307,7 +307,7 @@ not an offline thesaurus. Opposites deliberately change meaning; review before c
 First use shows the selection and configured provider disclosure with
 **Generate alternatives**; valid connection-scoped consent is reused across editors
 and tools. Changing the provider profile or disclosure requires new consent.
-In an eligible English textarea, double-clicking an unflagged word also opens
+In an eligible English textarea, double-clicking a whole, unflagged word also opens
 the word menu. It runs no tool until you choose one; plain selection and native
 copy remain available.
 

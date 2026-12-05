@@ -148,7 +148,8 @@ automatic brand-name corrections. Local and enhanced checks use the same list.
 
 ## Word choices in signed-in notes
 
-Double-click an ordinary English word, or select it and press **Alt+Enter**.
+Double-click an ordinary English word, or select the whole word and press
+**Alt+Enter**. Selecting part of a word does not offer synonyms or opposites.
 Opening checks availability without sending text. Choose **Synonyms** or
 **Opposite words**; opposites deliberately change meaning. First use shows the
 provider and asks for consent. Only the selected word is sent, without the sentence

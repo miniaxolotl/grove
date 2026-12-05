@@ -11,7 +11,7 @@ import {
 import type { EditorView, ViewUpdate } from "@codemirror/view";
 import { useSession } from "@clerk/nextjs";
 import {
-  isWritingWord,
+  isWholeWritingWord,
   selectWritingSentence,
   type WritingSelection,
 } from "@lib/shared/writing-assistance";
@@ -194,7 +194,7 @@ export function useWritingProofing(
       const selection = selectWritingSentence(source, from, to);
       if (
         !selection ||
-        !isWritingWord(selection.original) ||
+        !isWholeWritingWord(source, selection) ||
         projectWritingText(source).protectedSpans.some(
           (s) => selection.from < s.to && selection.to > s.from,
         )
