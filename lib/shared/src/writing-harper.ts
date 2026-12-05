@@ -45,6 +45,14 @@ function family(name: string, kind: string): WritingIssue["rule"] {
   return "confusion";
 }
 
+const explanations = new Map<string, WritingIssue["message"]>([
+  ["GroveListAgreement", "singularList"],
+  ["SimplePastToPastParticiple", "pastParticiple"],
+  ["IfWouldve", "pastCondition"],
+  ["DespiteOf", "despiteOf"],
+  ["GroveObjectPronoun", "objectPronoun"],
+]);
+
 function candidates(lint: Lint, original: string) {
   const suggestions = lint.suggestions();
   try {
@@ -212,7 +220,7 @@ export async function createHarperChecker(binary: BinaryModule) {
             result.issues.push({
               id: `${rule}:${from}:${to}`,
               rule,
-              message: rule,
+              message: explanations.get(name) ?? rule,
               from,
               to,
               original,

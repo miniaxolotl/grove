@@ -241,6 +241,11 @@ export const englishMessages = {
   agreement: "Use the verb form that matches the subject.",
   plurals: "Plural acronyms don’t need an apostrophe.",
   confusion: "This wording is a common mix-up.",
+  singularList: "The subject is “list”, so use “is”.",
+  pastParticiple: "After “has”, “have” or “had”, use the past participle.",
+  pastCondition: "Use “had” for an imagined past event in an if-clause.",
+  despiteOf: "Use “despite” without “of”, or use “in spite of”.",
+  objectPronoun: "Use “me” as the object of the preposition.",
 } as const;
 export function writingMessage(
   message: keyof typeof englishMessages,

@@ -10,6 +10,11 @@ type Entry = [
   exact?: boolean,
 ];
 const rules: Record<string, Entry> = {
+  GroveListAgreement: [
+    "agreement",
+    "<([the, a, this, that] list of [items, names, tasks, entries, dates, requirements] are), are>",
+    "is",
+  ],
   GroveObjectPronoun: [
     "confusion",
     "<([(between you), (from my [mother, father, brother, sister])] and I), I>",
@@ -130,6 +135,12 @@ export function abstain(
   before: string,
   after: string,
 ) {
+  // Do not treat a prepositional object or the last noun in a compound
+  // subject as the sentence's head ("the dates on the list of items are…").
+  if (name === "GroveListAgreement")
+    return !/(?:^|[.!?]\s+)\s*(?:the|a|this|that) list of \p{L}+\s+$/iu.test(
+      before,
+    );
   if (name === "TheMy" && /^its (the|an?)$/i.test(original)) return true;
   if (name === "AnA") {
     if (
