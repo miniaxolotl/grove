@@ -51,7 +51,9 @@ Execution takes a transaction-scoped advisory lock and the existing Knex lock;
 it fails rather than clearing a retained lock.
 [`migration-policy.mjs`](../../scripts/release/migration-policy.mjs) retains
 optional early lock hints for busy historical upgrades, including foreign-key
-parents; these are not an admission list. The first hinted table lock queues
+parents; these are not an admission list. Hints for relations not yet present in
+an older retained baseline are skipped; their creation/DDL acquires locks within
+the same transaction. The first existing hinted table lock queues
 under the existing five-second lock limit, before any application-table lock is
 held. This lets short overlapping worker transactions drain instead of starving
 every immediate attempt. Every later table uses `NOWAIT`: contention rolls back
@@ -69,6 +71,11 @@ commit together. The five-second lock and two-minute statement limits remain;
 all attempts and backoff share one ten-minute migration budget. No provider/GitHub
 I/O occurs inside the transaction. Both non-owner runtime schema probes must pass
 after migrations, before publication, and again before backend rollout.
+
+Retry requires an observed successful response to the outer `ROLLBACK`, not merely
+a rejected Knex transaction promise: Knex can rethrow the original retryable SQL
+error when rollback acknowledgement times out. Missing acknowledgement stops at
+`migration rollback acknowledgement` without retrying or claiming rollback.
 
 This automated path deliberately has **no backup/restore evidence gate**. It does
 not create backups, verify restore readiness or operate on original media. Do not
@@ -106,6 +113,9 @@ concurrent/stale locks, lost commit acknowledgement and replay. Historical
 automatic admission without lock hints, rollback of partial DDL on contention
 and bounded retry. Current-source tests run the actual runner, verify both runtime
 roles, and check retained authored rows, completed audio and disabled routing.
+The earliest nonempty baseline also upgrades without pre-locking tables that do
+not exist yet. A real Knex rollback-timeout fixture holds the response past Knex's
+deadline and verifies that the original SQL error cannot authorize a retry.
 Release helper tests cover target/source guards, safe diagnostics and workflow
 ordering/secret scope. Hosted production configuration and execution remain
 separate acceptance checks.
