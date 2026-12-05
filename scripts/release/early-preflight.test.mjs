@@ -5,7 +5,7 @@ import test from "node:test";
 const job = (workflow, name) =>
   workflow.split(`\n  ${name}:\n`)[1]?.split(/\n {2}[a-z]+:\n/)[0];
 
-test("production qualifies exact-source inputs before migrations without publication or DB credentials", () => {
+test("production checks migration readiness before expensive qualification without publication or DDL", () => {
   const workflow = readFileSync(".github/workflows/deploy.yml", "utf8");
   const preflight = job(workflow, "preflight");
   assert(preflight, "Missing pre-migration qualification job");
@@ -16,13 +16,14 @@ test("production qualifies exact-source inputs before migrations without publica
   assert.match(preflight, /timeout-minutes: \d+/);
   assert.doesNotMatch(
     preflight,
-    /: write|DATABASE_URL|database-preflight|continue-on-error/,
+    /: write|database-preflight|continue-on-error/,
   );
   for (const command of [
     "pnpm build",
     "pnpm test:artifacts",
     "npm whoami",
     "node scripts/ci/current-ref.mjs",
+    "node --import tsx scripts/release/database-rollout.mjs --check",
     "node scripts/release/preflight-production.mjs",
     "node scripts/release/website.mjs preflight",
     "node scripts/release/website.mjs image-config",
@@ -51,8 +52,21 @@ test("production qualifies exact-source inputs before migrations without publica
     assert(publish.includes(command), `Missing late recheck: ${command}`);
   const earlyEnv = preflight.split("    steps:")[0];
   assert.doesNotMatch(earlyEnv, /secrets\./, "Credentials must be step-scoped");
+  const readiness = preflight
+    .split(
+      "      - name: Check retained migration readiness without changes\n",
+    )[1]
+    ?.split("      - ")[0];
+  assert.match(readiness, /secrets.GROVE_MIGRATION_DATABASE_URL/);
+  assert.match(readiness, /database-rollout.mjs --check/);
+  assert(
+    preflight.indexOf("database-rollout.mjs --check") <
+      preflight.indexOf("pnpm build"),
+  );
+  assert.match(preflight, /path: migration-readiness.json/);
+  assert.doesNotMatch(preflight.replace(readiness, ""), /DATABASE_URL/);
   assert.equal(
     (workflow.match(/secrets.GROVE_MIGRATION_DATABASE_URL/g) ?? []).length,
-    1,
+    2,
   );
 });

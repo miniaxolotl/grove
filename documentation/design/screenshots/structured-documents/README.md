@@ -1,5 +1,18 @@
 # Structured passage editing and revision review
 
+## Live section links — 4 December 2026
+
+The phone picker shows the selected section before insertion. The desktop reader
+shows the same quote after the source changes from Fridays to Mondays, without
+another destination save. These are synthetic Chromium dashboard fixtures from
+`1ced811` with production CSS (build `0jF7Xx2vv8_nsXO3w2SC5`), not deployed data.
+
+| Pick a section (390×900)                                          | Read the updated quote (1440×900)                                          |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| ![Section picker showing Friday watering](section-picker-390.png) | ![Garden log showing the updated Monday schedule](section-reader-1440.png) |
+
+## Passage editing — 5 November 2026
+
 Captured 5 November 2026 from the integration worktree stacked on core `4775986c`,
 with revision grouping added after integration `1d068fd2`, using website build
 `bEtEUxeQNcF_gJxU4lkXS`. The source includes uncommitted grouping/security-repair

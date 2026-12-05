@@ -2827,15 +2827,67 @@ html:has(.grove-app) {
     color: HighlightText;
   }
 }
-.connect-summary-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  margin-top: 4px;
+.connection-permissions {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
 }
-.connect-permission-summary {
+.connection-permissions fieldset {
+  min-width: 0;
+}
+.connection-permissions > fieldset > legend {
+  margin-bottom: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.permission-shortcuts legend span {
+  margin-inline-start: 8px;
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+.permission-shortcuts > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--color-line);
+  border-radius: 9px;
+  background: var(--color-paper);
+}
+.permission-shortcuts button {
+  min-height: 44px;
+  padding: 6px 4px;
+  border-radius: 6px;
+  color: var(--color-forest);
   font-size: 13px;
-  line-height: 1.5;
+  line-height: 1.35;
+  text-wrap: balance;
+  cursor: pointer;
+}
+.permission-shortcuts button:hover {
+  background: var(--color-sage);
+}
+.permission-shortcuts button[aria-pressed="true"] {
+  background: var(--color-forest);
+  color: #fff;
+  font-weight: 600;
+}
+.connection-permissions .app-select-trigger {
+  min-height: 44px;
+  font-size: 13px;
+}
+.connection-permissions .ai-preference {
+  min-height: 44px;
+  padding: 8px 4px;
+}
+.connection-permissions .ai-preference:last-child {
+  border-bottom: 0;
+}
+.permission-notebooks {
+  max-height: 220px;
+  overflow-y: auto;
+  margin-top: 8px;
 }
 .ask-question-ideas {
   margin-block: 8px;

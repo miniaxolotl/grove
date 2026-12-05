@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { test, expect } from "@playwright/test";
 import { newShareToken } from "./fixtures/share-token";
+import { sectionReference } from "@lib/shared/linked-sections";
 
 const token = (letter: string) => `gsh_${letter.repeat(43)}`;
 const fixture = `http://127.0.0.1:${process.env.SHARING_TEST_PORT || 4378}`;
@@ -19,7 +20,7 @@ test("title-following Markdown in a public reader keeps its source fallback and 
   });
   await request.post(`${fixture}/_fixture/${shared}`, {
     data: {
-      content: `# Shared fallback\n\n[Readable source caption](/app/memories/${two} "grove:title:v1")`,
+      content: `# Shared fallback\n\n[Readable source caption](/app/memories/${two} "grove:title:v1")\n\n${sectionReference(two, hidden)}`,
     },
   });
   try {
@@ -27,6 +28,10 @@ test("title-following Markdown in a public reader keeps its source fallback and 
     await expect(
       page.getByText("Readable source caption", { exact: true }),
     ).toBeVisible();
+    await expect(
+      page.getByText("Linked section", { exact: true }),
+    ).toBeVisible();
+    await expect(page.locator(".linked-section")).toHaveCount(0);
     await expect(
       page.getByRole("button", { name: /Preview linked/ }),
     ).toHaveCount(0);

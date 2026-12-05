@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { PreferenceRow } from "./ui/preference-row";
 import { useEnhancedConsent } from "@/lib/writing/enhanced";
 import {
   dictionaryWordKey,
@@ -66,44 +67,6 @@ const ruleLabels: Record<WritingRule, { label: string; description: string }> =
       description: "Flag wording that is a common mix-up.",
     },
   };
-
-function Row({
-  id,
-  label,
-  description,
-  checked,
-  onChange,
-  disabled = false,
-}: {
-  id: string;
-  label: string;
-  description: string;
-  checked: boolean;
-  onChange: (checked: boolean) => void;
-  disabled?: boolean;
-}) {
-  return (
-    <label className="ai-preference" key={id}>
-      <span className="ai-preference-copy">
-        <span className="ai-preference-label">
-          <span id={`${id}-label`}>{label}</span>
-        </span>
-        <span id={`${id}-description`} className="ai-preference-description">
-          {description}
-        </span>
-      </span>
-      <input
-        type="checkbox"
-        name={id}
-        aria-labelledby={`${id}-label`}
-        aria-describedby={`${id}-description`}
-        checked={checked}
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.checked)}
-      />
-    </label>
-  );
-}
 
 /**
  * Settings → Writing. Device-local: the same checks as the
@@ -211,8 +174,8 @@ export function WritingPreferences() {
         <legend>
           <h3>Writing checks</h3>
         </legend>
-        <Row
-          id="writing-enabled"
+        <PreferenceRow
+          name="writing-enabled"
           label="Writing assistance"
           description="Turn all writing checks in the web app on or off."
           checked={settings.enabled}
@@ -228,15 +191,15 @@ export function WritingPreferences() {
           disabled={!settings.enabled}
         >
           <legend className="sr-only">Local writing options</legend>
-          <Row
-            id="writing-spelling"
+          <PreferenceRow
+            name="writing-spelling"
             label="Spelling"
             description="Flag misspellings and suggest corrections."
             checked={settings.spelling}
             onChange={(spelling) => update({ spelling })}
           />
-          <Row
-            id="writing-grammar"
+          <PreferenceRow
+            name="writing-grammar"
             label={
               profile?.localGrammar
                 ? "Basic grammar"
@@ -252,15 +215,15 @@ export function WritingPreferences() {
           />
           <details className="settings-options">
             <summary>More writing options</summary>
-            <Row
-              id="writing-automatic"
+            <PreferenceRow
+              name="writing-automatic"
               label="Check as I type"
               description="When off, use Check writing."
               checked={settings.automatic}
               onChange={(automatic) => update({ automatic })}
             />
-            <Row
-              id="writing-highlights"
+            <PreferenceRow
+              name="writing-highlights"
               label="Underline suggestions"
               description="You can still review suggestions when this is off."
               checked={settings.highlights}
@@ -289,9 +252,9 @@ export function WritingPreferences() {
                         profile?.localGrammar || enhancedRules.includes(rule),
                     )
                     .map((rule) => (
-                      <Row
+                      <PreferenceRow
                         key={rule}
-                        id={`writing-rule-${rule}`}
+                        name={`writing-rule-${rule}`}
                         label={
                           rule === "agreement" && profile?.language !== "en"
                             ? "Agreement"
@@ -318,8 +281,8 @@ export function WritingPreferences() {
         <legend>
           <h3>Enhanced grammar</h3>
         </legend>
-        <Row
-          id="writing-enhanced"
+        <PreferenceRow
+          name="writing-enhanced"
           label="Enhanced grammar"
           description="Send the paragraph to Grove for more grammar suggestions."
           checked={enhanced.preference?.enabled ?? false}
@@ -333,8 +296,8 @@ export function WritingPreferences() {
           }
         />
         {enhanced.grant?.enabled && (
-          <Row
-            id="writing-enhanced-auto"
+          <PreferenceRow
+            name="writing-enhanced-auto"
             label="Automatically check edited paragraphs"
             description="Send edited paragraphs after a typing pause. When off, check only when you ask."
             checked={enhanced.grant.automatic}

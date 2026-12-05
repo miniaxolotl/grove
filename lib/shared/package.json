@@ -21,6 +21,8 @@
     "./writing-locales": "./src/writing-locales.ts",
     "./writing-enhanced-profile": "./src/writing-enhanced-profile.ts",
     "./markdown": "./src/markdown.ts",
+    "./note-headings": "./src/note-headings.ts",
+    "./linked-sections": "./src/linked-sections.ts",
     "./web-capture": "./src/web-capture.ts",
     "./files": "./src/files.ts",
     "./conversation-documents": "./src/conversation-documents.ts",

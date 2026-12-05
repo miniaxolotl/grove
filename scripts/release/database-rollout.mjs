@@ -30,7 +30,7 @@ function assertSource(env) {
   assert.equal(git("status", "--porcelain", "--untracked-files=no"), "");
 }
 
-export async function rolloutMigrations(env, dependencies = {}) {
+async function runMigrations(env, dependencies, checkOnly) {
   let phase = "protected release identity";
   let db;
   let result;
@@ -98,6 +98,7 @@ export async function rolloutMigrations(env, dependencies = {}) {
       attempts = nextAttempt;
       try {
         result = await db.transaction(async (trx) => {
+          if (checkOnly) await trx.raw("SET TRANSACTION READ ONLY");
           phase = "migration retry deadline";
           const remaining = Math.floor(deadline - now());
           assert(remaining > 0);
@@ -113,10 +114,12 @@ export async function rolloutMigrations(env, dependencies = {}) {
           );
           await trx.raw(`SET LOCAL transaction_timeout = '${remaining}ms'`);
           await trx.raw("SET LOCAL search_path TO public, pg_catalog");
-          const lock = await trx.raw(
-            "SELECT pg_try_advisory_xact_lock(hashtextextended('grove-production-migrations', 0)) AS acquired",
-          );
-          assert.equal(lock.rows[0]?.acquired, true);
+          if (!checkOnly) {
+            const lock = await trx.raw(
+              "SELECT pg_try_advisory_xact_lock(hashtextextended('grove-production-migrations', 0)) AS acquired",
+            );
+            assert.equal(lock.rows[0]?.acquired, true);
+          }
 
           phase = "migration owner authorization";
           const identity =
@@ -136,13 +139,14 @@ export async function rolloutMigrations(env, dependencies = {}) {
           );
           assert.equal(identity.rows[0]?.owns_memories, true);
 
-          phase = "retained migration history and Knex lock";
+          phase = "retained Knex lock";
           // Coordinate with ordinary owner migrations too; never force-clear a lock.
           const knexLock = await trx.raw(
-            "SELECT is_locked FROM public.knex_migrations_lock FOR UPDATE",
+            `SELECT is_locked FROM public.knex_migrations_lock${checkOnly ? "" : " FOR UPDATE"}`,
           );
           assert.equal(knexLock.rows.length, 1);
           assert.equal(knexLock.rows[0].is_locked, 0);
+          phase = "retained migration history and transaction policy";
           const history = await trx.raw(
             "SELECT name FROM public.knex_migrations ORDER BY id",
           );
@@ -157,6 +161,8 @@ export async function rolloutMigrations(env, dependencies = {}) {
             applied: [],
             attempts,
           };
+          if (checkOnly)
+            return { ...receipt, status: "ready", pending: plan.pending };
           if (!plan.pending.length) return receipt;
 
           phase = "migration table lock admission";
@@ -166,7 +172,7 @@ export async function rolloutMigrations(env, dependencies = {}) {
             // Queue once under lock_timeout before holding any application table
             // lock, so overlapping short writers cannot starve every NOWAIT try.
             // Later locks never wait while a partial DDL lock set is held.
-            // All names/modes come from the reviewed policy, never environment input.
+            // All names/modes come from source lock hints, never environment input.
             await trx.raw(
               `LOCK TABLE public.${table} IN ${mode} MODE${index === 0 ? "" : " NOWAIT"}`,
             );
@@ -188,7 +194,8 @@ export async function rolloutMigrations(env, dependencies = {}) {
         const code = safeDatabaseCode(error);
         const retryable =
           (phase === "migration table lock admission" && code === "55P03") ||
-          (phase === "transactional forward migrations" && code === "40P01");
+          (phase === "transactional forward migrations" &&
+            ["40P01", "55P03"].includes(code));
         if (!retryable || attempts === 4) throw error;
         // Knex has finished rolling back before its transaction promise rejects.
         // Do not retry connection errors or unacknowledged commits.
@@ -247,11 +254,29 @@ export async function rolloutMigrations(env, dependencies = {}) {
   return result;
 }
 
+export function rolloutMigrations(env, dependencies = {}) {
+  return runMigrations(env, dependencies, false);
+}
+
+export function checkMigrationReadiness(env, dependencies = {}) {
+  return runMigrations(env, dependencies, true);
+}
+
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(resolve(process.argv[1])).href
 ) {
-  rolloutMigrations(process.env, {
+  const args = process.argv.slice(2);
+  const checkOnly = args.length === 1 && args[0] === "--check";
+  if (args.length && !checkOnly) {
+    console.error("Use --check for a read-only migration readiness check");
+    process.exit(1);
+  }
+  const run = checkOnly ? checkMigrationReadiness : rolloutMigrations;
+  const receiptPath = checkOnly
+    ? "migration-readiness.json"
+    : "migration-rollout.json";
+  run(process.env, {
     onRetry: ({ nextAttempt, code, delayMs }) => {
       console.warn(
         `Database busy (${code}); locks released. Retrying migrations (${nextAttempt}/4) in ${delayMs}ms.`,
@@ -259,17 +284,15 @@ if (
     },
   })
     .then((receipt) => {
-      writeFileSync(
-        "migration-rollout.json",
-        `${JSON.stringify(receipt, null, 2)}\n`,
-        { mode: 0o600 },
-      );
+      writeFileSync(receiptPath, `${JSON.stringify(receipt, null, 2)}\n`, {
+        mode: 0o600,
+      });
       console.log(JSON.stringify(receipt));
     })
     .catch((error) => {
       if (error.receipt)
         writeFileSync(
-          "migration-rollout.json",
+          receiptPath,
           `${JSON.stringify(error.receipt, null, 2)}\n`,
           { mode: 0o600 },
         );

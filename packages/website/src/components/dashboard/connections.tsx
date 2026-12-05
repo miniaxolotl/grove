@@ -8,19 +8,18 @@ import {
   type Grant,
   type ConnectAttempt,
 } from "@lib/shared/contracts";
-import {
-  DashboardApiError,
-  errorMessage,
-  type Project,
-} from "@/lib/dashboard-api";
+import { DashboardApiError, errorMessage } from "@/lib/dashboard-api";
 import { useWorkspaceApi, useWorkspaceCache } from "./workspace-cache";
 import { Dialog, useDialogBusy } from "./dialog";
 import { LoadError } from "./load-error";
 import { AgentSetup } from "@/components/installation";
 import { ExtensionStoreLinks } from "@/components/extension-store-links";
 import { Button } from "./ui/button";
-import { useNotebooks } from "./notebooks-provider";
-import { notebookOptions } from "@/lib/notebooks";
+import {
+  ConnectionPermissions,
+  hasNoteAccess,
+  type PermissionDraft,
+} from "./connection-permissions";
 import { useWorkspaceNavigationState } from "./workspace-navigation-state";
 
 const subscribeHash = (listener: () => void) => {
@@ -36,11 +35,6 @@ type Connection = Grant & {
   lastUsedAt: string | null;
   setup?: ConnectAttempt | null;
   state?: string;
-};
-const capabilityLabels = {
-  "memory:read": "Read notes",
-  "memory:write": "Save and update notes",
-  "memory:delete": "Delete notes",
 };
 export function Connections({ origin }: { origin: string }) {
   const api = useWorkspaceApi();
@@ -60,7 +54,6 @@ export function Connections({ origin }: { origin: string }) {
       ? { ...item, setup: { ...item.setup, status: "expired" as const } }
       : item,
   );
-  const { projects } = useNotebooks();
   const loading = query.isPending;
   const [actionError, setError] = useState("");
   const error = actionError || (query.error ? errorMessage(query.error) : "");
@@ -282,7 +275,6 @@ export function Connections({ origin }: { origin: string }) {
         >
           <GrantForm
             connection={selected === "new" ? undefined : selected}
-            projects={projects}
             done={(value) => {
               setNotice(
                 selected !== "new" && selected.revokedAt
@@ -290,7 +282,7 @@ export function Connections({ origin }: { origin: string }) {
                   : selected !== "new" &&
                       selected.clientId &&
                       !selected.capabilities.length
-                    ? "Access approved. Return to your chat, refresh or retry Grove, then ask it to save and recall a note to verify the connection."
+                    ? "Access approved. Return to your chat and retry Grove."
                     : selected === "new"
                       ? ""
                       : "Access updated.",
@@ -487,7 +479,6 @@ function formatDate(value: string) {
 export function BrowserConnectionApproval({ id }: { id: string }) {
   const cache = useWorkspaceCache();
   const query = useQuery(cache.resource<Connection[]>("/connections"));
-  const { projects, loading, error, reload } = useNotebooks();
   const [saved, setSaved] = useState(false);
   const [openedAt] = useState(Date.now);
   const connection = query.data?.find(
@@ -525,21 +516,12 @@ export function BrowserConnectionApproval({ id }: { id: string }) {
       ) : (
         <section className="app-panel">
           <p className="mb-4 text-sm text-muted">
-            Continue only if you just started setup from the Grove extension.
-            Choose which notes this browser can access.
+            Continue only if you started setup in the Grove extension.
           </p>
           <GrantForm
+            key={connection.id}
             connection={connection}
-            projects={projects}
             browserSetup
-            projectStatus={
-              loading
-                ? "Loading notebooks…"
-                : error
-                  ? "Notebooks couldn’t load."
-                  : undefined
-            }
-            retryProjects={error ? reload : undefined}
             done={() => setSaved(true)}
           />
         </section>
@@ -550,46 +532,39 @@ export function BrowserConnectionApproval({ id }: { id: string }) {
 
 function GrantForm({
   connection,
-  projects,
   done,
   browserSetup = false,
-  projectStatus,
-  retryProjects,
 }: {
   connection?: Connection;
-  projects: Project[];
   done: (secret?: string) => void;
   browserSetup?: boolean;
-  projectStatus?: string;
-  retryProjects?: () => void;
 }) {
   const api = useWorkspaceApi();
+  // The fingerprint must describe the grant the user opened, even if the
+  // extension's connection query refreshes while the form is being edited.
+  const [expectedState] = useState(connection?.state);
   const creating =
     !connection || (!connection.capabilities.length && !connection.revokedAt);
   const [name, setName] = useState(
     connection?.name ??
       (browserSetup ? "Grove browser extension" : "Grove API key"),
   );
-  const [selected, setSelected] = useState<string[]>(
-    browserSetup
-      ? ["memory:read", "memory:write"]
-      : creating
-        ? [...capabilities]
-        : (connection?.capabilities ?? []),
-  );
-  const [personal, setPersonal] = useState(
-    creating || (connection?.personal ?? true),
-  );
-  const [writingEnabled, setWritingEnabled] = useState(
-    connection?.writingEnabled ?? false,
-  );
-  const [sharingEnabled, setSharingEnabled] = useState(
-    connection?.sharingEnabled ?? false,
-  );
-  const [allProjects, setAllProjects] = useState(
-    !browserSetup && (creating || (connection?.allProjects ?? false)),
-  );
-  const [projectIds, setProjectIds] = useState(connection?.projectIds ?? []);
+  const oauth = !!connection?.clientId;
+  const [draft, setDraft] = useState<PermissionDraft>(() => ({
+    capabilities: creating
+      ? [...capabilities]
+      : [...(connection?.capabilities ?? [])],
+    personal: creating || !!connection?.personal,
+    allProjects: creating || !!connection?.allProjects,
+    projectIds: connection?.projectIds ?? [],
+    currentProject: false,
+    ...(oauth
+      ? {
+          writingEnabled: creating || !!connection?.writingEnabled,
+          sharingEnabled: creating || !!connection?.sharingEnabled,
+        }
+      : {}),
+  }));
   const [expiry, setExpiry] = useState(
     connection?.expiresAt?.slice(0, 10) ?? "",
   );
@@ -598,27 +573,20 @@ function GrantForm({
   const submitting = useRef(false);
   const setDialogBusy = useDialogBusy();
   const [conflict, setConflict] = useState(false);
-  const canApproveAll =
-    !!connection?.state && !connection.revokedAt && !browserSetup;
-  const unavailable = conflict || (!!connection && !connection.state);
+  const unavailable = conflict || (!!connection && !expectedState);
   const invalidSelection =
-    !selected.length ||
+    !hasNoteAccess(draft) ||
     (browserSetup &&
-      (!selected.some(
-        (cap) => cap === "memory:read" || cap === "memory:write",
-      ) ||
-        (!personal && !allProjects && !projectIds.length)));
+      !draft.capabilities.some(
+        (c) => c === "memory:read" || c === "memory:write",
+      ));
   return (
     <form
       className="app-form"
       onSubmit={async (event) => {
         event.preventDefault();
         if (submitting.current || unavailable) return;
-        const all =
-          (event.nativeEvent as SubmitEvent).submitter?.getAttribute(
-            "value",
-          ) === "all-scopes";
-        if (all ? !canApproveAll : invalidSelection) return;
+        if (invalidSelection) return;
         submitting.current = true;
         setBusy(true);
         setDialogBusy(true);
@@ -628,17 +596,17 @@ function GrantForm({
             connection ? `/connections/${connection.id}` : "/keys",
             {
               name,
-              capabilities: all ? [...capabilities] : selected,
-              personal: all || personal,
-              allProjects: all || allProjects,
-              projectIds: all ? [] : projectIds,
-              ...(connection?.clientId
+              capabilities: draft.capabilities,
+              personal: draft.personal,
+              allProjects: draft.allProjects,
+              projectIds: draft.projectIds,
+              ...(oauth
                 ? {
-                    writingEnabled: all || writingEnabled,
-                    sharingEnabled: all || sharingEnabled,
+                    writingEnabled: draft.writingEnabled,
+                    sharingEnabled: draft.sharingEnabled,
                   }
                 : {}),
-              ...(connection?.state ? { expectedState: connection.state } : {}),
+              ...(expectedState ? { expectedState } : {}),
               ...(expiry
                 ? {
                     expiresAt:
@@ -703,112 +671,11 @@ function GrantForm({
           onChange={(e) => setName(e.target.value)}
         />
       </label>
-      <fieldset>
-        <legend className="mb-3 text-xs font-medium">Permissions</legend>
-        <div className="grid gap-3">
-          {capabilities.map((capability) => (
-            <label key={capability} className="check">
-              <input
-                type="checkbox"
-                checked={selected.includes(capability)}
-                onChange={(e) =>
-                  setSelected((current) =>
-                    e.target.checked
-                      ? [...current, capability]
-                      : current.filter((c) => c !== capability),
-                  )
-                }
-              />
-              {capabilityLabels[capability]}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      {connection?.clientId ? (
-        <fieldset className="space-y-3">
-          <legend className="mb-3 text-xs font-medium">AI writing tools</legend>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={writingEnabled}
-              onChange={(event) => setWritingEnabled(event.target.checked)}
-            />
-            Allow AI writing tools
-          </label>
-          <p className="text-sm text-muted">
-            Separate from note access. AI sends your selection and nearby text
-            only when you choose a tool and consent. Basic checks stay on your
-            device.
-          </p>
-        </fieldset>
-      ) : null}
-      {connection?.clientId && !browserSetup ? (
-        <fieldset className="space-y-3">
-          <legend className="mb-3 text-xs font-medium">Sharing links</legend>
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={sharingEnabled}
-              onChange={(event) => setSharingEnabled(event.target.checked)}
-            />
-            Allow sharing links for accessible notes
-          </label>
-          <p className="text-sm text-muted">
-            Anyone with a link can view the shared note. Links are created only
-            when you choose Share.
-          </p>
-        </fieldset>
-      ) : null}
-      <fieldset className="space-y-3">
-        <legend className="mb-3 text-xs font-medium">Note access</legend>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={personal}
-            onChange={(e) => setPersonal(e.target.checked)}
-          />
-          Personal notes
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={allProjects}
-            onChange={(e) => setAllProjects(e.target.checked)}
-          />
-          All current and future notebooks
-        </label>
-        {!allProjects &&
-          notebookOptions(projects).map((project) => (
-            <label key={project.value} className="check">
-              <input
-                type="checkbox"
-                checked={projectIds.includes(project.value)}
-                onChange={(e) =>
-                  setProjectIds((current) =>
-                    e.target.checked
-                      ? [...current, project.value]
-                      : current.filter((id) => id !== project.value),
-                  )
-                }
-              />
-              {project.label}
-            </label>
-          ))}
-        {!allProjects && projectStatus && (
-          <p className="text-sm text-muted" role="status">
-            {projectStatus}{" "}
-            {retryProjects && (
-              <button
-                type="button"
-                className="text-button"
-                onClick={retryProjects}
-              >
-                Retry notebooks
-              </button>
-            )}
-          </p>
-        )}
-      </fieldset>
+      <ConnectionPermissions
+        draft={draft}
+        oauth={oauth}
+        change={(patch) => setDraft((current) => ({ ...current, ...patch }))}
+      />
       {!browserSetup && (
         <label>
           Expiry (optional)
@@ -819,7 +686,7 @@ function GrantForm({
           />
         </label>
       )}
-      {connection && !connection.state && (
+      {connection && !expectedState && (
         <p role="alert" className="app-error">
           Refresh Connections to load the current permissions before approving.
         </p>
@@ -841,30 +708,6 @@ function GrantForm({
               ? "Approve access"
               : "Create key"}
       </button>
-      {canApproveAll && (
-        <div className="border-t border-line pt-3">
-          <p
-            id="all-scopes-description"
-            className="mb-2 text-xs leading-5 text-muted"
-          >
-            Approving all access grants read, save and delete access to personal
-            notes and all current and future notebooks
-            {connection.clientId
-              ? ", plus AI writing tools and sharing links"
-              : ""}
-            , regardless of the boxes checked above.
-          </p>
-          <Button
-            type="submit"
-            value="all-scopes"
-            variant="secondary"
-            disabled={busy || unavailable}
-            aria-describedby="all-scopes-description"
-          >
-            Approve all access
-          </Button>
-        </div>
-      )}
     </form>
   );
 }

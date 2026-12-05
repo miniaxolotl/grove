@@ -36,3 +36,15 @@ export function rolloutMigrations(
   env: RolloutEnvironment,
   dependencies?: RolloutDependencies,
 ): Promise<MigrationReceipt>;
+export interface MigrationReadinessReceipt {
+  sourceSha: string;
+  tag: string;
+  status: "ready";
+  applied: string[];
+  pending: string[];
+  attempts: number;
+}
+export function checkMigrationReadiness(
+  env: RolloutEnvironment,
+  dependencies?: RolloutDependencies,
+): Promise<MigrationReadinessReceipt>;

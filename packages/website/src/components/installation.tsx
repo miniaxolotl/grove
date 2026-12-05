@@ -121,10 +121,9 @@ export function Installation() {
           </div>
           <div className="max-w-[68ch] text-sm leading-6">
             <p>
-              New connections start with all permission and scope checkboxes
-              selected, including deletion and all current and future notebooks.
-              Uncheck any access you do not want before approving. Existing
-              connections keep their saved choices.
+              New connections start with All access, including deletion and all
+              current and future notebooks. To try recall, choose Read one
+              notebook. You can change any permission before approving.
             </p>
             {!hosted && client !== "mcp" && (
               <p className="mt-3 text-muted">

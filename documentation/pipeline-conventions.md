@@ -37,11 +37,14 @@ stages. Offline impact/selection tools do not gate or select normal releases.
 ### Before production migrations
 
 After exact-source admission, `preflight` must succeed before the migration job
-starts. It checks the existing backend topology, npm identity and all five packed
+starts. First, a bounded read-only owner check validates retained migration
+readiness before builds; see the [schema contract](operations/schema.md).
+It then checks the existing backend topology, npm identity and all five packed
 artifacts, website project/configuration, built browser downloads and immutable
 image destinations. Provider tokens are step-scoped; this job has read-only GitHub
-permissions and no database credentials. It uploads no release assets or raw provider data.
-The migration owner URL remains scoped to the single migration step.
+permissions. Database credentials are scoped to the readiness step only, not
+builds or provider qualification. It uploads no release assets or raw provider data.
+The migration owner URL is otherwise available only to the migration execution step.
 
 `node scripts/release/container-images.mjs qualify` checks every component's
 registry conflicts first. It verifies existing immutable images by digest; missing
