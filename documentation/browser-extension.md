@@ -257,10 +257,19 @@ one affected passage, one suggested fix, **Ignore**, **All issues** and a single
 Grammar keeps its useful explanation; spelling omits the generic “possible spelling
 mistake” text. Options holds alternatives, dictionary and sidebar/settings links
 without nested submenus. Partial-check and disabled-category warnings remain visible.
-All issues restores the list and its scroll position; unaffected rows stay mounted.
+All issues restores the prior category filter and scroll position, including when
+the selected category has no issues left; unaffected rows stay mounted.
+Copy-only corrections name that action and leave the text and issue count unchanged.
+An empty copy-only replacement instead explains what to remove manually.
 Escape closes the topmost disclosure or review and
 returns focus without scrolling the editor. The dropdown is an ordinary nonmodal
 review surface, not a replacement for browser right-click/paste/Undo menus.
+Opening this review or resuming a paused field runs only permitted local checks.
+It does not start a manual enhanced request; use **Check writing** for that under
+the current scoped consent. Independently allowed typing checks keep their policy.
+The card stays beside the selected text and scrolls internally when needed. It
+closes if its source leaves view or no safe placement remains; keyboard and sidebar
+review routes remain available without resizing the host editor.
 
 **Checking in this field** pauses just that DOM editor on this page, including
 blur/refocus. It retains an On control but clears pending results and checked text.
@@ -310,8 +319,9 @@ reject cached selection-only consent before context can leave the browser. Only 
 surrounding sentences/paragraphs are reference, not output.
 
 Grove requests three distinct alternatives and accepts two or three after validation.
-The editor remains unchanged until a choice is made. Each alternative is labelled
-**Replace with …** so the edit is explicit. Choose it to replace only the
+The editor remains unchanged until a choice is made. Each alternative has separate
+**Replace** and **Copy** actions; **Original** discloses the selected wording for
+comparison. Choose Replace to change only the
 current selection and copy it in the same click, with native Undo. **Copy** alone
 does not edit; **Close** dismisses the card. Clipboard failure never rolls back a
 successful replacement or reports copy success. Editing, disabling AI
@@ -338,7 +348,8 @@ including signed out. Each explicit AI rewrite request uses one rewrite from
 your monthly allowance: **100 a month on Free** (up to 30 a day) and
 **1,000 a month on Pro** (up to 200 a day). One request returns up to three
 alternatives and counts once; reopening the same completed result is free.
-When the allowance runs out the card says so with the reset date — local
+When the allowance runs out the card shows the returned reset date/time without
+guessing whether the daily or monthly limit was reached — local
 checks, Copy and your draft keep working. Allowances reset on the first of
 each UTC month and do not roll over. See the
 [billing guide](billing.md) for the full allowance table.
@@ -727,7 +738,12 @@ keyboard-switch focus and 320/390/768px accessibility/overflow (including short
 windows and dark Settings). The host test starts with a signed-out, offline spelling
 and grammar check. The installed margin fixture additionally exercises prose inputs,
 DOM rich-text formatting/Undo, CSS-hidden projection barriers, open shadow roots,
-field pause, category filtering and scoped sidebar actions. Default CI runs the
+field pause, category filtering and scoped sidebar actions.
+Writing-card regressions also check local-only opening/resume, retained category
+filters and list focus, copy-only corrections/deletions, explicit rewrite consent
+and status reconciliation without generating again. Selected source must remain
+visible; offscreen anchored cards close without changing the draft.
+Default CI runs the
 complete shared journey once with the Chrome package, plus short installed-worker,
 manifest/permission, native side-panel and capture-message smoke checks for both Chrome and
 Edge packages. All-target artifact and native Firefox checks remain distinct.

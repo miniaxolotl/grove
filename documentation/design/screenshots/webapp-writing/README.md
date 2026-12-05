@@ -1,5 +1,32 @@
 # Webapp writing checks
 
+## Focused corrections — 4 December 2026
+
+| Before, 390px                                                                                      | After, 390px                                                                                        | Short, 320px                                                                                              | Desktop, 1440px                                                                                       |
+| -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| ![Earlier card with generic explanation and three equally prominent fixes](focused-before-390.png) | ![Affected passage and one primary fix with secondary choices under Options](focused-after-390.png) | ![Short viewport with source visible above the card and keyboard focus on Options](focused-short-320.png) | ![Correction card using the surrounding Grove editor surfaces and controls](focused-desktop-1440.png) |
+
+The matched 390 × 900 pair uses the same synthetic note and typo. Baseline:
+`7b08936f40c3ba9930653864582a4eec1685c401`; after: website runtime
+`92b6003`, with browser-test refinements committed through `af3adcc`. Local Next.js
+production build `ZHAclAQwqM55qAMK8EteN`, Playwright Chromium `156.0.8078.4`.
+The additional views are 320 × 480 and 1440 × 900. These are actual
+fixture-backed components and bundled local checks, not mockups or production auth.
+
+The card keeps the selected line visible, wraps context/replacements and uses one
+primary fix. Options holds alternatives and Add word; opening all-issues review
+removes the card before showing the existing modal. The focused journey verifies
+internal scrolling, Escape through Options, editor return focus, viewport bounds
+and no axe violations. Apply and native Undo retain exact Markdown.
+
+The full Chromium suite passed. Canonical WebKit passed its unchanged journeys;
+writing initially exposed test shortcuts based on the Linux runner rather than
+the emulated iPhone. All 31 writing/enhanced cases passed after resolving Undo/Redo
+from the browser platform; the PR retains both attempts and exact-source checks.
+No physical-device/onscreen-keyboard, screen-reader, human usability study or
+live-provider acceptance is claimed. The webapp remains light-themed; AI rewrite
+tools remain extension-only. Historical captures below are unchanged.
+
 ## Languages and regions — 30 November 2026
 
 | ![German Switzerland writing settings on desktop](regions-settings-1440.png) | ![Paired selectors at 390px with a dark system preference](regions-settings-390.png) | ![Stacked regional controls at 320px](regions-settings-320.png) | ![French Canada guest checker flags the typo but accepts GitHub and Shopify](regions-guest-french-1440.png) |
