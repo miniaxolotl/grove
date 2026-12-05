@@ -142,11 +142,12 @@ test("checking an unavailable narration never prepares replacement audio", async
   page,
 }) => {
   await setupNote(page);
-  let id: string;
+  let reedId: string;
   let generations = 0;
   let reads = 0;
   await page.route("**/memories/*/speech", (route) => {
-    id = route.request().postDataJSON().id;
+    const { id, voiceId } = route.request().postDataJSON();
+    if (voiceId === "reed") reedId = id;
     generations++;
     return route.fulfill({
       json: {
@@ -155,7 +156,7 @@ test("checking an unavailable narration never prepares replacement audio", async
           id,
           kind: "readAloud",
           status: "succeeded",
-          voiceId: "reed",
+          voiceId,
           playable: true,
           error: null,
         },
@@ -164,7 +165,22 @@ test("checking an unavailable narration never prepares replacement audio", async
   });
   await page.route("**/api/grove/speech/*", (route) => {
     reads++;
+    expect(route.request().url()).toMatch(new RegExp(`/${reedId}$`));
     if (reads === 1)
+      return route.fulfill({
+        json: {
+          success: true,
+          data: {
+            id: reedId,
+            kind: "readAloud",
+            status: "succeeded",
+            voiceId: "reed",
+            playable: true,
+            error: null,
+          },
+        },
+      });
+    if (reads === 2)
       return route.fulfill({
         status: 503,
         json: {
@@ -176,7 +192,7 @@ test("checking an unavailable narration never prepares replacement audio", async
       json: {
         success: true,
         data: {
-          id,
+          id: reedId,
           kind: "readAloud",
           status: "failed",
           voiceId: "reed",
@@ -194,6 +210,30 @@ test("checking an unavailable narration never prepares replacement audio", async
   await expect(
     page.getByRole("button", { name: "Play read-aloud audio" }),
   ).toBeVisible();
+  await page.route("**/api/grove/account/settings", (route) =>
+    route.fulfill({
+      json: { success: true, data: route.request().postDataJSON() },
+    }),
+  );
+  for (const [current, next] of [
+    ["Reed", "Moss"],
+    ["Moss", "Reed"],
+  ]) {
+    await page
+      .getByRole("button", { name: `Change voice: ${current}`, exact: true })
+      .click();
+    await page.getByRole("radio", { name: new RegExp(next, "i") }).check();
+    await page.getByRole("button", { name: "Use voice" }).click();
+    if (next === "Moss") {
+      await prepare.click();
+      await expect(
+        page.getByRole("button", { name: "Play read-aloud audio" }),
+      ).toBeVisible();
+    }
+  }
+  await expect(
+    page.getByRole("button", { name: "Play read-aloud audio" }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Close read aloud" }).click();
   await page.getByRole("button", { name: "Write", exact: true }).click();
   await page.getByRole("button", { name: "Preview", exact: true }).click();
@@ -201,7 +241,7 @@ test("checking an unavailable narration never prepares replacement audio", async
   await open.click();
   await page.getByRole("button", { name: "Check again" }).click();
   await expect(prepare).toBeVisible();
-  expect([generations, reads]).toEqual([1, 2]);
+  expect([generations, reads]).toEqual([2, 3]);
 });
 
 test("transcript replacement and undo preserve the live draft and source player", async ({
@@ -210,9 +250,18 @@ test("transcript replacement and undo preserve the live draft and source player"
   await setupNote(page);
   const finish = Promise.withResolvers<void>();
   let id: string;
-  let writes = 0;
+  const writes: unknown[] = [];
   await page.route("**/media/*/transcript", (route) => {
-    if (route.request().method() !== "GET") writes++;
+    if (route.request().method() !== "GET") {
+      writes.push(route.request().postDataJSON());
+      if (writes.length === 1) return route.abort();
+      return route.fulfill({
+        json: {
+          success: true,
+          data: { text: "The river was high.", version: 1 },
+        },
+      });
+    }
     return route.fulfill({
       json: { success: true, data: { text: "", version: 0 } },
     });
@@ -269,5 +318,22 @@ test("transcript replacement and undo preserve the live draft and source player"
   expect(
     await player.locator("audio").evaluate((el, first) => el === first, source),
   ).toBe(true);
-  expect(writes).toBe(0);
+  expect(writes).toHaveLength(0);
+  await player.getByRole("button", { name: "Transcribe", exact: true }).click();
+  await player
+    .getByRole("button", { name: "Replace draft with transcription" })
+    .click();
+  const save = player.getByRole("button", { name: "Save transcript" });
+  const undo = player.getByRole("button", {
+    name: "Undo transcript replacement",
+  });
+  await save.click();
+  await expect(player.getByRole("alert")).toBeVisible();
+  await expect(undo).toBeDisabled();
+  await expect(draft).toBeDisabled();
+  await save.click();
+  await expect(draft).toBeEnabled();
+  await expect(undo).toHaveCount(0);
+  expect(writes).toHaveLength(2);
+  expect(writes[1]).toEqual(writes[0]);
 });

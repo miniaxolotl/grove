@@ -28,7 +28,7 @@ remain usable when speech is disabled or unavailable.
    **Willow**, **Cedar** and **Brook** choices remain visible but unavailable;
    choose a replacement explicitly. They are never silently mapped to Moss.
    When ready, the full-width player appears in place. Returning to that saved
-   revision during the same visit rechecks its prepared audio and shows the player
+   revision and voice during the same visit rechecks its prepared audio and shows the player
    first unless you closed it. Playing is a separate user gesture. The narration
    uses a CommonMark syntax tree: code (including indented/nested/unfinished fences),
    images, raw HTML nodes, owned-media references and link definitions are silent.

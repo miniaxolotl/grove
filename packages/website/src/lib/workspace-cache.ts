@@ -94,8 +94,7 @@ export class WorkspaceCache {
     string,
     {
       version: number;
-      voiceId: SpeechVoiceId;
-      id: string;
+      voices: Partial<Record<SpeechVoiceId, string>>;
       collapsed: boolean;
     }
   >();

@@ -214,6 +214,7 @@ function ReadAloudSource({ noteId, version }: Source) {
   const saveGeneration = useRef(0);
   const voiceId =
     selected ?? access.account?.readAloudVoiceId ?? defaultSpeechVoice;
+  const receiptId = receipt?.voices[voiceId];
   const voiceName = (access.account?.speechVoices ?? speechVoices).find(
     (voice) => voice.id === voiceId,
   )?.name;
@@ -226,6 +227,7 @@ function ReadAloudSource({ noteId, version }: Source) {
   };
   async function remember(value: SpeechVoiceId) {
     const generation = ++saveGeneration.current;
+    if (value !== voiceId) setReceipt(savedReceipt());
     setSelected(value);
     setRemembering("saving");
     try {
@@ -260,21 +262,20 @@ function ReadAloudSource({ noteId, version }: Source) {
         </button>
         {open && (
           <span className="speech-header-actions">
-            {access.enabled &&
-              (access.available || receipt?.voiceId === voiceId) && (
-                <button
-                  type="button"
-                  className="speech-voice-trigger"
-                  disabled={!access.available}
-                  aria-label={`Change voice: ${voiceName}`}
-                  aria-haspopup="dialog"
-                  aria-expanded={choosing}
-                  onClick={() => setChoosing(true)}
-                >
-                  {voiceName}
-                  <ChevronDown size={14} aria-hidden="true" />
-                </button>
-              )}
+            {access.enabled && (access.available || receiptId) && (
+              <button
+                type="button"
+                className="speech-voice-trigger"
+                disabled={!access.available}
+                aria-label={`Change voice: ${voiceName}`}
+                aria-haspopup="dialog"
+                aria-expanded={choosing}
+                onClick={() => setChoosing(true)}
+              >
+                {voiceName}
+                <ChevronDown size={14} aria-hidden="true" />
+              </button>
+            )}
             <IconButton label="Close read aloud" onClick={close}>
               <X size={16} aria-hidden="true" />
             </IconButton>
@@ -289,11 +290,17 @@ function ReadAloudSource({ noteId, version }: Source) {
               voiceId={voiceId}
               access={access}
               remembering={remembering}
-              receiptId={receipt?.voiceId === voiceId ? receipt.id : undefined}
+              receiptId={receiptId}
               onDiscard={(accessLost) => {
-                if (savedReceipt()?.id === receipt?.id)
-                  cache.narrations.delete(noteId);
-                setReceipt(undefined);
+                const entry = savedReceipt();
+                if (entry && entry.voices[voiceId] === receiptId) {
+                  const voices = { ...entry.voices };
+                  delete voices[voiceId];
+                  if (Object.keys(voices).length)
+                    cache.narrations.set(noteId, { ...entry, voices });
+                  else cache.narrations.delete(noteId);
+                }
+                setReceipt(savedReceipt());
                 if (accessLost) close();
               }}
               onRetry={() => void remember(voiceId)}
@@ -461,13 +468,19 @@ function SpeechPreparation({
     job.playable &&
     job.voiceId === voice.id;
   useEffect(() => {
-    if (playable)
+    if (playable) {
+      const previous = cache.narrations.get(source.noteId);
       cache.narrations.set(source.noteId, {
         version: source.version,
-        voiceId: voice.id,
-        id: job.id,
+        voices: {
+          ...(previous?.version === source.version
+            ? previous.voices
+            : undefined),
+          [voice.id]: job.id,
+        },
         collapsed: false,
       });
+    }
   }, [cache, playable, job, source.noteId, source.version, voice.id]);
   if (playable)
     return (
