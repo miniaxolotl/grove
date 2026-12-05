@@ -259,6 +259,11 @@ export class WorkspaceCache {
           this.endSession();
         } else if (
           [403, 404, 410].includes(error.status) &&
+          /^\/memories\/[^/]+\/comments$/.test(path)
+        ) {
+          this.commentDrafts.forget(path.split("/")[2]);
+        } else if (
+          [403, 404, 410].includes(error.status) &&
           previewResource(path)
         ) {
           const target = previewResource(path)!;

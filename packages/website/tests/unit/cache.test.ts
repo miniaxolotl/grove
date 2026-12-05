@@ -58,6 +58,21 @@ const preview: GroveLinkPreview = {
 };
 const previewTarget = { kind: "note" as const, id: note.id };
 
+test("comment drafts clear for a denied note and on session disposal", async () => {
+  const cache = cacheWith(async () => {
+    throw new DashboardApiError("forbidden", "Unavailable", 403);
+  });
+  cache.commentDrafts.set(note.id, "thread", "Held reply");
+  cache.commentDrafts.set("other", "thread", "Other reply");
+  await expect(
+    cache.api(`/memories/${note.id}/comments`),
+  ).rejects.toMatchObject({ status: 403 });
+  expect(cache.commentDrafts.get(note.id, "thread")).toBeUndefined();
+  expect(cache.commentDrafts.get("other", "thread")?.text).toBe("Other reply");
+  cache.dispose();
+  expect(cache.commentDrafts.get("other", "thread")).toBeUndefined();
+});
+
 test("explicit access checks bypass fresh snapshots without cancelling shared readers", async () => {
   let reads = 0;
   const held = Promise.withResolvers<unknown>();
