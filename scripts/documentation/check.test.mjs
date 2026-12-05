@@ -79,6 +79,25 @@ test("checks incoming root README and agent-guide links as well as documentation
   ]);
 });
 
+test("checks root design links, incoming anchors and source lines", async (t) => {
+  const root = await fixture(t, {
+    "documentation/a.md": "# A\n[design](../DESIGN.md#colors)\n",
+    "AGENTS.md": "# Agents\n[design](DESIGN.md)\n",
+    "DESIGN.md":
+      '---\nname: Grove\ncolors:\n  primary: "#284C38"\n---\n# Design\n## Colors\n[owner](documentation/a.md)\n[missing](documentation/gone.md)\n',
+  });
+  const result = await checkDocumentation(root);
+  assert.equal(result.files, 3);
+  assert.deepEqual(result.errors, [
+    {
+      file: "DESIGN.md",
+      line: 9,
+      url: "documentation/gone.md",
+      code: "missing-file",
+    },
+  ]);
+});
+
 test("HTML images and reference definitions report broken targets rather than silently passing", async (t) => {
   const root = await fixture(t, {
     "documentation/a.md":
