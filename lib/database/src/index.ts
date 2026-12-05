@@ -95,6 +95,10 @@ export async function probeDatabase(db: Knex) {
   await db.raw("SELECT status, archive_operation_id FROM projects LIMIT 0");
   await db.raw("SELECT duration_ms FROM speech_usage LIMIT 0");
   await db.raw("SELECT archive_operation_id FROM memories LIMIT 0");
+  await db.raw(
+    "SELECT mapped_version, range_start, range_end FROM note_comment_threads LIMIT 0",
+  );
+  await db.raw("SELECT thread_id, body FROM note_comment_messages LIMIT 0");
   await db.raw("SELECT context FROM conversation_turns LIMIT 0");
   await db.raw(
     "SELECT tools, tools_version, documents_version FROM conversations LIMIT 0",

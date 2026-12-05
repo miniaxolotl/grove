@@ -133,6 +133,7 @@ export function NoteContextMenu({
   media,
   edit,
   addImage,
+  addComment,
 }: {
   editor: RefObject<EditorView | null>;
   surface: RefObject<HTMLDivElement | null>;
@@ -144,6 +145,7 @@ export function NoteContextMenu({
   media?: { noteId: string; version?: number; live?: boolean };
   edit: () => void;
   addImage?: () => void;
+  addComment?: (range: { from: number; to: number }) => void;
 }) {
   const [context, setContext] = useState<Context | null>(null);
   const [message, setMessage] = useState("");
@@ -345,6 +347,12 @@ export function NoteContextMenu({
       disabled: !context.selected,
     });
     if (!preview) {
+      if (addComment && context.selected)
+        actions.push({
+          label: "Add comment",
+          disabled: !writable,
+          run: () => mutate(() => addComment(context.state.selection.main)),
+        });
       actions.push({
         label: "Cut",
         run: () => {

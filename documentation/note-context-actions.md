@@ -7,6 +7,8 @@ transcript text fields, sliders or selects, or in public/read-only reader pages.
 
 - **Text:** Undo/Redo, copy selection, cut, paste plain text, select all and
   Bold/Italic/Code. Preview offers copying note Markdown and returning to editing.
+  A saved selection in Write or Markdown offers **Add comment** to start a
+  [private passage discussion](structured-documents.md#private-passage-comments).
   Add image uses the existing upload flow when the saved note is ready for media.
 - **Images:** open or download the retained original, copy the authenticated media
   address or Markdown, select the exact reference in Markdown, or remove it from
@@ -43,8 +45,8 @@ focuses the persistent note surface, retaining keyboard context actions and Undo
 media, transcripts or historical revisions. Copied media addresses still require
 the current account's authorization; they do not enable public sharing.
 
-No backend, migration or provider configuration change is required. Context actions
-share the current recording/speech controls and normal note-save contracts.
+Clipboard, formatting and media actions use the current recording/speech controls
+and normal note-save contracts. Passage comments require the comment API and migration.
 [Reviewed captures](design/screenshots/note-context-actions/README.md).
 
 ## Verification
