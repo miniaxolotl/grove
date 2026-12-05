@@ -40,6 +40,8 @@ acceptance. [Dated records](archive/README.md) must not be treated as current st
 
 ## Designs
 
+- [Design system](../DESIGN.md) — scoped tokens, typography, layout, motion and
+  component guidance for the website, workspace and browser panel.
 - [Browser extension design](design/browser-extension.md) — release requirements
   and deferred scope for Chrome, Firefox and Edge.
 - [Structured documents, targeted edits and revision diffs](design/structured-documents.md)

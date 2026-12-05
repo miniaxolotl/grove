@@ -1,53 +1,36 @@
 # Grove website design kit
 
-Collection 04, 20 October 2026. Canonical home: https://grovenote.app.
+Collection 04 identity assets, 20 October 2026. Canonical home:
+https://grovenote.app.
 
-## Files
+## Current guidance
 
-- `/brand-kit/index.html`: visual specimen and individual downloads.
-- `tokens.css`: runtime semantic colours. `tokens.json`: shared layout and motion.
-- `asset-manifest.json`: marketing-library provenance and SHA-256 of imported assets.
+The root [DESIGN.md](../../../DESIGN.md) owns current scoped tokens, typography,
+layout and component guidance. [Website presentation](../../../documentation/website-marketing-05.md)
+owns public-page behavior; [product copy](../../../documentation/development/product-copy.md)
+owns wording. Follow these rather than restoring collection-era sizing, reveal
+animations or repeated developer/setup sections.
+
+## Assets and provenance
+
+The separate `marketing/` library beside the Grove checkout owns the originals:
+`guidelines/grove.md`, `identity-library/grove/README.md` and its typography/palette
+files. Use those for brand decisions, while current application contracts own
+feature claims and destinations. The restored collection contains older domains
+and release descriptions; do not copy them into current product UI.
+
+- `tokens.css`: runtime brand colors.
+- `tokens.json`: Collection 04 snapshot, including historical layout/motion values;
+  not the current cross-surface UI specification.
+- `asset-manifest.json`: marketing-library sources and imported-asset SHA-256 hashes.
+- `grove.pdf`: the collection's printable brand guide.
 - `../public/brand-kit/`: outlined primary/inverse signatures, wordmarks, symbols,
-  native-size icons, WOFF2 fonts and licences, social artwork and campaign banner.
-- The accompanying PDF is the printable brand guide.
+  native-size icons, licensed WOFF2 fonts, social artwork and specimen downloads.
+- `../public/materials/manifest.json`: Collection 05 illustrations and sources.
+- `../public/marketing-kit.json`: later approved marketing artwork and attribution.
 
-## Identity and type
-
-Preserve the approved **19 / Sprout** and outlined wordmark, including padding.
-Use **Space Grotesk** at 600 for headlines, 500 for section titles and navigation,
-400 for body copy. Reserve **JetBrains Mono** at 400/500 for code and structured
-metadata. Keep headlines upright. Fonts are self-hosted and their licences travel
-with them. Authentic product captures retain their original UI and provenance.
-
-Paper `#faf9f3`, forest/ink `#284c38`, support `#c7df9e`. Use calm notebook pages,
-journal fragments and visibly related notes. Label illustrated workflows.
-
-## Composition
-
-Use the family 1280px frame, 20/32/48px gutters and 8px spacing rhythm. Controls
-are at least 44px, primary actions 48px. Use 12px buttons and 16 to 24px surfaces.
-`src/app/brand-family.css` is the collection layer after the structural CSS.
-
-Lead with the private notebook. Show writing, nested notebooks, journaling, semantic
-search and connections. The dedicated developer section explains scoped agent
-memory without making it a prerequisite for taking notes.
-
-Notebook signup: **/sign-up**. Connected-agent setup: **/install**. Self-hosting:
-**/self-host**. Keep these paths distinct. The connection command is
-`npx @miniaxolotl/grove connect`. Supported tools include OpenCode, Claude Code and
-Codex. Current storage is PostgreSQL/pgvector; model choices vary by deployment.
-
-## Voice, motion and quality
-
-Thoughtful, human and concrete. Start with the idea worth keeping. Use technical
-language in the developer sequence, short sentences and ordinary punctuation.
-Avoid claims that Grove automatically remembers everything or reads every note.
-
-Entrances take 700 to 900ms, one-time section reveals 600ms, interactions 200ms.
-Reduced motion is static and content stays readable without JavaScript. Preserve
-keyboard navigation, focus, authentic product behaviour and tenant boundaries.
-
-Run repository lint, types, build, artifact checks and the website regression
-suite. Review notebook and agent destinations, auth setup, legal pages, narrow
-layouts, contrast, reduced motion, icons and sharing. Record browser captures in
-documentation/design/screenshots with viewport and fixture provenance.
+Preserve the selected **19 / Sprout** artwork, proportions and clear space.
+Include font licenses when redistributing fonts. Collection guides, PDFs and
+downloaded bundles retain their original identity guidance and provenance; do not
+treat their product descriptions as current feature claims. Illustrated workflows
+use sample content; authentic captures retain their source and viewport evidence.
