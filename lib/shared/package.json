@@ -17,6 +17,7 @@
     "./writing-assets": "./src/writing-assets.ts",
     "./writing-harper-worker": "./src/writing-harper-worker.ts",
     "./writing-settings": "./src/writing-settings.ts",
+    "./writing-ui": "./src/writing-ui.ts",
     "./writing-preferences": "./src/writing-preferences.ts",
     "./writing-locales": "./src/writing-locales.ts",
     "./writing-enhanced-profile": "./src/writing-enhanced-profile.ts",

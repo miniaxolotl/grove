@@ -40,6 +40,10 @@ export default defineConfig({
       testMatch: "ask-reuse.spec.ts",
     },
     {
+      name: "writing",
+      testMatch: ["writing.spec.ts", "enhanced-writing.spec.ts"],
+    },
+    {
       name: "workspace",
       testMatch: "workspace.spec.ts",
       grep: union(...dashboard, ask, relationships, sharing),
@@ -55,6 +59,8 @@ export default defineConfig({
         "**/shared-reader.spec.ts",
         "**/ask-reuse.spec.ts",
         "**/dependency-sanitizer.spec.ts",
+        "**/writing.spec.ts",
+        "**/enhanced-writing.spec.ts",
       ],
       grep: union(...dashboard),
     },

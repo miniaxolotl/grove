@@ -10,6 +10,29 @@ import type { WritingIssue } from "@lib/shared/writing-settings";
  * paired with a text label in the issue card, never color alone.
  */
 export const setWritingIssues = StateEffect.define<WritingIssue[]>();
+export const setActiveWritingIssue = StateEffect.define<WritingIssue | null>();
+
+export const writingActiveField = StateField.define({
+  create: () => Decoration.none,
+  update(value, transaction) {
+    for (const effect of transaction.effects)
+      if (effect.is(setActiveWritingIssue)) {
+        const issue = effect.value;
+        return issue &&
+          issue.to > issue.from &&
+          issue.to <= transaction.state.doc.length
+          ? Decoration.set([
+              Decoration.mark({ class: "grove-writing-active" }).range(
+                issue.from,
+                issue.to,
+              ),
+            ])
+          : Decoration.none;
+      }
+    return transaction.docChanged ? Decoration.none : value;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
 
 const spellingMark = Decoration.mark({
   class: "grove-writing-spelling",

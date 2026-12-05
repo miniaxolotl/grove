@@ -1,5 +1,9 @@
 import { z } from "zod";
 import {
+  writingIssueText,
+  writingReplacementText,
+} from "@lib/shared/writing-ui";
+import {
   writingMessage,
   type WritingIssue,
   type WritingLocale,
@@ -17,6 +21,7 @@ export type ReviewState = {
   locale?: WritingLocale | null;
   issues: (WritingIssue & { before?: string; after?: string })[];
   feedback?: string;
+  pendingWord?: string;
   site?: string;
 };
 export const reviewActionSchema = z
@@ -45,12 +50,12 @@ export function reviewSummary(state: ReviewState) {
 export const reviewStyle = `
 :host{all:initial;color-scheme:light dark;font:14px/20px system-ui,sans-serif}
 *{box-sizing:border-box}[hidden]{display:none!important}
-.review{--paper:light-dark(#fff,#222624);--ink:light-dark(#212722,#edf2e8);--quiet:light-dark(#535c55,#b5c3b4);--edge:light-dark(#dce2dc,#465446);--spell:light-dark(#b42318,#ffb4ab);--grammar:light-dark(#9a4d00,#ffd08a);--clean:light-dark(#24633b,#b6d5ad);background:var(--paper);color:var(--ink);font:14px/20px system-ui,sans-serif;display:flex;flex-direction:column;min-height:0;max-height:100%;text-align:start}
+.review{--paper:light-dark(#fff,#222624);--ink:light-dark(#212722,#edf2e8);--quiet:light-dark(#535c55,#b5c3b4);--edge:light-dark(#dce2dc,#465446);--spell:light-dark(#b42318,#ffb4ab);--grammar:light-dark(#805000,#ffd08a);--clean:light-dark(#24633b,#b6d5ad);--action:light-dark(#eaf0df,#343e32);background:var(--paper);color:var(--ink);font:14px/21px system-ui,sans-serif;display:flex;flex-direction:column;min-height:0;max-height:100%;text-align:start}
 .review button{font:inherit;color:inherit;min-height:32px;padding:6px 8px;border:0;border-radius:4px;background:transparent;cursor:pointer;overflow-wrap:anywhere;text-align:start}
 .review button:hover{background:light-dark(#edf0ec,#343c36)}
 .review button:focus-visible,.review input:focus-visible,.review summary:focus-visible,.review-list:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .review-head{display:flex;align-items:center;gap:8px;min-height:32px;flex:none}
-.review-title{font-size:15px;font-weight:600;flex:1;min-width:0}
+.review-title{font-size:14px;font-weight:600;flex:1;min-width:0}
 .review .review-close{font-size:20px;text-align:center;width:32px;padding:4px;flex:none}
 .review-summary{margin:4px 0 8px;color:var(--quiet);font-size:12px;line-height:18px;overflow-wrap:anywhere}
 .review-filters{display:flex;gap:4px;flex-wrap:wrap;padding-bottom:8px;flex:none}
@@ -59,14 +64,17 @@ export const reviewStyle = `
 .review-list{overflow:auto;overscroll-behavior:contain;min-height:0;flex:1;padding:2px 4px 2px 2px;scroll-padding:8px}
 .issue-row{position:relative;padding:4px 0 8px;margin:0 0 4px}
 .review .issue-label{width:100%;padding:4px 0;min-height:32px;line-height:20px}
-.issue-original{overflow-wrap:anywhere;white-space:pre-wrap;text-decoration:underline dotted var(--grammar);text-underline-offset:3px}.spelling .issue-original{text-decoration:underline wavy var(--spell)}
+.issue-original{overflow-wrap:anywhere;white-space:pre-wrap;unicode-bidi:isolate;text-decoration:underline dotted var(--grammar);text-underline-offset:3px}.spelling .issue-original{text-decoration:underline wavy var(--spell)}
 .issue-kind{display:block;color:var(--grammar);font-size:12px;margin-top:2px;line-height:18px}.spelling .issue-kind{color:var(--spell)}
 .issue-detail{padding:4px 0 8px}
 .issue-explanation{font-size:13px;line-height:20px;margin:8px 0;color:var(--quiet)}
 .issue-choices{display:grid;gap:4px}
 .review[data-detail=true] .issue-kind{display:none}
 .review[data-detail=true] .issue-row{padding:0;margin:0}.review[data-detail=true] .issue-detail{padding:0}.review[data-detail=true] .issue-label{min-height:0;padding:0 0 8px}
-.review .replacement{background:light-dark(#edf0ec,#343c36);min-height:36px;padding:8px 10px;font-weight:500;white-space:pre-wrap}
+.review .replacement{background:var(--action);border-radius:5px;min-height:40px;padding:8px 10px;font-weight:500;white-space:pre-wrap;unicode-bidi:isolate}
+.review .replacement:hover{background:color-mix(in srgb,var(--ink) 8%,var(--action))}
+.review button:disabled{opacity:.6;cursor:default}
+.manual-correction{margin:6px 0;font-size:13px;color:var(--quiet)}
 .issue-actions{display:flex;gap:8px;align-items:start;flex-wrap:wrap;margin-top:8px}
 .issue-actions details{position:relative}.issue-actions summary,.review-more summary{list-style:none;cursor:pointer;min-height:32px;padding:6px 8px}
 .issue-actions details[open],.review-more[open]{padding-bottom:4px}
@@ -106,7 +114,7 @@ export class WritingReview {
       close?: () => void;
       settings?: () => void;
       sidebar?: () => void;
-      reveal?: (issue: WritingIssue) => void;
+      reveal?: (issue?: WritingIssue) => void;
     },
   ) {
     this.element.className = "review";
@@ -250,11 +258,15 @@ export class WritingReview {
       const key = button.dataset.filter!;
       button.textContent = `${key === "all" ? "All" : key === "spelling" ? "Spelling" : "Grammar"} ${key === "all" ? spelling + grammar : key === "spelling" ? spelling : grammar}`;
     }
-    this.renderRows();
+    if (
+      this.selected &&
+      !state?.issues.some((issue) => issue.id === this.selected)
+    )
+      this.select();
+    else this.renderRows();
   }
   select(issueId?: string) {
     if (issueId && !this.selected) this.overviewScroll = this.body.scrollTop;
-    if (issueId) this.filter = "all";
     this.selected = issueId;
     this.signature = "";
     this.renderRows();
@@ -298,7 +310,9 @@ export class WritingReview {
       state?.phase === "ready"
         ? state.issues.filter(
             (issue) =>
-              this.filter === "all" || issueCategory(issue) === this.filter,
+              issue.id === selected?.id ||
+              this.filter === "all" ||
+              issueCategory(issue) === this.filter,
           )
         : [];
     const signature = JSON.stringify([
@@ -308,6 +322,8 @@ export class WritingReview {
       issues,
       this.selected,
       this.filter,
+      state?.canApply,
+      state?.pendingWord,
     ]);
     if (signature === this.signature) return;
     this.signature = signature;
@@ -337,9 +353,16 @@ export class WritingReview {
       const at = this.body.children.item(issueIndex);
       if (at !== row) this.body.insertBefore(row, at);
       row.hidden = !!selected && selected.id !== issue.id;
-      const current = JSON.stringify([issue, this.selected === issue.id]);
+      const current = JSON.stringify([
+        issue,
+        this.selected === issue.id,
+        state?.canApply,
+        state?.pendingWord,
+      ]);
       if (row.dataset.render === current) continue;
       row.dataset.render = current;
+      const optionsOpen =
+        !!row.querySelector<HTMLDetailsElement>("details")?.open;
       row.replaceChildren();
       const label = this.button(
         `${issue.original} — ${issueCategory(issue) === "spelling" ? "Spelling" : "Grammar"}`,
@@ -347,7 +370,9 @@ export class WritingReview {
           this.select(issue.id);
           this.options.reveal?.(issue);
           row!
-            .querySelector<HTMLButtonElement>(".replacement")
+            .querySelector<HTMLButtonElement>(
+              ".replacement, .issue-actions button",
+            )
             ?.focus({ preventScroll: true });
         },
         "issue-label",
@@ -360,7 +385,7 @@ export class WritingReview {
       );
       const original = document.createElement("span");
       original.className = "issue-original";
-      original.textContent = issue.original;
+      original.textContent = writingIssueText(issue.original);
       const kind = document.createElement("span");
       kind.className = "issue-kind";
       kind.textContent =
@@ -379,17 +404,30 @@ export class WritingReview {
       detail.className = "issue-detail";
       const choices = document.createElement("div");
       choices.className = "issue-choices";
-      for (const replacement of issue.replacements.slice(0, 1)) {
+      const replacementButton = (replacement: string) => {
+        if (!state?.canApply && replacement === "") {
+          const manual = document.createElement("p");
+          manual.className = "manual-correction";
+          manual.textContent = `Remove “${writingIssueText(issue.original)}” in the text.`;
+          return manual;
+        }
+        const label = writingReplacementText(issue.original, replacement);
         const button = this.button(
-          state?.canApply
-            ? replacement || "Remove"
-            : `Copy ${replacement || "correction"}`,
+          state?.canApply ? label : `Copy correction: ${label}`,
           () => this.run("apply", issue.id, replacement),
           "replacement",
         );
-        button.title = `Replace “${issue.original}” with “${replacement}”`;
+        button.setAttribute(
+          "aria-label",
+          state?.canApply
+            ? `${label} — replace “${writingIssueText(issue.original)}”`
+            : `Copy correction “${label}” for “${writingIssueText(issue.original)}”`,
+        );
         button.dataset.actionKey = `replace:${issue.id}:${replacement}`;
-        choices.append(button);
+        return button;
+      };
+      for (const replacement of issue.replacements.slice(0, 1)) {
+        choices.append(replacementButton(replacement));
       }
       const explanation = document.createElement("p");
       explanation.className = "issue-explanation";
@@ -399,13 +437,22 @@ export class WritingReview {
       );
       const actions = document.createElement("div");
       actions.className = "issue-actions";
+      const ignore = this.button("Ignore", () => this.run("ignore", issue.id));
+      ignore.setAttribute(
+        "aria-label",
+        `Ignore “${writingIssueText(issue.original)}”`,
+      );
       actions.append(
-        this.button("Ignore", () => this.run("ignore", issue.id)),
+        ignore,
         this.button("All issues", () => {
           this.select();
-          row!
-            .querySelector<HTMLButtonElement>(".issue-label")
-            ?.focus({ preventScroll: true });
+          this.options.reveal?.();
+          const target =
+            row?.isConnected && !row.hidden
+              ? row.querySelector<HTMLButtonElement>(".issue-label")
+              : (this.body.querySelector<HTMLButtonElement>(".issue-label") ??
+                this.checkButton);
+          target?.focus({ preventScroll: true });
         }),
       );
       if (
@@ -417,30 +464,25 @@ export class WritingReview {
         const more = document.createElement("details"),
           summary = document.createElement("summary");
         more.className = "issue-options";
+        more.open = optionsOpen;
         summary.textContent = "Options";
         more.append(summary);
         for (const replacement of issue.replacements.slice(1))
-          more.append(
-            this.button(
-              state?.canApply
-                ? replacement || "Remove"
-                : `Copy ${replacement || "correction"}`,
-              () => this.run("apply", issue.id, replacement),
-              "replacement",
-            ),
+          more.append(replacementButton(replacement));
+        if (issue.rule === "spelling") {
+          const word = this.button("Add to dictionary", () =>
+            this.run("word", issue.id),
           );
-        if (issue.rule === "spelling")
-          more.append(
-            this.button("Add to dictionary", () => this.run("word", issue.id)),
-          );
+          word.dataset.actionKey = `word:${issue.id}`;
+          word.disabled = state?.pendingWord === issue.original;
+          more.append(word);
+        }
         if (this.options.sidebar)
           more.append(this.button("Open in sidebar", this.options.sidebar));
         if (this.options.settings)
           more.append(this.button("Writing settings", this.options.settings));
         actions.append(more);
       }
-      if (!issue.replacements.length)
-        choices.textContent = "No alternative found.";
       detail.append(choices);
       if (issue.rule !== "spelling") detail.append(explanation);
       detail.append(actions);
@@ -483,9 +525,11 @@ export class WritingReview {
       const rows = [
         ...this.body.querySelectorAll<HTMLButtonElement>(".issue-label"),
       ];
-      (rows[Math.min(focusedIndex, rows.length - 1)] ?? this.body).focus({
-        preventScroll: true,
-      });
+      (rows[Math.min(focusedIndex, rows.length - 1)] ?? this.checkButton).focus(
+        {
+          preventScroll: true,
+        },
+      );
     }
   }
 }
