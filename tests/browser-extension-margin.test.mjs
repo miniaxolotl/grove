@@ -28,7 +28,8 @@ async function writingUiFixture(
       contents: `
         import { WritingController } from "./packages/browser-extension/src/writing/controller.ts";
         import { writingSettingsSchema } from "./packages/browser-extension/src/writing/core.ts";
-        import { writingPolicy } from "./lib/shared/src/writing-assistance.ts";
+        import { writingPolicy, writingTools } from "./lib/shared/src/writing-assistance.ts";
+        import { GroveError } from "./lib/shared/src/contracts.ts";
         if (${wrappedStyles}) Object.defineProperty(ShadowRoot.prototype, "adoptedStyleSheets", {
           configurable:true, get(){return []}, set(){throw new Error("Accessing from Xray wrapper is not supported.")}
         });
@@ -47,6 +48,7 @@ async function writingUiFixture(
           {id:"article",rule:"articles",message:"articles",original:"a",from:29,to:30,replacements:["an"]}
         ];
         globalThis.writingUi = {enhanced:0, requests:[], reads:0, consented:false, settings:writingSettingsSchema.parse({automatic:false,aiRewrites:${ai}})};
+        globalThis.writingUi.renameRewrite = () => { writingTools.find(tool=>tool.id==="rewrite").label="Reword selection"; };
         const availability = () => ({available:true, authorized:true, consented:globalThis.writingUi.consented, policy:writingPolicy+":aaaaaaaaaaaaaaaa",provider:"Synthetic AI provider. Selection and nearby text are sent."});
         const workFor = (input) => ({
           id:input.id,tool:input.tool,status:"completed",expiresAt:new Date(Date.now()+60000).toISOString(),
@@ -60,7 +62,12 @@ async function writingUiFixture(
           ...(${ai} ? {tools:{
             availability,
             consent:async()=>{globalThis.writingUi.consented=true;return availability();},
-            request:async(input)=>{globalThis.writingUi.requests.push(input);return ${uncertain} ? {...workFor(input),status:"uncertain",result:null} : workFor(input);},
+            request:async(input)=>{
+              globalThis.writingUi.requests.push(input);
+              if (globalThis.writingUi.failure === "limit") throw new GroveError("usage_limit","PRIVATE_DIAGNOSTIC",429,{resource:"writing",resetAt:"2026-12-09T12:30:00Z"});
+              if (globalThis.writingUi.failure === "unknown") throw new Error("PRIVATE_DIAGNOSTIC");
+              return ${uncertain} ? {...workFor(input),status:"uncertain",result:null} : workFor(input);
+            },
             get:async()=>{globalThis.writingUi.reads++;return workFor(globalThis.writingUi.requests.at(-1));},cancel:async()=>{}
           }} : {})
         });
@@ -334,6 +341,49 @@ test("uncertain rewrite acceptance offers status reconciliation without another 
     { ai: true, uncertain: true },
   );
 });
+
+for (const failure of ["limit", "unknown"]) {
+  test(`rewrite labels preserve tool identity and ${failure} errors stay useful and private`, async () => {
+    await writingUiFixture(
+      async (page) => {
+        await page.evaluate((failure) => {
+          globalThis.writingUi.renameRewrite();
+          globalThis.writingUi.failure = failure;
+          const field = document.querySelector("textarea");
+          field.focus();
+          field.setSelectionRange(0, 18);
+        }, failure);
+        await page.getByRole("button", { name: "Use AI", exact: true }).click();
+        await page
+          .getByRole("menuitem", { name: "Reword selection", exact: true })
+          .click();
+        const card = page.getByRole("dialog", { name: "AI writing tools" });
+        await card
+          .getByRole("button", { name: "Generate alternatives" })
+          .click();
+        await expect(card.locator(".status")).toContainText(
+          failure === "limit" ? "Rewrite limit reached." : "Not confirmed.",
+        );
+        await expect(card).not.toContainText("PRIVATE_DIAGNOSTIC");
+        assert.equal(
+          await page.evaluate(() => globalThis.writingUi.requests[0].tool),
+          "rewrite",
+        );
+        assert.equal(
+          await page.evaluate(() => globalThis.writingUi.requests.length),
+          1,
+        );
+        await expect(
+          card.getByRole("button", { name: "Check status", exact: true }),
+        ).toHaveCount(failure === "unknown" ? 1 : 0);
+        await expect(page.locator("textarea")).toHaveValue(
+          "This is a sentnce. This is an a apple.",
+        );
+      },
+      { ai: true },
+    );
+  });
+}
 
 test("installed margin writing keeps counts, pause, prose adapters and review scoped to the field", async () => {
   const directory = await mkdtemp(

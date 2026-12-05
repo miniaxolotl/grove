@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixture, note } from "./fixtures/workspace-fixture";
+import { writingHistoryKey } from "./fixtures/writing-shortcut";
 import type {
   ProofingConsent,
   ProofingCheck,
@@ -460,4 +461,3 @@ test("no paragraph leaves when the credential is unavailable or the account swit
   ).toBeVisible();
   expect(transfers).toEqual([]);
 });
-import { writingHistoryKey } from "./fixtures/writing-shortcut";
