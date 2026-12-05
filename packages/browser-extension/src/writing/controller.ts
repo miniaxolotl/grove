@@ -944,6 +944,7 @@ export class WritingController {
   private reviewIssue: WritingIssue | undefined;
   private reveal(issue?: WritingIssue) {
     this.reviewIssue = issue;
+    if (!issue) this.quickReview = false;
     for (const mark of this.text.querySelectorAll<HTMLElement>(
       "mark[data-issue]",
     ))
@@ -1018,7 +1019,7 @@ export class WritingController {
       this.ignored.clear();
       this.previousText = "";
       this.invalidate();
-      if (!this.paused) void this.check();
+      if (!this.paused) void this.check(false, { localOnly: true });
       this.card.hidden = !wasOpen;
       this.badge.setAttribute("aria-expanded", String(wasOpen));
       this.emit();

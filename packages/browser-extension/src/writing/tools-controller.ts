@@ -553,23 +553,37 @@ export class WritingToolsController {
         status.textContent = this.pendingId
           ? "Not confirmed. Check status before trying again."
           : "Couldn’t start. Your text is unchanged.";
-        if (this.pendingId)
-          this.card.append(
-            this.button("Check status", () => {
-              void this.poll(epoch);
-            }),
-          );
+        if (this.pendingId) this.statusAction();
       }
       this.position();
     } finally {
       if (epoch === this.epoch) this.generating = false;
     }
   }
+  private statusAction(label = "Check status") {
+    const existing = this.card.querySelector<HTMLButtonElement>(
+      "[data-status-check]",
+    );
+    if (existing) {
+      existing.textContent = label;
+      return;
+    }
+    const control = this.button(label, () => {
+      control.disabled = true;
+      void this.poll(this.epoch, true).finally(() => {
+        control.disabled = false;
+      });
+    });
+    control.dataset.statusCheck = "true";
+    this.card.append(control);
+  }
   private renderWork() {
     if (!this.work || !this.current()) return;
     if (Date.parse(this.work.expiresAt) <= Date.now())
       this.work = { ...this.work, status: "expired", result: null };
     const work = this.work;
+    if (work.status === "uncertain") this.statusAction();
+    else this.card.querySelector("[data-status-check]")?.remove();
     const status = this.card.querySelector<HTMLElement>(".status");
     const results = this.card.querySelector<HTMLElement>(".work-results");
     if (!status || !results) return;
@@ -627,20 +641,29 @@ export class WritingToolsController {
         );
         replace.setAttribute("aria-label", `Replace with ${text}`);
         controls.append(replace);
-        controls.append(
-          this.button(
-            "Copy",
-            () => {
-              if (!this.current() || !this.freshWork()) return;
-              void copyText(text).then((ok) => {
-                status.textContent = ok
-                  ? "Copied"
-                  : "Clipboard unavailable. Select and copy the alternative manually.";
-              });
-            },
-            "copy",
-          ),
+        const copy = this.button(
+          "Copy",
+          () => {
+            if (!this.current() || !this.freshWork()) return;
+            void copyText(text).then((ok) => {
+              if (
+                !this.current() ||
+                this.work?.id !== work.id ||
+                !this.freshWork()
+              )
+                return;
+              status.textContent = ok
+                ? "Copied"
+                : "Clipboard unavailable. Select and copy the alternative manually.";
+            });
+          },
+          "copy",
         );
+        copy.setAttribute(
+          "aria-label",
+          `Copy alternative ${alternatives.childElementCount + 1}`,
+        );
+        controls.append(copy);
         row.append(passage, controls);
         alternatives.append(row);
       }
@@ -654,13 +677,14 @@ export class WritingToolsController {
     }
     this.position();
   }
-  private async poll(epoch: number) {
+  private async poll(epoch: number, manual = false) {
     if (
       !this.pendingId ||
       !this.current(epoch) ||
       document.hidden ||
       this.pollingEpoch === epoch ||
       (this.work &&
+        !(manual && this.work.status === "uncertain") &&
         !["queued", "processing", "backoff", "recovering"].includes(
           this.work.status,
         ))
@@ -686,11 +710,7 @@ export class WritingToolsController {
       if (status)
         status.textContent =
           "Status could not refresh. Your text is unchanged.";
-      this.card.append(
-        this.button("Retry status", () => {
-          void this.poll(epoch);
-        }),
-      );
+      this.statusAction("Retry status");
     } finally {
       if (this.pollingEpoch === epoch) this.pollingEpoch = undefined;
     }

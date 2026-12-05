@@ -14,7 +14,7 @@ const { default: AxeBuilder } = require("@axe-core/playwright");
 
 async function writingUiFixture(
   run,
-  { partial = false, deletion = false, ai = false } = {},
+  { partial = false, deletion = false, ai = false, uncertain = false } = {},
 ) {
   const { build } = await import("esbuild");
   const result = await build({
@@ -37,8 +37,12 @@ async function writingUiFixture(
           {id:"typo",rule:"spelling",message:"spelling",original:"sentnce",from:10,to:17,replacements:${deletion ? '[""]' : '["sentence","sentences"]'}},
           {id:"article",rule:"articles",message:"articles",original:"a",from:29,to:30,replacements:["an"]}
         ];
-        globalThis.writingUi = {enhanced:0, requests:[], consented:false, settings:writingSettingsSchema.parse({automatic:false,aiRewrites:${ai}})};
+        globalThis.writingUi = {enhanced:0, requests:[], reads:0, consented:false, settings:writingSettingsSchema.parse({automatic:false,aiRewrites:${ai}})};
         const availability = () => ({available:true, authorized:true, consented:globalThis.writingUi.consented, policy:writingPolicy+":aaaaaaaaaaaaaaaa",provider:"Synthetic AI provider. Selection and nearby text are sent."});
+        const workFor = (input) => ({
+          id:input.id,tool:input.tool,status:"completed",expiresAt:new Date(Date.now()+60000).toISOString(),
+          result:{original:input.sentence,tool:input.tool,language:"en",alternatives:["This sentence is clearer.","Here is another sentence.","<script>literal</script>"]}
+        });
         globalThis.writingUi.controller = new WritingController(editor, {
           settings:()=>globalThis.writingUi.settings,
           check:async()=>({language:"en",issues,checkedTo:37,complete:true}),
@@ -47,11 +51,8 @@ async function writingUiFixture(
           ...(${ai} ? {tools:{
             availability,
             consent:async()=>{globalThis.writingUi.consented=true;return availability();},
-            request:async(input)=>{globalThis.writingUi.requests.push(input);return {
-              id:input.id,tool:input.tool,status:"completed",expiresAt:new Date(Date.now()+60000).toISOString(),
-              result:{original:input.sentence,tool:input.tool,language:"en",alternatives:["This sentence is clearer.","Here is another sentence.","<script>literal</script>"]}
-            };},
-            get:async()=>{throw new Error("No work pending");},cancel:async()=>{}
+            request:async(input)=>{globalThis.writingUi.requests.push(input);return ${uncertain} ? {...workFor(input),status:"uncertain",result:null} : workFor(input);},
+            get:async()=>{globalThis.writingUi.reads++;return workFor(globalThis.writingUi.requests.at(-1));},cancel:async()=>{}
           }} : {})
         });
       `,
@@ -94,6 +95,15 @@ test("opening writing review is local-only while explicit checking can use enhan
       0,
       "opening an unchecked editor must not enter the manual enhanced path",
     );
+    const toggle = card.getByRole("switch", { name: "Checking in this field" });
+    await toggle.uncheck();
+    await toggle.check();
+    await expect(card.locator(".issue-label")).toHaveCount(2);
+    assert.equal(
+      await page.evaluate(() => globalThis.writingUi.enhanced),
+      0,
+      "resuming a field does not authorize a manual paragraph upload",
+    );
     await card
       .getByRole("button", { name: "Check writing", exact: true })
       .click();
@@ -115,6 +125,21 @@ test("writing detail preserves its category filter when returning to all issues"
       card.getByRole("button", { name: "Spelling 1", exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
     await expect(card.locator(".issue-label:visible")).toHaveCount(1);
+    await card.getByRole("button", { name: "Grammar 1", exact: true }).click();
+    await page.evaluate(() => {
+      const controller = globalThis.writingUi.controller;
+      controller.reviewOpen(
+        controller.state().issues.find((issue) => issue.rule === "spelling"),
+      );
+    });
+    await card.getByRole("button", { name: "All issues", exact: true }).click();
+    await expect(
+      card.getByRole("button", { name: "Grammar 1", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(
+      card.locator('.issue-label[data-category="grammar"]'),
+    ).toBeFocused();
+    await card.getByRole("button", { name: "Spelling 1", exact: true }).click();
     await card.locator(".issue-label").click();
     const ignore = card.getByRole("button", {
       name: "Ignore “sentnce”",
@@ -128,6 +153,9 @@ test("writing detail preserves its category filter when returning to all issues"
       card.getByRole("button", { name: "Spelling 0", exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
     await expect(card).toContainText("No spelling issues.");
+    await expect(
+      card.getByRole("button", { name: "Check writing", exact: true }),
+    ).toBeFocused();
     await expect(page.locator("textarea")).toHaveValue(
       "This is a sentnce. This is an a apple.",
     );
@@ -213,7 +241,7 @@ test("rewrite review uses explicit consent and separate readable Replace and Cop
       );
       const before = await field.inputValue();
       await card
-        .getByRole("button", { name: "Copy", exact: true })
+        .getByRole("button", { name: "Copy alternative 1", exact: true })
         .first()
         .click();
       await expect(card.getByRole("status")).toHaveText("Copied");
@@ -239,6 +267,37 @@ test("rewrite review uses explicit consent and separate readable Replace and Cop
       );
     },
     { ai: true },
+  );
+});
+
+test("uncertain rewrite acceptance offers status reconciliation without another generation", async () => {
+  await writingUiFixture(
+    async (page) => {
+      await page.locator("textarea").evaluate((element) => {
+        element.focus();
+        element.setSelectionRange(0, 18);
+      });
+      await page.getByRole("button", { name: "Use AI", exact: true }).click();
+      await page
+        .getByRole("menuitem", { name: "Rewrite", exact: true })
+        .click();
+      const card = page.getByRole("dialog", { name: "AI writing tools" });
+      await card.getByRole("button", { name: "Generate alternatives" }).click();
+      await expect(
+        card.getByRole("button", { name: "Check status", exact: true }),
+      ).toBeVisible();
+      assert.equal(await page.evaluate(() => globalThis.writingUi.reads), 0);
+      await card
+        .getByRole("button", { name: "Check status", exact: true })
+        .click();
+      await expect(card.locator(".alternative-text")).toHaveCount(3);
+      assert.equal(
+        await page.evaluate(() => globalThis.writingUi.requests.length),
+        1,
+      );
+      assert.equal(await page.evaluate(() => globalThis.writingUi.reads), 1);
+    },
+    { ai: true, uncertain: true },
   );
 });
 

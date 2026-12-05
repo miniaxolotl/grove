@@ -875,7 +875,7 @@
 .grove-writing-grammar {
   text-decoration-line: underline;
   text-decoration-style: dotted;
-  text-decoration-color: #32684b;
+  text-decoration-color: #805000;
   text-underline-offset: 3px;
 }
 .editor-writing {
@@ -981,6 +981,13 @@ button.grove-writing-status:hover {
   color: var(--color-muted);
   font-size: 13px;
 }
+.grove-writing-card .grove-writing-actions {
+  gap: 4px;
+  font-size: 13px;
+}
+.grove-writing-card .grove-writing-actions button {
+  padding-inline: 10px;
+}
 .grove-writing-options summary {
   cursor: pointer;
   padding: 8px 10px;
@@ -989,14 +996,22 @@ button.grove-writing-status:hover {
   border-radius: 5px;
 }
 .grove-writing-options summary::after {
-  content: "⌄";
-  margin-inline-start: 6px;
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  border-right: 1px solid currentColor;
+  border-bottom: 1px solid currentColor;
+  transform: rotate(45deg);
+  margin-inline-start: 8px;
+  vertical-align: 2px;
 }
 .grove-writing-options[open] {
   flex-basis: 100%;
 }
 .grove-writing-options[open] summary::after {
-  content: "⌃";
+  transform: rotate(225deg);
+  vertical-align: 0;
 }
 .grove-writing-options > button {
   display: block;

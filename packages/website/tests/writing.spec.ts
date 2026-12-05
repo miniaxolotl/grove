@@ -1,5 +1,6 @@
 import { test, expect, type Page } from "@playwright/test";
 import type { Memory } from "@lib/shared/contracts";
+import AxeBuilder from "@axe-core/playwright";
 import { fixture } from "./fixtures/workspace-fixture";
 
 const base = `http://127.0.0.1:${process.env.DASHBOARD_TEST_PORT || 3101}`;
@@ -467,7 +468,10 @@ test("superseding a check during worker startup keeps the next check usable", as
 
 for (const width of [1440, 390, 320]) {
   test.describe(`webapp writing at ${width}px`, () => {
-    test.use({ viewport: { width, height: 900 }, hasTouch: width < 600 });
+    test.use({
+      viewport: { width, height: width === 320 ? 480 : 900 },
+      hasTouch: width < 600,
+    });
     test("quick correction keeps one primary fix, scrollable options and a single review handoff", async ({
       page,
     }, info) => {
@@ -500,6 +504,13 @@ for (const width of [1440, 390, 320]) {
       await page.screenshot({
         path: info.outputPath(`quick-card-${width}.png`),
       });
+      expect(
+        (
+          await new AxeBuilder({ page })
+            .include(".grove-writing-card")
+            .analyze()
+        ).violations,
+      ).toEqual([]);
       const source = await typo.boundingBox();
       const popup = await card.boundingBox();
       expect(popup!.x).toBeGreaterThanOrEqual(0);

@@ -445,9 +445,12 @@ export class WritingReview {
         this.button("All issues", () => {
           this.select();
           this.options.reveal?.();
-          row!
-            .querySelector<HTMLButtonElement>(".issue-label")
-            ?.focus({ preventScroll: true });
+          const target =
+            row?.isConnected && !row.hidden
+              ? row.querySelector<HTMLButtonElement>(".issue-label")
+              : (this.body.querySelector<HTMLButtonElement>(".issue-label") ??
+                this.checkButton);
+          target?.focus({ preventScroll: true });
         }),
       );
       if (
@@ -520,9 +523,11 @@ export class WritingReview {
       const rows = [
         ...this.body.querySelectorAll<HTMLButtonElement>(".issue-label"),
       ];
-      (rows[Math.min(focusedIndex, rows.length - 1)] ?? this.body).focus({
-        preventScroll: true,
-      });
+      (rows[Math.min(focusedIndex, rows.length - 1)] ?? this.checkButton).focus(
+        {
+          preventScroll: true,
+        },
+      );
     }
   }
 }

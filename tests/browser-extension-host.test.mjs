@@ -1763,7 +1763,7 @@ for (const target of targets)
             .click();
           await expect(dialog.locator(".alternative")).toHaveCount(3);
           await dialog
-            .getByRole("button", { name: "Copy", exact: true })
+            .getByRole("button", { name: "Copy alternative 1", exact: true })
             .first()
             .click();
           await dialog.getByText("Copied", { exact: true }).waitFor();
