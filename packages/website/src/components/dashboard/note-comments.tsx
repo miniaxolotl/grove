@@ -26,6 +26,7 @@ import {
   type CommentMutation,
 } from "@lib/shared/note-comments";
 import { DashboardApiError, errorMessage } from "@/lib/dashboard-api";
+import { CommentDrafts } from "@/lib/comment-drafts";
 import { useWorkspaceCache } from "./workspace-cache";
 import { Button, IconButton } from "./ui/button";
 import { InspectorDialog } from "./ui/inspector-dialog";
@@ -124,6 +125,7 @@ export function NoteComments({
   launcher: Ref<CommentLauncher>;
 }) {
   const cache = useWorkspaceCache();
+  const [drafts] = useState(() => CommentDrafts.forWorkspace(cache));
   const path = `/memories/${noteId}/comments`;
   const [open, setOpen] = useState(false);
   const [resolved, setResolved] = useState(false);
@@ -217,10 +219,10 @@ export function NoteComments({
       : editing
         ? `edit:${editing.id}`
         : (active?.id ?? "");
-  const draft = cache.commentDrafts.get(noteId, key);
+  const draft = drafts.get(noteId, key);
   const text = draft?.text ?? "";
   const setText = (value: string) => {
-    cache.commentDrafts.set(noteId, key, value);
+    drafts.set(noteId, key, value);
     redraw((n) => n + 1);
   };
   function select(id: string) {
@@ -334,15 +336,15 @@ export function NoteComments({
     lock.current = true;
     setBusy(true);
     setNotice("");
-    cache.commentDrafts.set(
+    drafts.set(
       noteId,
       draftKey,
-      cache.commentDrafts.get(noteId, draftKey)?.text ?? "",
+      drafts.get(noteId, draftKey)?.text ?? "",
       input,
     );
     try {
       const { threadId } = await cache.api<{ threadId: string }>(path, input);
-      cache.commentDrafts.settle(noteId, draftKey, input, true);
+      drafts.settle(noteId, draftKey, input, true);
       if (input.action === "create") {
         setResolved(false);
         select(threadId);
@@ -357,7 +359,7 @@ export function NoteComments({
       refresh();
     } catch (error) {
       if (!retryable(error)) {
-        cache.commentDrafts.settle(noteId, draftKey, input, false);
+        drafts.settle(noteId, draftKey, input, false);
         refresh();
       }
       setNotice(
@@ -545,8 +547,7 @@ export function NoteComments({
                           <button
                             type="button"
                             disabled={
-                              !ready ||
-                                index.data.noteVersion !== version
+                              !ready || index.data.noteVersion !== version
                             }
                             onClick={() => {
                               if (editor && active.range) {
@@ -607,13 +608,8 @@ export function NoteComments({
                                     disabled={!editable}
                                     aria-label={`Edit ${m.root ? "comment" : "reply"}`}
                                     onClick={() => {
-                                      if (
-                                        !cache.commentDrafts.get(
-                                          noteId,
-                                          `edit:${m.id}`,
-                                        )
-                                      )
-                                        cache.commentDrafts.set(
+                                      if (!drafts.get(noteId, `edit:${m.id}`))
+                                        drafts.set(
                                           noteId,
                                           `edit:${m.id}`,
                                           m.body,

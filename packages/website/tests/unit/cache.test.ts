@@ -10,6 +10,7 @@ import type { Memory, MemoryList } from "@lib/shared/contracts";
 import { WorkspaceCache, workspaceKeys } from "../../src/lib/workspace-cache";
 import { DashboardApiError, type api } from "../../src/lib/dashboard-api";
 import { operationForRequest } from "../../src/lib/analytics-policy";
+import { CommentDrafts } from "../../src/lib/comment-drafts";
 
 const note: Memory = {
   id: "00000000-0000-4000-a000-000000000001",
@@ -62,15 +63,16 @@ test("comment drafts clear for a denied note and on session disposal", async () 
   const cache = cacheWith(async () => {
     throw new DashboardApiError("forbidden", "Unavailable", 403);
   });
-  cache.commentDrafts.set(note.id, "thread", "Held reply");
-  cache.commentDrafts.set("other", "thread", "Other reply");
+  const drafts = CommentDrafts.forWorkspace(cache);
+  drafts.set(note.id, "thread", "Held reply");
+  drafts.set("other", "thread", "Other reply");
   await expect(
     cache.api(`/memories/${note.id}/comments`),
   ).rejects.toMatchObject({ status: 403 });
-  expect(cache.commentDrafts.get(note.id, "thread")).toBeUndefined();
-  expect(cache.commentDrafts.get("other", "thread")?.text).toBe("Other reply");
+  expect(drafts.get(note.id, "thread")).toBeUndefined();
+  expect(drafts.get("other", "thread")?.text).toBe("Other reply");
   cache.dispose();
-  expect(cache.commentDrafts.get("other", "thread")).toBeUndefined();
+  expect(drafts.get("other", "thread")).toBeUndefined();
 });
 
 test("explicit access checks bypass fresh snapshots without cancelling shared readers", async () => {

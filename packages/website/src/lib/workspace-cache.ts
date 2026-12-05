@@ -89,7 +89,7 @@ function belongs(note: Memory, filters: Filters) {
 
 /** One instance per authenticated account AND session. Never persisted or shared by SSR. */
 export class WorkspaceCache {
-  readonly commentDrafts = new CommentDrafts();
+  commentDrafts?: CommentDrafts;
   readonly client: QueryClient;
   private generation = 0;
   private active = true;
@@ -145,16 +145,6 @@ export class WorkspaceCache {
         },
         mutations: { retry: false },
       },
-    });
-    this.observePrivacy((change) => {
-      if (change.terminal) this.commentDrafts.forget();
-      else if (change.scopes) {
-        for (const id of this.commentDrafts.noteIds) {
-          const note = this.client.getQueryData<Memory>(workspaceKeys.note(id));
-          if (!note || change.scopes.includes(note.projectId))
-            this.commentDrafts.forget(id);
-        }
-      } else change.ids?.forEach((id) => this.commentDrafts.forget(id));
     });
   }
 
@@ -225,7 +215,7 @@ export class WorkspaceCache {
     });
   }
   dispose() {
-    this.commentDrafts.forget();
+    this.commentDrafts?.forget();
     this.active = false;
     this.generation++;
     this.lifetime.abort();
@@ -261,7 +251,7 @@ export class WorkspaceCache {
           [403, 404, 410].includes(error.status) &&
           /^\/memories\/[^/]+\/comments$/.test(path)
         ) {
-          this.commentDrafts.forget(path.split("/")[2]);
+          this.commentDrafts?.forget(path.split("/")[2]);
         } else if (
           [403, 404, 410].includes(error.status) &&
           previewResource(path)
@@ -1631,4 +1621,4 @@ export class WorkspaceCache {
     this.publish?.(change);
   }
 }
-import { CommentDrafts } from "./comment-drafts";
+import type { CommentDrafts } from "./comment-drafts";

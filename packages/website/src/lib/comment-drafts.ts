@@ -1,7 +1,26 @@
 import type { CommentMutation } from "@lib/shared/note-comments";
+import type { Memory } from "@lib/shared/contracts";
+import { type WorkspaceCache, workspaceKeys } from "./workspace-cache";
 
 /** Owned by one signed-in workspace, never checkpointed or broadcast. */
 export class CommentDrafts {
+  static forWorkspace(cache: WorkspaceCache) {
+    if (cache.commentDrafts) return cache.commentDrafts;
+    const drafts = new CommentDrafts();
+    cache.commentDrafts = drafts;
+    cache.observePrivacy(({ terminal, ids, scopes }) => {
+      if (terminal) drafts.forget();
+      else if (scopes) {
+        for (const id of drafts.notes.keys()) {
+          const note = cache.client.getQueryData<Memory>(
+            workspaceKeys.note(id),
+          );
+          if (!note || scopes.includes(note.projectId)) drafts.forget(id);
+        }
+      } else ids?.forEach((id) => drafts.forget(id));
+    });
+    return drafts;
+  }
   private notes = new Map<
     string,
     Map<
@@ -11,9 +30,6 @@ export class CommentDrafts {
   >();
   get(note: string, key: string) {
     return this.notes.get(note)?.get(key);
-  }
-  get noteIds() {
-    return this.notes.keys();
   }
   set(
     note: string,
