@@ -138,6 +138,72 @@ for (const width of [1440, 390, 320]) {
   });
 }
 
+test("checking an unavailable narration never prepares replacement audio", async ({
+  page,
+}) => {
+  await setupNote(page);
+  let id: string;
+  let generations = 0;
+  let reads = 0;
+  await page.route("**/memories/*/speech", (route) => {
+    id = route.request().postDataJSON().id;
+    generations++;
+    return route.fulfill({
+      json: {
+        success: true,
+        data: {
+          id,
+          kind: "readAloud",
+          status: "succeeded",
+          voiceId: "reed",
+          playable: true,
+          error: null,
+        },
+      },
+    });
+  });
+  await page.route("**/api/grove/speech/*", (route) => {
+    reads++;
+    if (reads === 1)
+      return route.fulfill({
+        status: 503,
+        json: {
+          success: false,
+          error: { code: "unavailable", message: "Temporarily unavailable" },
+        },
+      });
+    return route.fulfill({
+      json: {
+        success: true,
+        data: {
+          id,
+          kind: "readAloud",
+          status: "failed",
+          voiceId: "reed",
+          playable: false,
+          error: "speech_changed",
+        },
+      },
+    });
+  });
+  await page.goto(`${base}/app/memories/${note.id}`);
+  const open = page.getByRole("button", { name: "Read aloud", exact: true });
+  const prepare = page.getByRole("button", { name: "Prepare audio" });
+  await open.click();
+  await prepare.click();
+  await expect(
+    page.getByRole("button", { name: "Play read-aloud audio" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Close read aloud" }).click();
+  await page.getByRole("button", { name: "Write", exact: true }).click();
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(open).toHaveAttribute("aria-expanded", "false");
+  await open.click();
+  await page.getByRole("button", { name: "Check again" }).click();
+  await expect(prepare).toBeVisible();
+  expect([generations, reads]).toEqual([1, 2]);
+});
+
 test("transcript replacement and undo preserve the live draft and source player", async ({
   page,
 }, info) => {

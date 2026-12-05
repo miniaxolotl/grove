@@ -7,6 +7,41 @@ const one = "00000000-0000-4000-a000-000000000011";
 const two = "00000000-0000-4000-a000-000000000012";
 const fixture = `http://127.0.0.1:${process.env.SHARING_TEST_PORT || 4378}`;
 
+test("shared recordings retain native playback without JavaScript", async ({
+  browser,
+  request,
+  baseURL,
+}) => {
+  const share = `gsh_${"R".repeat(43)}`;
+  const recording = "00000000-0000-4000-a000-000000000013";
+  const context = await browser.newContext({
+    baseURL,
+    javaScriptEnabled: false,
+  });
+  try {
+    await request.post(`${fixture}/_fixture/${share}`, {
+      data: { content: `[Field recording](grove-media:${recording})` },
+    });
+    const page = await context.newPage();
+    await page.goto(`/s/${share}`);
+    const audio = page
+      .getByRole("group", { name: "Recording playback" })
+      .locator("audio");
+    await expect(audio).toBeVisible();
+    await expect(audio).toHaveJSProperty("controls", true);
+    await expect(audio).toHaveAttribute(
+      "src",
+      `/s/${share}/notes/${one}/media/${recording}`,
+    );
+    await expect(
+      page.getByRole("button", { name: /transcript|read aloud/i }),
+    ).toHaveCount(0);
+  } finally {
+    await context.close();
+    await request.post(`${fixture}/_fixture/${share}`, { data: {} });
+  }
+});
+
 test("shared reading hierarchy handles long nested headings and notebook navigation", async ({
   page,
   request,
