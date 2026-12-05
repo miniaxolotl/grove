@@ -110,7 +110,7 @@ test("French enhanced-only grammar sends the selected locale without an empty lo
     })
     .click();
   await expect(editor(page)).toContainText("Ils sont heureux.");
-  await editor(page).press("Control+z");
+  await editor(page).press(await writingHistoryKey(page));
   await expect(editor(page)).toContainText("Il sont heureux.");
 });
 
@@ -347,9 +347,9 @@ test("formatted link labels merge local and paragraph fixes; apply and undo pres
     .click();
   await expect(editor(page)).toBeFocused();
   await expect(editor(page)).toContainText("the");
-  await editor(page).press("Control+z");
+  await editor(page).press(await writingHistoryKey(page));
   await expect(typo).toHaveCount(1);
-  await editor(page).press("Control+Shift+z");
+  await editor(page).press(await writingHistoryKey(page, true));
   await expect(typo).toHaveCount(0);
   expect(requests).toHaveLength(1);
 });
@@ -460,3 +460,4 @@ test("no paragraph leaves when the credential is unavailable or the account swit
   ).toBeVisible();
   expect(transfers).toEqual([]);
 });
+import { writingHistoryKey } from "./fixtures/writing-shortcut";

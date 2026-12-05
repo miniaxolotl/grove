@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import type { Memory } from "@lib/shared/contracts";
 import AxeBuilder from "@axe-core/playwright";
+import { writingHistoryKey } from "./fixtures/writing-shortcut";
 import { fixture } from "./fixtures/workspace-fixture";
 
 const base = `http://127.0.0.1:${process.env.DASHBOARD_TEST_PORT || 3101}`;
@@ -177,9 +178,7 @@ for (const width of [1440, 390, 320]) {
       await page.keyboard.press("Escape");
       await expect(review).toBeFocused();
       await editor.focus();
-      await page.keyboard.press(
-        process.platform === "darwin" ? "Meta+z" : "Control+z",
-      );
+      await page.keyboard.press(await writingHistoryKey(page));
       await expect(editor).toHaveText(source.replaceAll("\n", ""));
 
       // A fresh edit contributes new results without losing feedback in the
@@ -205,9 +204,7 @@ for (const width of [1440, 390, 320]) {
       await expect(editor).toContainText("the newest note.");
       await page.keyboard.press("Escape");
       await editor.focus();
-      await page.keyboard.press(
-        process.platform === "darwin" ? "Meta+z" : "Control+z",
-      );
+      await page.keyboard.press(await writingHistoryKey(page));
       await expect(editor).toHaveText(
         `${source.replaceAll("\n", "")}This is teh newest note.`,
       );
@@ -402,9 +399,7 @@ test("similar corrections protect Markdown code and link destinations", async ({
     .replace("[teh notebook]", "[the notebook]");
   await expect(editor).toHaveText(corrected.replaceAll("\n", ""));
   await editor.focus();
-  await page.keyboard.press(
-    process.platform === "darwin" ? "Meta+z" : "Control+z",
-  );
+  await page.keyboard.press(await writingHistoryKey(page));
   await expect(editor).toHaveText(source.replaceAll("\n", ""));
 });
 
@@ -569,9 +564,7 @@ for (const width of [1440, 390, 320]) {
       await card.locator(".grove-writing-replacement").first().click();
       expect(await editor.textContent()).not.toBe(before);
       expect(replacement?.trim().length).toBeGreaterThan(0);
-      await page.keyboard.press(
-        process.platform === "darwin" ? "Meta+z" : "Control+z",
-      );
+      await page.keyboard.press(await writingHistoryKey(page));
       // Native undo restores the exact original text.
       await expect(editor).toContainText("teh", { timeout: 5000 });
       // Dismissal returns focus to the editor for uninterrupted writing.

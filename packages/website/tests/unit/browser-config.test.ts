@@ -52,12 +52,30 @@ test("browser routes use named fixture roles, unique readiness and separate unit
     [
       "dependency-sanitizer",
       "ask-reuse",
+      "writing",
       "workspace",
       "dashboard",
       "connections",
       "public-sharing",
     ],
   );
+});
+
+test("canonical WebKit covers every writing correction and enhanced journey once", () => {
+  const writing = qualification.projects?.find(
+    (project) => project.name === "writing",
+  );
+  assert.deepEqual(writing?.testMatch, [
+    "writing.spec.ts",
+    "enhanced-writing.spec.ts",
+  ]);
+  assert.equal(writing?.grep, undefined);
+  const dashboard = qualification.projects?.find(
+    (project) => project.name === "dashboard",
+  );
+  assert.ok(Array.isArray(dashboard?.testIgnore));
+  for (const file of writing!.testMatch as string[])
+    assert.ok(dashboard.testIgnore.includes(`**/${file}`));
 });
 
 test("canonical WebKit selects the installed sanitizer regression once without dashboard duplication", () => {
