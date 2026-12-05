@@ -1,5 +1,13 @@
 # Files & storage
 
+## File scope
+
+[Files opened from a note, 1280 × 720](note-files-toolbar.webp) shows the
+account storage summary above **Files in this note**, with search and refresh
+icons. Chromium dashboard fixture, production CSS at `f64a9cc`, synthetic
+inventory. The accompanying file-filter test checks note and notebook entry
+scopes independently of optional filters.
+
 ## Responsive file controls
 
 Optimized website CSS at `ba254222`, Chromium dashboard fixture, two synthetic uploads.
