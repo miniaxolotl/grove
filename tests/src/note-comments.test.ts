@@ -223,3 +223,72 @@ test("comment HTTP routes enforce the session and serve versioned pages privatel
   assert.equal((await app.request(path)).status, 403);
   assert.equal((await app.request(`${path}/${operationId}`)).status, 403);
 });
+
+test("an ambiguous revision keeps the original excerpt until explicit version-checked reattachment", async () => {
+  const session = await owner();
+  const note = await service.remember(
+    session,
+    rememberSchema.parse({ operationId: randomUUID(), content: "go go" }),
+  );
+  const selection = await captureCommentSelection(note.content, {
+    from: 3,
+    to: 5,
+  });
+  assert(selection);
+  const { threadId } = await service.changeComment(session, note.id, {
+    action: "create",
+    operationId: randomUUID(),
+    noteVersion: 1,
+    selection,
+    body: "Which one?",
+  });
+  const updated = await service.updateMemory(session, {
+    id: note.id,
+    expectedVersion: 1,
+    capture: "explicit",
+    operationId: randomUUID(),
+    content: "go north",
+  });
+  const original = (await service.comments(session, note.id)).threads[0];
+  assert.equal(original.excerpt, "go");
+  assert.equal(original.range, null);
+  const next = await captureCommentSelection(updated.content, {
+    from: 3,
+    to: 8,
+  });
+  assert(next);
+  const reattach = {
+    action: "reattach",
+    operationId: randomUUID(),
+    threadId,
+    threadVersion: 1,
+    noteVersion: updated.version,
+    selection: next,
+  };
+  await service.changeComment(session, note.id, {
+    action: "resolve",
+    operationId: randomUUID(),
+    threadId,
+    threadVersion: 1,
+    resolved: true,
+  });
+  await assert.rejects(service.changeComment(session, note.id, reattach), {
+    status: 409,
+  });
+  await assert.rejects(
+    service.changeComment(session, note.id, {
+      ...reattach,
+      threadVersion: 2,
+      noteVersion: 1,
+    }),
+    { status: 409 },
+  );
+  await service.changeComment(session, note.id, {
+    ...reattach,
+    threadVersion: 2,
+  });
+  const attached = (await service.comments(session, note.id)).threads[0];
+  assert.equal(attached.excerpt, "go");
+  assert.equal(attached.resolved, true);
+  assert.deepEqual(attached.range, { from: 3, to: 8 });
+});
