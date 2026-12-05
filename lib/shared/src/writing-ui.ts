@@ -1,4 +1,12 @@
 /** Plain-text labels shared by the two writing review surfaces. */
+export function visibleCorrectionCount(rule: string, replacements: string[]) {
+  return rule !== "spelling" &&
+    replacements.length >= 2 &&
+    replacements.slice(0, 2).every((text) => text.trim() && text.length <= 16)
+    ? 2
+    : 1;
+}
+
 export function writingReplacementText(original: string, replacement: string) {
   if (!replacement) return "Remove";
   if (!replacement.trim())

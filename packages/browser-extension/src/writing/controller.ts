@@ -204,22 +204,47 @@ export class WritingController {
     );
     editor.addEventListener(
       "click",
-      () => {
+      (click) => {
         if (
-          !this.allowed() ||
-          !this.result ||
-          !this.snapshot ||
-          this.snapshot.text !== this.adapter.read().text
+          !click.isTrusted ||
+          click.button !== 0 ||
+          click.detail > 2 ||
+          this.composing ||
+          !this.allowed()
         )
           return;
-        const at = this.adapter.selection(this.snapshot);
-        const issue =
-          at && at.from === at.to
-            ? this.issues().find(
-                (issue) => issue.from <= at.from && at.from <= issue.to,
-              )
-            : undefined;
-        if (issue) this.reviewOpen(issue);
+        if (
+          this.result &&
+          this.snapshot &&
+          this.snapshot.text === this.adapter.read().text
+        ) {
+          const at = this.adapter.selection(this.snapshot);
+          if (at && (at.from === at.to || click.detail === 2)) {
+            const issue = this.issues().find((i) => {
+              if (at.from > i.to || at.to < i.from) return false;
+              const range =
+                this.snapshot?.range(i.from, i.to) ??
+                this.text.querySelector(
+                  `mark[data-issue="${CSS.escape(i.id)}"]`,
+                );
+              return (
+                range &&
+                [...range.getClientRects()].some(
+                  (r) =>
+                    click.clientX >= r.left &&
+                    click.clientX < r.right &&
+                    click.clientY >= r.top &&
+                    click.clientY < r.bottom,
+                )
+              );
+            });
+            if (issue) {
+              this.reviewOpen(issue);
+              return;
+            }
+          }
+        }
+        if (click.detail === 2) this.tools?.openSelectedWord();
       },
       event,
     );
@@ -913,7 +938,7 @@ export class WritingController {
         viewport?.width ?? innerWidth,
         document.documentElement.clientWidth,
       );
-      this.card.style.width = `${Math.min(340, width - 24)}px`;
+      this.card.style.width = `${Math.min(this.quickReview ? 310 : 340, width - 24)}px`;
       const card = this.card.getBoundingClientRect();
       const list = this.card.querySelector<HTMLElement>(".review-list");
       const placement = placeWritingOverlay(

@@ -252,9 +252,12 @@ total. Coverage and disabled categories are explained in the review.
 
 Click the count to open the issue list, with category filters above and the field
 On/Off control below. Selecting a correction switches to a compact context menu:
-one affected passage, one suggested fix, **Ignore**, **All issues** and a single
+one affected passage, the primary fix, **Ignore**, **All issues** and a single
 **Options** disclosure. Counts, filters and other issues stay out of that view.
-Grammar keeps its useful explanation; spelling omits the generic “possible spelling
+Double-clicking a flagged word opens that correction, including a word within
+a longer issue. Two short grammar repairs can appear together; reviewed rules
+explain the edit. Click elsewhere in the field to continue writing there.
+Spelling omits the generic “possible spelling
 mistake” text. Options holds alternatives, dictionary and sidebar/settings links
 without nested submenus. Partial-check and disabled-category warnings remain visible.
 All issues restores the prior category filter and scroll position, including when
@@ -304,6 +307,9 @@ not an offline thesaurus. Opposites deliberately change meaning; review before c
 First use shows the selection and configured provider disclosure with
 **Generate alternatives**; valid connection-scoped consent is reused across editors
 and tools. Changing the provider profile or disclosure requires new consent.
+In an eligible English textarea, double-clicking an unflagged word also opens
+the word menu. It runs no tool until you choose one; plain selection and native
+copy remain available.
 
 Explicit rewrites also send bounded context from that same eligible editor:
 the previous/next sentence, surrounding fragments of the containing sentence, and
