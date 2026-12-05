@@ -182,22 +182,24 @@
   overflow: auto;
   border: 1px solid var(--color-line);
   border-radius: 8px;
-  background: var(--color-surface);
-  color: var(--color-ink);
+  background: var(--color-paper);
+  color: var(--color-forest);
 }
 .draft-recovery-details .draft-recovery-heading {
   justify-content: space-between;
   font-weight: 600;
 }
 @supports (position-area: bottom) {
-  .draft-recovery-details {
-    inset: auto;
-    position-area: bottom span-right;
-    position-try-fallbacks:
-      flip-inline,
-      flip-block,
-      flip-block flip-inline;
-    margin: 4px;
+  @media (min-width: 640px) and (min-height: 600px) {
+    .draft-recovery-details {
+      inset: auto;
+      position-area: bottom span-right;
+      position-try-fallbacks:
+        flip-inline,
+        flip-block,
+        flip-block flip-inline;
+      margin: 4px;
+    }
   }
 }
 .draft-recovery-details ul {

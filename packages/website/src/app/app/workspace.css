@@ -2542,6 +2542,31 @@ html:has(.grove-app) {
   .note-editor-bar:has(.note-linked-trigger) > button[popovertarget] {
     grid-column: 5;
   }
+  .note-editor-drawer
+    .note-editor-bar:has(.note-linked-trigger):has(.note-device-trigger):not(
+      :has(.note-save-feedback > button:not(.note-device-trigger))
+    ) {
+    grid-template-columns: 44px minmax(0, 1fr) repeat(4, 44px);
+    .note-save-feedback {
+      display: contents;
+    }
+    .note-save-status {
+      grid-area: 2 / 2;
+      justify-content: start;
+    }
+    .note-device-trigger {
+      grid-area: 1 / 4 / 3;
+    }
+    .note-save-button {
+      grid-column: 3;
+    }
+    .note-linked-trigger {
+      grid-column: 5;
+    }
+    > button[popovertarget] {
+      grid-column: 6;
+    }
+  }
   .note-editor-bar > .note-back {
     grid-column: 1;
     grid-row: 1 / 3;

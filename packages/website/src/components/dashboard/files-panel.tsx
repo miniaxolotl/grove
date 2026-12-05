@@ -1,5 +1,5 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
@@ -305,6 +305,7 @@ function FilesView({ initial }: { initial: FileSearch }) {
       initial,
     );
   const notebooks = useNotebooks();
+  const searchInput = useRef<HTMLInputElement>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const change = (patch: Partial<FileSearch>) => {
     setCursors([undefined]);
@@ -313,6 +314,7 @@ function FilesView({ initial }: { initial: FileSearch }) {
   const clearSearch = () => {
     setQueryText("");
     change({ query: "" });
+    searchInput.current?.focus();
   };
   const clear = () => {
     change({
@@ -430,7 +432,7 @@ function FilesView({ initial }: { initial: FileSearch }) {
       <section aria-labelledby="files-list-heading">
         <div className="files-list-heading">
           <h3 id="files-list-heading">{listHeading}</h3>
-          {scoped ? (
+          {initial.memoryId || initial.projectId || initial.conversationId ? (
             <Link className="text-button" href="/app/settings/files">
               All uploads
             </Link>
@@ -453,6 +455,7 @@ function FilesView({ initial }: { initial: FileSearch }) {
             <label>
               <span className="sr-only">Search files</span>
               <input
+                ref={searchInput}
                 type="search"
                 placeholder="Filename, note, notebook or chat…"
                 maxLength={200}

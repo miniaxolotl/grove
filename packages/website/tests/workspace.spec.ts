@@ -2936,6 +2936,8 @@ test("connection evidence compares current notes, preserves the editor, and supp
   ]);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${base}/app/memories/${note.id}`);
+  await page.getByRole("button", { name: "Write", exact: true }).click();
+  await page.screenshot({ path: info.outputPath("linked-toolbar-page.png") });
   await page.getByRole("button", { name: "Linked notes" }).click();
   await expect(page.locator(".connection-row")).toContainText("May conflict");
   await page.screenshot({

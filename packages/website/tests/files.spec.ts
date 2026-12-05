@@ -563,7 +563,7 @@ test("Ask Grove, imports and settings expose the shared files destination", asyn
 });
 test("file filters, notebook picker and sorting reset pagination without losing a note context", async ({
   page,
-}) => {
+}, info) => {
   const projectId = "00000000-0000-4000-a000-000000000103";
   let last: Record<string, unknown> = {};
   await page.route("**/api/grove/**", async (route) => {
@@ -594,6 +594,10 @@ test("file filters, notebook picker and sorting reset pagination without losing 
   });
   await page.goto(`${base}/app/settings/files?memoryId=${id}`);
   await expect(page.locator(".files-storage")).not.toHaveAttribute("open", "");
+  await expect(
+    page.getByRole("heading", { name: "Files in this note" }),
+  ).toBeVisible();
+  await page.screenshot({ path: info.outputPath("scoped-files.png") });
   await page.getByLabel("Sort by", { exact: true }).selectOption("size");
   await expect.poll(() => last.sort).toBe("size");
   await page.getByRole("button", { name: "Next files", exact: true }).click();
@@ -626,6 +630,18 @@ test("file filters, notebook picker and sorting reset pagination without losing 
   expect(last.projectId).toBeUndefined();
   expect(last.kind).toBeUndefined();
   expect(last.sort).toBe("size");
+  await page.goto(`${base}/app/settings/files?projectId=${projectId}`);
+  await expect(
+    page.getByRole("heading", { name: "Files in Seedling reference" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  await page.getByLabel("File type", { exact: true }).selectOption("image");
+  await expect.poll(() => last.kind).toBe("image");
+  await page
+    .getByRole("button", { name: "Clear filters", exact: true })
+    .click();
+  await expect.poll(() => last.kind).toBeUndefined();
+  expect(last.projectId).toBe(projectId);
 });
 test("an invalid page cursor can recover directly to the first file page", async ({
   page,
