@@ -72,7 +72,7 @@ export async function checkDocumentation(
 ) {
   root = await realpath(root);
   const files = await markdownFiles(resolve(root, "documentation"));
-  for (const name of ["README.md", "AGENTS.md"]) {
+  for (const name of ["README.md", "AGENTS.md", "DESIGN.md"]) {
     const path = resolve(root, name);
     try {
       if ((await stat(path)).isFile()) files.push(path);

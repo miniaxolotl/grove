@@ -7,6 +7,10 @@ Claude and Codex integrations. Shared code lives under `lib/`; the server is
 `packages/api`, CLI/MCP under `packages/mcp`, and website under `packages/website`.
 Use pnpm 10.33 and Node 24. Preserve package paths and user worktrees.
 
+For UI work, read [DESIGN.md](DESIGN.md) for design tokens, visual scope and
+component owners. It complements the product-copy and feature contracts below;
+update it with the owning styles when shared design rules change.
+
 Read `~/Development/bramble-labs/plans/README.md`, Grove's active `plan.md`,
 `notes.md` and `status.md` under `~/Development/bramble-labs/plans/grove/`, related
 tickets and `documentation/delivery.md` before work. Use a clean worktree under
