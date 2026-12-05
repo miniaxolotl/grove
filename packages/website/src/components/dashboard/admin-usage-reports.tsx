@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { Download, RotateCw } from "lucide-react";
+import { Download, RefreshCw } from "lucide-react";
+import { IconButton } from "./ui/button";
 import {
   adminUsageReportSchema,
   usageReportFeatures,
@@ -195,15 +196,14 @@ export function AdminUsageReports({
             Recorded usage across every Grove account. Calendar dates are UTC.
           </p>
         </div>
-        <button
-          type="button"
-          className="app-button secondary admin-refresh"
+        <IconButton
+          label="Refresh reports"
+          aria-busy={query.isFetching}
           disabled={query.isFetching}
           onClick={() => void query.refetch()}
         >
-          <RotateCw size={16} />
-          Refresh reports
-        </button>
+          <RefreshCw size={16} />
+        </IconButton>
       </header>
       <form
         className="admin-report-range"

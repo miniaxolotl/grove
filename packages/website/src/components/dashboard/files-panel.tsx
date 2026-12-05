@@ -9,6 +9,8 @@ import {
   Mic,
   ChevronDown,
   SlidersHorizontal,
+  Search,
+  RefreshCw,
   X,
   Folder,
   MessageSquare,
@@ -36,6 +38,7 @@ import { memoryExcerpt } from "@/lib/memory-display";
 import "./files.css";
 import { ReturnLink, useWorkspaceView } from "./workspace-location";
 import { FilePreviewButton } from "./file-preview";
+import { IconButton } from "./ui/button";
 
 const viewLabels: Record<FileSearch["view"], string> = {
   all: "All files",
@@ -108,16 +111,15 @@ function FilePlaces({ file }: { file: UploadedFile }) {
                 ? "Refresh failed. Saved locations shown."
                 : ""}
         </span>
-        <button
-          type="button"
-          className="text-button"
+        <IconButton
+          label={`Refresh locations for ${file.filename}`}
           aria-disabled={refreshing}
           onClick={() => {
             if (!refreshing) void query.refetch({ cancelRefetch: false });
           }}
         >
-          Refresh locations
-        </button>
+          <RefreshCw size={16} />
+        </IconButton>
       </div>
       <ul aria-label={`Locations for ${file.filename}`}>
         {query.data.items.map((location) => (
@@ -308,21 +310,21 @@ function FilesView({ initial }: { initial: FileSearch }) {
     setCursors([undefined]);
     setFilters((old) => ({ ...old, ...patch }));
   };
-  const clear = () => {
+  const clearSearch = () => {
     setQueryText("");
-    setCursors([undefined]);
-    setFilters({
-      query: "",
-      sort: "newest",
+    change({ query: "" });
+  };
+  const clear = () => {
+    change({
+      kind: undefined,
       view: "all",
-      memoryId: initial.memoryId,
-      conversationId: initial.conversationId,
+      projectId: initial.projectId,
     });
   };
   const activeCount =
     Number(!!filters.kind) +
     Number(filters.view !== "all") +
-    Number(!!filters.projectId);
+    Number(filters.projectId !== initial.projectId);
   const [cursors, setCursors] = useWorkspaceView<(string | undefined)[]>(
     `files:${initial.memoryId ?? initial.conversationId ?? initial.projectId ?? "all"}:cursors`,
     [undefined],
@@ -345,6 +347,24 @@ function FilesView({ initial }: { initial: FileSearch }) {
   const notebookName =
     notebooks.projects.find((p) => p.id === filters.projectId)?.name ??
     "Selected notebook";
+  const listHeading = filters.memoryId
+    ? "Files in this note"
+    : filters.conversationId
+      ? "Files in this chat"
+      : filters.projectId
+        ? `Files in ${notebookName}`
+        : "Uploaded files";
+  const emptyMessage = filters.query
+    ? "No files match your search."
+    : activeCount
+      ? "No files match your filters."
+      : filters.memoryId
+        ? "No files in this note."
+        : filters.conversationId
+          ? "No files in this chat."
+          : filters.projectId
+            ? "No files in this notebook."
+            : "No uploads yet";
   const denied = (error: unknown) =>
     error instanceof DashboardApiError &&
     [401, 403, 404].includes(error.status);
@@ -359,9 +379,8 @@ function FilesView({ initial }: { initial: FileSearch }) {
       <div className="files-heading">
         <h2 className="settings-section-heading">Files &amp; storage</h2>
         <div className="files-refresh-controls">
-          <button
-            type="button"
-            className="text-button"
+          <IconButton
+            label="Refresh files"
             aria-disabled={refreshing}
             onClick={() => {
               if (refreshing) return;
@@ -385,8 +404,8 @@ function FilesView({ initial }: { initial: FileSearch }) {
               );
             }}
           >
-            Refresh files
-          </button>
+            <RefreshCw size={16} />
+          </IconButton>
         </div>
         <span className="files-refresh-status" role="status">
           {files.isPaused || storage.isPaused
@@ -410,26 +429,18 @@ function FilesView({ initial }: { initial: FileSearch }) {
       )}
       <section aria-labelledby="files-list-heading">
         <div className="files-list-heading">
-          <h3 id="files-list-heading" className="sr-only">
-            Uploaded files
-          </h3>
+          <h3 id="files-list-heading">{listHeading}</h3>
           {scoped ? (
             <Link className="text-button" href="/app/settings/files">
               All uploads
             </Link>
           ) : null}
         </div>
-        {scoped ? (
+        {filters.projectId && (
           <p className="files-scope">
-            Showing files used by{" "}
-            {initial.memoryId
-              ? "this note"
-              : filters.projectId
-                ? `notes directly in ${notebookName} (not sub-notebooks)`
-                : "this chat"}
-            . Storage totals cover your whole account.
+            Only directly filed notes. Sub-notebooks are excluded.
           </p>
-        ) : null}
+        )}
         <div className="files-controls">
           <form
             className="files-filters"
@@ -449,13 +460,9 @@ function FilesView({ initial }: { initial: FileSearch }) {
                 onChange={(event) => setQueryText(event.target.value)}
               />
             </label>
-            <button
-              type="submit"
-              aria-label="Search files"
-              className="app-button secondary"
-            >
-              Search
-            </button>
+            <IconButton type="submit" label="Search files">
+              <Search size={16} />
+            </IconButton>
           </form>
           <div className="files-toolbar">
             <button
@@ -572,13 +579,7 @@ function FilesView({ initial }: { initial: FileSearch }) {
             aria-label="Active file filters"
           >
             {filters.query ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setQueryText("");
-                  change({ query: "" });
-                }}
-              >
+              <button type="button" onClick={clearSearch}>
                 <span>Search: {filters.query}</span>
                 <X size={13} />
                 <span className="sr-only">Clear search</span>
@@ -598,19 +599,21 @@ function FilesView({ initial }: { initial: FileSearch }) {
                 <span className="sr-only">Clear file view</span>
               </button>
             ) : null}
-            {filters.projectId ? (
+            {filters.projectId && filters.projectId !== initial.projectId ? (
               <button
                 type="button"
-                onClick={() => change({ projectId: undefined })}
+                onClick={() => change({ projectId: initial.projectId })}
               >
                 <span>{notebookName}</span>
                 <X size={13} />
                 <span className="sr-only">Clear notebook filter</span>
               </button>
             ) : null}
-            <button type="button" className="text-button" onClick={clear}>
-              Clear filters
-            </button>
+            {activeCount > 0 && (
+              <button type="button" className="text-button" onClick={clear}>
+                Clear filters
+              </button>
+            )}
           </div>
         ) : null}
         {files.error && (!files.data || denied(files.error)) ? (
@@ -633,9 +636,7 @@ function FilesView({ initial }: { initial: FileSearch }) {
             <p className="files-page-status" role="status">
               {files.data.items.length
                 ? `Page ${cursors.length} · ${files.data.items.length} uploads shown`
-                : filters.query || activeCount || scoped
-                  ? "No matching uploads"
-                  : "No uploads yet"}
+                : emptyMessage}
             </p>
             {files.data.items.length ? (
               <ul className="file-ledger" aria-label="Uploaded files">
@@ -645,27 +646,12 @@ function FilesView({ initial }: { initial: FileSearch }) {
               </ul>
             ) : (
               <div className="files-empty">
-                <p>
-                  {filters.query || activeCount
-                    ? "Try another search or clear your filters to find more files."
-                    : scoped
-                      ? "There are no files in this view."
-                      : "Upload a document in Ask Grove or Import notes, or add an image or recording to a note. Your files will appear here."}
-                </p>
-                {filters.query || activeCount ? (
-                  <button
-                    type="button"
-                    className="app-button secondary"
-                    onClick={clear}
-                  >
-                    Reset file search
-                  </button>
-                ) : scoped ? (
-                  <Link className="text-button" href="/app/settings/files">
-                    Browse all uploads
-                  </Link>
-                ) : (
+                {!filters.query && !activeCount && !scoped && (
                   <>
+                    <p>
+                      Upload a document in Ask Grove or Import notes, or add an
+                      image or recording to a note.
+                    </p>
                     <Link className="text-button" href="/app/ask">
                       Open Ask Grove
                     </Link>

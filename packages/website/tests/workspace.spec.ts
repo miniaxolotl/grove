@@ -5267,10 +5267,16 @@ for (const width of [1440, 390, 320]) {
           history.getByRole("button", { name: "Close dialog", exact: true }),
         ).toBeInViewport();
         await history
-          .getByRole("button", { name: "Clear search", exact: true })
+          .getByRole("button", {
+            name: "Clear conversation search",
+            exact: true,
+          })
           .scrollIntoViewIfNeeded();
         await expect(
-          history.getByRole("button", { name: "Clear search", exact: true }),
+          history.getByRole("button", {
+            name: "Clear conversation search",
+            exact: true,
+          }),
         ).toBeInViewport();
       }
       expect(

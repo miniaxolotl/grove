@@ -98,7 +98,7 @@ for (const width of [320, 390, 768, 1440]) {
       .getByRole("button", { name: "Refresh files", exact: true })
       .click();
     const retry = page.getByRole("button", {
-      name: /^(Retry|Refresh) locations$/,
+      name: "Refresh locations for Reference.txt",
     });
     await expect(page.locator(".file-locations-feedback")).toContainText(
       "Refresh failed.",

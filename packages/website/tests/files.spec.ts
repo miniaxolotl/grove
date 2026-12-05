@@ -478,17 +478,16 @@ test("empty and invalid file filters offer a safe path back to all uploads", asy
     .fill("missing");
   await page.getByRole("button", { name: "Search files", exact: true }).click();
   await expect(
-    page.getByText(
-      "Try another search or clear your filters to find more files.",
-      {
-        exact: true,
-      },
-    ),
+    page.getByText("No files match your search.", {
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Open Ask Grove", exact: true }),
   ).toHaveCount(0);
-  await page.getByRole("button", { name: "Reset file search" }).click();
+  await page
+    .getByRole("button", { name: /Search: missing.*Clear search/ })
+    .click();
   await expect(
     page.getByRole("searchbox", { name: "Search files" }),
   ).toHaveValue("");
@@ -621,11 +620,12 @@ test("file filters, notebook picker and sorting reset pagination without losing 
   await page
     .getByRole("button", { name: "Clear filters", exact: true })
     .click();
-  await expect.poll(() => last.query).toBe("");
+  await expect.poll(() => last.kind).toBeUndefined();
+  expect(last.query).toBe("Watering");
   expect(last.memoryId).toBe(id);
   expect(last.projectId).toBeUndefined();
   expect(last.kind).toBeUndefined();
-  expect(last.sort).toBe("newest");
+  expect(last.sort).toBe("size");
 });
 test("an invalid page cursor can recover directly to the first file page", async ({
   page,
