@@ -684,7 +684,15 @@ export async function fixture(
         });
       }
       data = [...grouped.values()].sort((a, b) => b.version - a.version);
-    } else if (path.startsWith("/memories/"))
+    } else if (
+      /^\/memories\/[^/]+\/comments$/.test(path) &&
+      route.request().method() === "GET"
+    )
+      data = {
+        noteVersion: records.get(path.split("/")[2])?.version,
+        threads: [],
+      };
+    else if (path.startsWith("/memories/"))
       data = records.get(path.split("/")[2]);
     else throw new Error(`Unexpected fixture request: ${path}`);
     await route.fulfill({

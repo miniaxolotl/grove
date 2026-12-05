@@ -68,6 +68,7 @@ test("private discussions survive note edits, retry exactly once and delete inde
     { status: 409 },
   );
   await service.updateMemory(session, {
+    capture: "explicit",
     id: note.id,
     expectedVersion: 1,
     operationId: randomUUID(),

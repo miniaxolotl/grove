@@ -1031,6 +1031,22 @@ function ReadyMemoryEditor({
           {guidance && <p className="editor-guidance">{guidance}</p>}
           <div className="note-editor-workspace">
             <MarkdownEditor
+              commentNote={
+                base
+                  ? {
+                      id: base.id,
+                      version: base.version,
+                      source: base.content,
+                      ready:
+                        base.status === "active" &&
+                        !dirty &&
+                        !busy &&
+                        !held &&
+                        !latest &&
+                        !deleteRequested,
+                    }
+                  : undefined
+              }
               sessionKey={base ? `note:${base.id}` : draftKey}
               speechReady={
                 !!base &&
