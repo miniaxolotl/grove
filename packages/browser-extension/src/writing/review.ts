@@ -254,7 +254,6 @@ export class WritingReview {
   }
   select(issueId?: string) {
     if (issueId && !this.selected) this.overviewScroll = this.body.scrollTop;
-    if (issueId) this.filter = "all";
     this.selected = issueId;
     this.signature = "";
     this.renderRows();
@@ -298,7 +297,9 @@ export class WritingReview {
       state?.phase === "ready"
         ? state.issues.filter(
             (issue) =>
-              this.filter === "all" || issueCategory(issue) === this.filter,
+              issue.id === selected?.id ||
+              this.filter === "all" ||
+              issueCategory(issue) === this.filter,
           )
         : [];
     const signature = JSON.stringify([

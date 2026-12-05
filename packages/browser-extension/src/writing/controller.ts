@@ -506,7 +506,7 @@ export class WritingController {
   refreshTools() {
     this.tools?.refresh();
   }
-  async check(automatic = false) {
+  async check(automatic = false, { localOnly = false } = {}) {
     this.invalidate();
     if (!this.allowed() || this.composing) return;
     const epoch = this.epoch;
@@ -554,7 +554,7 @@ export class WritingController {
           "On-device checks are off. Grammar needs Enhanced checks and permission.";
       this.render();
       this.emit();
-      if (this.options.enhanced) {
+      if (this.options.enhanced && !localOnly) {
         const controller = new AbortController();
         this.enhancedRequest = controller;
         // Local results stay usable while the bounded enhanced request runs.
@@ -921,7 +921,7 @@ export class WritingController {
       this.phase !== "checking"
     ) {
       if (this.phase === "ready") this.invalidate();
-      void this.check();
+      void this.check(false, { localOnly: true });
     }
     this.reviewIssue = issue;
     this.reviewView.select(issue?.id);

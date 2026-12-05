@@ -12,6 +12,87 @@ const require = createRequire(
 const { chromium, expect } = require("@playwright/test");
 const { default: AxeBuilder } = require("@axe-core/playwright");
 
+async function writingUiFixture(run) {
+  const { build } = await import("esbuild");
+  const result = await build({
+    stdin: {
+      contents: `
+        import { WritingController } from "./packages/browser-extension/src/writing/controller.ts";
+        import { writingSettingsSchema } from "./packages/browser-extension/src/writing/core.ts";
+        const editor = document.querySelector("textarea");
+        const issues = [
+          {id:"typo",rule:"spelling",message:"spelling",original:"sentnce",from:10,to:17,replacements:["sentence","sentences"]},
+          {id:"article",rule:"articles",message:"a_an",original:"a",from:29,to:30,replacements:["an"]}
+        ];
+        globalThis.writingUi = {enhanced:0, settings:writingSettingsSchema.parse({automatic:false})};
+        globalThis.writingUi.controller = new WritingController(editor, {
+          settings:()=>globalThis.writingUi.settings,
+          check:async()=>({language:"en",issues,checkedTo:editor.value.length,complete:true}),
+          enhanced:async()=>{globalThis.writingUi.enhanced++;return {issues:[],notice:""};},
+          addWord:async()=>{}, status:()=>{}, indicator:true
+        });
+      `,
+      resolveDir: process.cwd(),
+    },
+    bundle: true,
+    write: false,
+    format: "iife",
+    platform: "browser",
+  });
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.route("https://writing-ui.test/", (route) =>
+      route.fulfill({
+        contentType: "text/html",
+        body: '<label>Message<textarea rows="6" style="display:block;width:500px;height:180px;margin:60px">This is a sentnce. This is an a apple.</textarea></label>',
+      }),
+    );
+    await page.goto("https://writing-ui.test/");
+    await page.addScriptTag({ content: result.outputFiles[0].text });
+    assert.deepEqual(errors, []);
+    await run(page);
+  } finally {
+    await browser.close();
+  }
+}
+
+test("opening writing review is local-only while explicit checking can use enhanced consent", async () => {
+  await writingUiFixture(async (page) => {
+    await page.evaluate(() => globalThis.writingUi.controller.reviewOpen());
+    const card = page.getByRole("dialog", { name: "Writing suggestions" });
+    await expect(card.locator(".issue-label")).toHaveCount(2);
+    assert.equal(
+      await page.evaluate(() => globalThis.writingUi.enhanced),
+      0,
+      "opening an unchecked editor must not enter the manual enhanced path",
+    );
+    await card
+      .getByRole("button", { name: "Check writing", exact: true })
+      .click();
+    await expect
+      .poll(() => page.evaluate(() => globalThis.writingUi.enhanced))
+      .toBe(1);
+  });
+});
+
+test("writing detail preserves its category filter when returning to all issues", async () => {
+  await writingUiFixture(async (page) => {
+    await page.evaluate(() => globalThis.writingUi.controller.reviewOpen());
+    const card = page.getByRole("dialog", { name: "Writing suggestions" });
+    await expect(card.locator(".issue-label")).toHaveCount(2);
+    await card.getByRole("button", { name: "Spelling 1", exact: true }).click();
+    await card.locator(".issue-label").click();
+    await card.getByRole("button", { name: "All issues", exact: true }).click();
+    await expect(
+      card.getByRole("button", { name: "Spelling 1", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(card.locator(".issue-label:visible")).toHaveCount(1);
+  });
+});
+
 test("installed margin writing keeps counts, pause, prose adapters and review scoped to the field", async () => {
   const directory = await mkdtemp(
     join(process.env.CI ? tmpdir() : "/tmp/opencode", "grove-margin-browser-"),
