@@ -9,9 +9,16 @@ import {
   useState,
 } from "react";
 import type { EditorView, ViewUpdate } from "@codemirror/view";
+import { useSession } from "@clerk/nextjs";
+import {
+  isWritingWord,
+  selectWritingSentence,
+  type WritingSelection,
+} from "@lib/shared/writing-assistance";
 import {
   dictionaryWordKey,
   writingMessage,
+  projectWritingText,
   personalWordLimit,
   type WritingIssue,
   type WritingPatch,
@@ -40,6 +47,7 @@ import {
 } from "@/lib/writing/proofing";
 import {
   placeWritingOverlay,
+  visibleCorrectionCount,
   writingIssueText,
   writingReplacementText,
 } from "@lib/shared/writing-ui";
@@ -64,6 +72,16 @@ export function useWritingProofing(
   );
   const [result, setResult] = useState<CheckState>(blank);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const { session } = useSession();
+  const sessionId = session?.id;
+  const [word, setWord] = useState<
+    | (WritingSelection & {
+        noteId?: string;
+        sessionId: string;
+        view: EditorView;
+      })
+    | null
+  >(null);
   const [listOpen, setListOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [wordPending, setWordPending] = useState(false);
@@ -163,22 +181,78 @@ export function useWritingProofing(
   }, [view, visible]);
   useEffect(() => {
     if (!view || !active) return;
+    const openWord = () => {
+      const { from, to } = view.state.selection.main;
+      if (
+        !sessionId ||
+        !settings.aiRewrites ||
+        from === to ||
+        to - from > 80 ||
+        resolveWritingLocale(settings.locale)?.language !== "en"
+      )
+        return false;
+      const source = view.state.doc.toString();
+      const selection = selectWritingSentence(source, from, to);
+      if (
+        !selection ||
+        !isWritingWord(selection.original) ||
+        projectWritingText(source).protectedSpans.some(
+          (s) => selection.from < s.to && selection.to > s.from,
+        )
+      )
+        return false;
+      setSelectedId(null);
+      setListOpen(false);
+      setWord({ ...selection, sessionId, noteId, view });
+      return true;
+    };
     const click = (event: MouseEvent) => {
-      if (!event.isTrusted || !view.state.selection.main.empty) return;
-      const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
+      if (
+        !event.isTrusted ||
+        view.composing ||
+        event.button !== 0 ||
+        event.detail > 2
+      )
+        return;
+      const selection = view.state.selection.main;
+      if (!selection.empty && event.detail !== 2) return;
+      const mark =
+        event.target instanceof Element
+          ? event.target.closest<HTMLElement>("[data-writing-id]")
+          : null;
       const hit = issues.find(
-        (i) => pos !== null && i.from <= pos && pos <= i.to,
+        (i) =>
+          i.id === mark?.dataset.writingId ||
+          (event.detail === 2 &&
+            !selection.empty &&
+            i.from < selection.to &&
+            i.to > selection.from),
       );
       if (hit) {
+        setWord(null);
         setSelectedId(hit.id);
         setListOpen(false);
         setNotice("");
-      }
+      } else if (event.detail === 2) openWord();
     };
     const key = (event: KeyboardEvent) => {
-      if (event.isTrusted && event.altKey && event.key === "Enter") {
+      if (
+        event.isTrusted &&
+        !event.isComposing &&
+        event.altKey &&
+        event.key === "Enter"
+      ) {
         event.preventDefault();
-        setListOpen(true);
+        const { from, to } = view.state.selection.main;
+        const hit = from < to && issues.find((i) => i.from < to && i.to > from);
+        if (hit) {
+          setWord(null);
+          setListOpen(false);
+          setSelectedId(hit.id);
+        } else if (!openWord()) {
+          setWord(null);
+          setListOpen(true);
+        }
       }
     };
     view.dom.addEventListener("click", click);
@@ -187,7 +261,15 @@ export function useWritingProofing(
       view.dom.removeEventListener("click", click);
       view.dom.removeEventListener("keydown", key);
     };
-  }, [view, issues, active]);
+  }, [
+    view,
+    issues,
+    active,
+    sessionId,
+    noteId,
+    settings.aiRewrites,
+    settings.locale,
+  ]);
   const selected = issues.find((i) => i.id === selectedId) ?? null;
   useEffect(() => {
     view?.dispatch({
@@ -264,6 +346,7 @@ export function useWritingProofing(
   const onUpdate = useCallback((update: ViewUpdate) => {
     controller.current?.change(update);
     if (update.docChanged) setSelectedId(null);
+    if (update.docChanged || update.selectionSet) setWord(null);
   }, []);
   return {
     settings,
@@ -271,6 +354,15 @@ export function useWritingProofing(
     updateSettings,
     selected,
     selectIssue: setSelectedId,
+    word:
+      active &&
+      settings.aiRewrites &&
+      word?.view === view &&
+      word?.noteId === noteId &&
+      word?.sessionId === sessionId
+        ? word
+        : null,
+    clearWord: () => setWord(null),
     issues,
     visible,
     alternatives: selected?.replacements ?? [],
@@ -311,7 +403,10 @@ export function useWritingProofing(
     enhanced: grant?.enabled,
     enhancedStatus: result.enhancedStatus,
     listOpen,
-    setListOpen,
+    setListOpen: (open: boolean) => {
+      if (open) setWord(null);
+      setListOpen(open);
+    },
     status: active ? result.status : ("off" as const),
     notice: notice || result.notice,
     onUpdate,
@@ -322,30 +417,12 @@ export function writingCategoryLabel(rule: WritingIssue["rule"]): string {
   return rule === "spelling" ? "Spelling" : "Grammar";
 }
 
-/** Compact anchored card: one issue, short explanation, replacements, actions. */
-export function WritingIssueCard({
-  view,
-  issue,
-  alternatives,
-  notice,
-  onApply,
-  onIgnore,
-  onAddWord,
-  onClose,
-  onAllIssues,
-  wordPending,
-}: {
-  view: EditorView | null;
-  issue: WritingIssue;
-  alternatives: string[];
-  notice: string;
-  onApply: (replacement: string) => void;
-  onIgnore: () => void;
-  onAddWord: () => void;
-  onClose: (restoreFocus: boolean) => void;
-  onAllIssues: () => void;
-  wordPending?: boolean;
-}) {
+export function useWritingAnchor(
+  view: EditorView | null,
+  from: number,
+  onClose: (restore: boolean) => void,
+  issueId?: string,
+) {
   const ref = useRef<HTMLElement | null>(null);
   const closeRef = useRef(onClose);
   useEffect(() => {
@@ -357,14 +434,14 @@ export function WritingIssueCard({
     let frame = 0;
     const place = () => {
       frame = 0;
-      const coords = view.coordsAtPos(Math.max(0, issue.from));
+      const coords = view.coordsAtPos(Math.max(0, from));
       const editor = view.scrollDOM.getBoundingClientRect();
       if (!coords || coords.top < editor.top || coords.bottom > editor.bottom) {
         closeRef.current(false);
         return;
       }
       const viewport = overlayViewport();
-      const width = `${Math.min(340, viewport.width - 24)}px`;
+      const width = `${Math.min(310, viewport.width - 24)}px`;
       if (card.style.width !== width) card.style.width = width;
       const rect = card.getBoundingClientRect();
       const placement = placeWritingOverlay(
@@ -395,6 +472,13 @@ export function WritingIssueCard({
       if (!frame) frame = requestAnimationFrame(place);
     };
     const pointer = (event: PointerEvent) => {
+      if (
+        issueId &&
+        event.target instanceof Element &&
+        event.target.closest<HTMLElement>("[data-writing-id]")?.dataset
+          .writingId === issueId
+      )
+        return;
       if (!event.composedPath().includes(card)) closeRef.current(false);
     };
     const key = (event: KeyboardEvent) => {
@@ -442,10 +526,38 @@ export function WritingIssueCard({
       window.visualViewport?.removeEventListener("resize", schedule);
       window.visualViewport?.removeEventListener("scroll", schedule);
     };
-  }, [view, issue]);
+  }, [view, from, issueId]);
+  return ref;
+}
+
+export function WritingIssueCard({
+  view,
+  issue,
+  alternatives,
+  notice,
+  onApply,
+  onIgnore,
+  onAddWord,
+  onClose,
+  onAllIssues,
+  wordPending,
+}: {
+  view: EditorView | null;
+  issue: WritingIssue;
+  alternatives: string[];
+  notice: string;
+  onApply: (replacement: string) => void;
+  onIgnore: () => void;
+  onAddWord: () => void;
+  onClose: (restoreFocus: boolean) => void;
+  onAllIssues: () => void;
+  wordPending?: boolean;
+}) {
+  const ref = useWritingAnchor(view, issue.from, onClose, issue.id);
   const source = view?.state.doc.toString() ?? "";
   const contextFrom = Math.max(0, issue.from - 28);
   const contextTo = Math.min(source.length, issue.to + 28);
+  const visibleChoices = visibleCorrectionCount(issue.rule, alternatives);
   const replacementButton = (replacement: string) => (
     <button
       key={replacement}
@@ -496,15 +608,15 @@ export function WritingIssueCard({
         {source.slice(issue.to, contextTo)}
         {contextTo < source.length ? "…" : ""}
       </p>
-      {alternatives.length > 0 && (
-        <div className="grove-writing-replacements">
-          {replacementButton(alternatives[0])}
-        </div>
-      )}
-      {issue.rule !== "spelling" && (
+      {issue.rule !== "spelling" && issue.message !== "confusion" && (
         <p className="grove-writing-explanation">
           {writingMessage(issue.message, loadWritingSettings().locale)}
         </p>
+      )}
+      {alternatives.length > 0 && (
+        <div className="grove-writing-replacements">
+          {alternatives.slice(0, visibleChoices).map(replacementButton)}
+        </div>
       )}
       {notice ? (
         <p className="grove-writing-notice" role="alert">
@@ -522,10 +634,11 @@ export function WritingIssueCard({
         <button type="button" onClick={onAllIssues}>
           All issues
         </button>
-        {(alternatives.length > 1 || issue.rule === "spelling") && (
+        {(alternatives.length > visibleChoices ||
+          issue.rule === "spelling") && (
           <details className="grove-writing-options">
             <summary>Options</summary>
-            {alternatives.slice(1).map(replacementButton)}
+            {alternatives.slice(visibleChoices).map(replacementButton)}
             {issue.rule === "spelling" && (
               <button
                 type="button"

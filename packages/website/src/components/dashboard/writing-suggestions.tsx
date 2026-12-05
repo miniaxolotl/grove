@@ -64,10 +64,14 @@ export function WritingSuggestions({
   proofing,
   view,
   readOnly = false,
+  preview = false,
+  switchToWrite,
 }: {
   proofing: ReturnType<typeof useWritingProofing>;
   view: EditorView | null;
   readOnly?: boolean;
+  preview?: boolean;
+  switchToWrite?: () => void;
 }) {
   const list = useRef<HTMLUListElement>(null);
   const check = useRef<HTMLButtonElement>(null);
@@ -101,17 +105,26 @@ export function WritingSuggestions({
     >
       <div className="grove-writing-review-controls">
         <p role="status">
-          {status === "checking"
-            ? "Checking spelling and grammar…"
-            : status === "off"
-              ? "Writing checks paused"
-              : status === "idle"
-                ? "Ready to check"
-                : status === "unavailable"
-                  ? "Writing checks unavailable"
-                  : `${issues.length} suggestion${issues.length === 1 ? "" : "s"}`}
+          {readOnly
+            ? "This note is read-only."
+            : preview
+              ? "You’re in Preview."
+              : status === "checking"
+                ? "Checking spelling and grammar…"
+                : status === "off"
+                  ? "Writing checks are off."
+                  : status === "idle"
+                    ? "Ready to check"
+                    : status === "unavailable"
+                      ? "Writing checks unavailable"
+                      : `${issues.length} suggestion${issues.length === 1 ? "" : "s"}`}
         </p>
-        {!readOnly && status !== "off" && (
+        {!readOnly && preview && switchToWrite && (
+          <button type="button" className="text-button" onClick={switchToWrite}>
+            Switch to Write
+          </button>
+        )}
+        {!readOnly && !preview && status !== "off" && (
           <button
             ref={check}
             type="button"
@@ -129,13 +142,9 @@ export function WritingSuggestions({
           {proofing.notice}
         </p>
       )}
-      {readOnly ? (
+      {readOnly || preview ? null : status === "off" ? (
         <p>
-          Switch to Write or Markdown to review and apply writing suggestions.
-        </p>
-      ) : status === "off" ? (
-        <p>
-          Enable checks in <a href="/app/settings">Writing settings</a>.
+          <a href="/app/settings">Writing settings</a>
         </p>
       ) : (
         <>
@@ -189,14 +198,15 @@ export function WritingSuggestions({
                       {source.slice(issue.to, contextTo)}
                       {contextTo < (line?.to ?? source.length) ? "…" : ""}
                     </p>
-                    {issue.rule !== "spelling" && (
-                      <p>
-                        {writingMessage(
-                          issue.message,
-                          proofing.settings.locale,
-                        )}
-                      </p>
-                    )}
+                    {issue.rule !== "spelling" &&
+                      issue.message !== "confusion" && (
+                        <p>
+                          {writingMessage(
+                            issue.message,
+                            proofing.settings.locale,
+                          )}
+                        </p>
+                      )}
                     <IssueReplacements
                       issue={issue}
                       issues={issues}

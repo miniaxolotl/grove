@@ -47,10 +47,13 @@ checker is ready, choose **Check writing** without having to edit the text again
   session, follow unrelated edits, and do not add dictionary words or disable a
   rule. **Go to text** closes the list, scrolls to and selects the exact issue
   in the existing editor without changing the text or its Undo history.
-- Click an underline for the compact card: the affected passage, one primary fix,
-  and **Ignore**, **All issues** and **Options**. Options holds other replacements
+- Click an underline or double-click a flagged word for its compact card: the affected passage, the primary fix,
+  and **Ignore** and **All issues**. Two short grammar repairs can appear together.
+  **Options** holds any remaining replacements
   and **Add word** for spelling. Grammar keeps its useful explanation; obvious
-  spelling issues do not repeat a generic warning. The selected occurrence is
+  spelling issues do not repeat a generic warning. For example, **Despite of**
+  offers **Despite** and **In spite of** with the reason for the change. Clicking
+  elsewhere in the editor closes the card and leaves the caret at the click. The selected occurrence is
   highlighted without changing the draft or its selection.
 - The card fits beside the source line and repositions as its options or viewport
   change. Scrolling inside it does not dismiss it. Escape closes Options first,
@@ -139,11 +142,33 @@ automatic brand-name corrections. Local and enhanced checks use the same list.
   and choosing **Check writing** can reveal more; it never claims an exhaustive
   grammar guarantee. Paused, checking and failed checks have distinct messages.
   Opening the toolbar does not enable checks or grant enhanced-grammar consent.
-- Sentence rewrites with AI alternatives stay in the browser extension for now:
-  they need an explicit consent and a connection-scoped authorization the
-  website session does not carry yet. There they use a monthly writing
-  allowance — 100 a month on Free (up to 30 a day), 1,000 a month on Pro (up
-  to 200 a day) — with the same local checks staying unlimited.
+- In Preview, **Switch to Write** returns to the draft when editing is permitted.
+  Read-only notes and disabled checks show their own status. Opening the review
+  does not change writing preferences.
+
+## Word choices in signed-in notes
+
+Double-click an ordinary English word, or select it and press **Alt+Enter**.
+Opening checks availability without sending text. Choose **Synonyms** or
+**Opposite words**; opposites deliberately change meaning. First use shows the
+provider and asks for consent. Only the selected word is sent, without the sentence
+or note. Choose an alternative to replace that occurrence with native Undo, or
+**Copy** to leave the draft alone. Edits, departure and expiry invalidate the choices.
+If a request is not confirmed, **Check status** reads the same request.
+
+Consent belongs to the signed-in account, separately from enhanced grammar and
+the extension. Withdraw it under **Options** in the word-choice card. Requests
+use the existing [writing allowance](billing.md); local corrections remain unlimited.
+Guests stay local-only. Sentence rewrites remain an extension tool.
+
+The [schema rollout](operations/schema.md) applies `20261205_062_web_word_choices`
+before the API and worker update. Existing extension rows and grants keep their
+connection IDs. Roll out the new worker before enabling website generation: an
+older worker cannot authorize a website request. `/v1/word-choices/` accepts website sessions; queued work, status and
+cancellation are session-bound. Changing the provider, revoking consent, account
+restrictions and session expiry fence results. The website does not use extension
+connection IDs. `pnpm test:writing:service` covers consent isolation, queueing,
+worker completion and cancellation with disposable PostgreSQL and synthetic output.
 
 ## Enhanced grammar in signed-in notes
 
