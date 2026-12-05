@@ -68,7 +68,13 @@ export async function reconcileRestore(authority: Knex, restored: Knex) {
       .select("accountId", "id", "removedAt");
     const tombstones = new Map<
       string,
-      { id: string; accountId: string; deletedAt: Date }[]
+      {
+        id: string;
+        accountId: string;
+        memoryId?: string;
+        threadId?: string;
+        deletedAt: Date;
+      }[]
     >();
     for (const table of [
       "projects",
@@ -80,7 +86,13 @@ export async function reconcileRestore(authority: Knex, restored: Knex) {
         table,
         await source(table)
           .whereNotNull("deletedAt")
-          .select("id", "accountId", "deletedAt"),
+          .select(
+            "id",
+            "accountId",
+            "deletedAt",
+            ...(table.startsWith("note_comment_") ? ["memoryId"] : []),
+            ...(table === "note_comment_messages" ? ["threadId"] : []),
+          ),
       );
     const reviews = new Map<
       string,
@@ -413,12 +425,12 @@ export async function reconcileRestore(authority: Knex, restored: Knex) {
           .update({ deletedAt: row.deletedAt, status: "archived" });
       }
       for (const [table, rows] of tombstones)
-        for (const row of rows)
-          if (restoredIds.has(row.accountId))
+        for (const { deletedAt, ...identity } of rows)
+          if (restoredIds.has(identity.accountId))
             await target(table)
-              .where({ accountId: row.accountId, id: row.id })
+              .where(identity)
               .whereNull("deletedAt")
-              .update({ deletedAt: row.deletedAt });
+              .update({ deletedAt });
       for (const row of subjects) {
         // A deletion tombstone is permanent, even if another event is newer.
         await target.raw(

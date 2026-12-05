@@ -46,6 +46,8 @@ test("isolated restore replays current deletions and revocations without changin
     const speechKey = `speech/${a}/${speechAudio}/${randomUUID()}.mp3`;
     const notebookIds = [randomUUID(), randomUUID()].sort();
     const assistanceId = randomUUID();
+    const threadId = randomUUID(),
+      replyId = randomUUID();
     const deletedChat = randomUUID(),
       retainedChat = randomUUID(),
       accountChat = randomUUID();
@@ -225,6 +227,25 @@ test("isolated restore replays current deletions and revocations without changin
         tokenDigest: "f".repeat(64),
         tokenCiphertext: "encrypted-backup-fixture",
       });
+      await db("note_comment_threads").insert({
+        accountId: a,
+        memoryId: keep,
+        id: threadId,
+        originVersion: 1,
+        mappedVersion: 1,
+        originStart: 0,
+        originEnd: 1,
+        rangeStart: 0,
+        rangeEnd: 1,
+        excerpt: "K",
+      });
+      await db("note_comment_messages").insert({
+        accountId: a,
+        memoryId: keep,
+        threadId,
+        id: replyId,
+        body: "Removed reply",
+      });
       for (const [id, accountId] of [
         [forgotten, a],
         [erasedAccountMemory, b],
@@ -284,6 +305,12 @@ test("isolated restore replays current deletions and revocations without changin
       version: 1,
     });
     await source("deleted_memories").insert({ accountId: a, id: forgotten });
+    await source("note_comment_messages")
+      .where({ accountId: a, id: replyId })
+      .delete();
+    await source("note_comment_threads")
+      .where({ accountId: a, id: threadId })
+      .delete();
     await source("assistance_requests")
       .where({ id: assistanceId })
       .update({
@@ -392,6 +419,14 @@ test("isolated restore replays current deletions and revocations without changin
         snapshot: Buffer.alloc(40),
       });
     const result = await reconcileRestore(source, target);
+    assert(
+      (await target("note_comment_messages").where({ id: replyId }).first())
+        .deletedAt,
+    );
+    assert(
+      (await target("note_comment_threads").where({ id: threadId }).first())
+        .deletedAt,
+    );
     assert.equal((await target("deletion_receipts")).length, 0);
     assert.equal(
       (await source("deletion_receipts").where({ id: receiptId })).length,

@@ -25,8 +25,13 @@ export const noteComments = {
       CREATE FUNCTION grove_delete_comment() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
         SET search_path=pg_catalog,public,pg_temp AS $$
         BEGIN
-          EXECUTE format('UPDATE public.%I SET deleted_at=now() WHERE account_id=$1 AND memory_id=$2 AND id=$3 AND deleted_at IS NULL',TG_TABLE_NAME)
-            USING OLD.account_id,OLD.memory_id,OLD.id;
+          IF TG_TABLE_NAME='note_comment_messages' THEN
+            UPDATE public.note_comment_messages SET deleted_at=now()
+              WHERE account_id=OLD.account_id AND memory_id=OLD.memory_id AND thread_id=OLD.thread_id AND id=OLD.id AND deleted_at IS NULL;
+          ELSE
+            UPDATE public.note_comment_threads SET deleted_at=now()
+              WHERE account_id=OLD.account_id AND memory_id=OLD.memory_id AND id=OLD.id AND deleted_at IS NULL;
+          END IF;
           RETURN NULL;
         END $$;
       REVOKE ALL ON FUNCTION grove_delete_comment() FROM PUBLIC;
