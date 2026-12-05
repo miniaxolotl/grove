@@ -57,12 +57,13 @@ tool catalog while approval is pending, but note tool calls remain denied.
    New OAuth records start as **Connected app**. Opening approval preserves every
    existing name, including a custom name that happens to be “Awaiting approval”.
    Approval status is independent of the name; no existing names are migrated.
-3. Select **Approve**, name the connection, and review its permissions. New
-   connections start with every permission and scope checkbox selected:
-   **Read notes**, **Save and update notes**, **Delete notes**, **Personal** and
-   **All current and future notebooks**. Uncheck any access you do not want before
-   approving. Read-only and selected-notebook access still work. Existing grants
-   retain their saved choices; notebook nesting does not inherit permissions.
+3. Select **Approve** and review the switches. **All access** starts on for new
+   connections, including deletion, Personal, all current and future notebooks,
+   AI writing tools and sharing links. To try recall, choose **Read one notebook**
+   and select its name. Choose **Read and write one notebook** to also save and
+   update notes. Neither shortcut includes deletion, Personal, AI writing or
+   sharing. Existing grants retain their choices; notebook nesting does not
+   inherit permissions.
 4. Approve, return to the host, and retry. Website approval alone does not prove
    the host is working: complete the synthetic save/recall check below.
 
@@ -78,7 +79,8 @@ signing in again with the intended account, not approving another account's entr
 
 ## Check save and recall
 
-Use a harmless example, not credentials or private information:
+For read-only access, ask the host to recall an existing harmless note from the
+chosen notebook. For a connection with Personal read and write access, try:
 
 > Use Grove to remember this preference in my personal notes: "I prefer concise
 > answers with one worked example."

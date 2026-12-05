@@ -11,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { Compartment, EditorState, Transaction } from "@codemirror/state";
+import type { Nodes } from "mdast";
 import {
   EditorView,
   drawSelection,
@@ -80,7 +81,10 @@ import {
 } from "./note-writing";
 import { WritingSuggestions } from "./writing-suggestions";
 import { findGroveLinks } from "@lib/shared/internal-link-source";
+import { parseSectionHref } from "@lib/shared/linked-sections";
 import { LinkEditor, type LinkDraft } from "./link-editor";
+import { SectionPicker } from "./section-picker";
+import { parseNoteMarkdown } from "@lib/shared/markdown";
 import { useNoteDrafts } from "./note-drafts";
 
 const formattingActions = [
@@ -182,18 +186,26 @@ export function MarkdownEditor({
         to: number;
         noteId?: string;
         version?: number;
+        section: boolean;
       })
     | null
   >(null);
-  function openLink(editor: EditorView) {
+  function openLink(editor: EditorView, section = false) {
     if (disabled || preview || editor.state.readOnly) return false;
     const source = editor.state.doc.toString();
     const selection = editor.state.selection.main;
     const existing = findGroveLinks(source, window.location.origin).find(
-      (link) => selection.from >= link.from && selection.to <= link.to,
+      (link) =>
+        selection.from >= link.from &&
+        selection.to <= link.to &&
+        (!section ||
+          (parseSectionHref(link.resource.href) &&
+            selection.from > link.from &&
+            selection.to < link.to)),
     );
     const label = existing?.label ?? source.slice(selection.from, selection.to);
     setLinkDraft({
+      section,
       editor,
       doc: editor.state.doc,
       from: existing?.from ?? selection.from,
@@ -688,7 +700,97 @@ export function MarkdownEditor({
   const actions = [
     ...formattingActions,
     { name: "Link", icon: LinkIcon, run: openLink },
+    {
+      name: "Link a section",
+      icon: ListTree,
+      run: (editor: EditorView) => openLink(editor, true),
+    },
   ];
+  function insertLink(markdown: string) {
+    const editor = view.current;
+    if (
+      !linkDraft ||
+      !editor ||
+      editor !== linkDraft.editor ||
+      disabled ||
+      preview ||
+      editor.state.readOnly ||
+      editor.state.doc !== linkDraft.doc ||
+      noteId !== linkDraft.noteId ||
+      media?.version !== linkDraft.version
+    )
+      throw new Error(
+        "The note changed. Close and reopen the dialog before applying this edit.",
+      );
+    const { from, to } = linkDraft;
+    const before = editor.state.doc.sliceString(0, from);
+    const after = editor.state.doc.sliceString(to);
+    let insert = markdown;
+    if (linkDraft.section) {
+      const source = editor.state.doc.toString();
+      const splitsSelectionBoundary = (node: Nodes) => {
+        const start = node.position?.start.offset;
+        const end = node.position?.end.offset;
+        return (
+          start !== undefined &&
+          end !== undefined &&
+          ((start < from && from < end) || (start < to && to < end))
+        );
+      };
+      const blocks = parseNoteMarkdown(source).children;
+      if (
+        blocks.some((block) =>
+          block.type === "paragraph"
+            ? block.children.some(
+                (child) =>
+                  child.type !== "text" && splitsSelectionBoundary(child),
+              )
+            : splitsSelectionBoundary(block),
+        )
+      )
+        throw new Error(
+          "Place the cursor outside the formatted block and try again.",
+        );
+      const prefix =
+        before && !before.endsWith("\n\n")
+          ? before.endsWith("\n")
+            ? "\n"
+            : "\n\n"
+          : "";
+      const suffix =
+        after && !after.startsWith("\n\n")
+          ? after.startsWith("\n")
+            ? "\n"
+            : "\n\n"
+          : "";
+      insert = prefix + markdown + suffix;
+    }
+    if (before.length + insert.length + after.length > NOTE_CONTENT_MAX)
+      throw new Error("Shorten the note before inserting this link.");
+    if (
+      linkDraft.section &&
+      !parseNoteMarkdown(before + insert + after).children.some(
+        (block) =>
+          block.type === "paragraph" &&
+          block.position?.start.offset === from + insert.indexOf(markdown) &&
+          block.children.length === 1 &&
+          block.children[0].type === "link",
+      )
+    )
+      throw new Error(
+        "Place the cursor outside the formatted block and try again.",
+      );
+    editor.dispatch({
+      changes: { from, to, insert },
+      selection: { anchor: from + insert.length },
+      annotations: isolateHistory.of("full"),
+      userEvent: "input.link",
+    });
+  }
+  function focusAfterLink() {
+    if (view.current === linkDraft?.editor && root.current?.isConnected)
+      view.current?.focus();
+  }
   return (
     <div
       ref={root}
@@ -853,6 +955,7 @@ export function MarkdownEditor({
                 >
                   {value ? (
                     <Markdown
+                      liveSections
                       headings={previewHeadings}
                       media={media}
                       onUseTranscript={
@@ -988,51 +1091,22 @@ export function MarkdownEditor({
             </aside>
           )}
         </div>
-        {linkDraft && (
-          <LinkEditor
-            initial={linkDraft}
+        {linkDraft?.section ? (
+          <SectionPicker
+            destination={noteId}
+            apply={insertLink}
             close={() => setLinkDraft(null)}
-            onDismissed={() => {
-              if (
-                view.current === linkDraft.editor &&
-                root.current?.isConnected
-              )
-                linkDraft.editor.focus();
-            }}
-            apply={(markdown) => {
-              const editor = view.current;
-              if (
-                !editor ||
-                editor !== linkDraft.editor ||
-                disabled ||
-                preview ||
-                editor.state.readOnly ||
-                editor.state.doc !== linkDraft.doc ||
-                noteId !== linkDraft.noteId ||
-                media?.version !== linkDraft.version
-              )
-                throw new Error(
-                  "The note changed. Close and reopen Link before applying this edit.",
-                );
-              if (
-                editor.state.doc.length -
-                  (linkDraft.to - linkDraft.from) +
-                  markdown.length >
-                NOTE_CONTENT_MAX
-              )
-                throw new Error("Shorten the note before inserting this link.");
-              editor.dispatch({
-                changes: {
-                  from: linkDraft.from,
-                  to: linkDraft.to,
-                  insert: markdown,
-                },
-                selection: { anchor: linkDraft.from + markdown.length },
-                annotations: isolateHistory.of("full"),
-                userEvent: "input.link",
-              });
-            }}
+            onDismissed={focusAfterLink}
           />
+        ) : (
+          linkDraft && (
+            <LinkEditor
+              initial={linkDraft}
+              close={() => setLinkDraft(null)}
+              onDismissed={focusAfterLink}
+              apply={insertLink}
+            />
+          )
         )}
         {outline && (
           <InspectorDialog

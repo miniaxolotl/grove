@@ -33,7 +33,8 @@ async function forward(
   const proofing = proofingRoute(path, request.method);
   const linkPreview =
     request.method === "GET" &&
-    /^link-previews\/(?:note|notebook)\/[0-9a-f-]+$/.test(path);
+    (/^link-previews\/(?:note|notebook)\/[0-9a-f-]+$/.test(path) ||
+      /^linked-sections\/note\/[0-9a-f-]+(?:\/[0-9a-f-]+)?$/.test(path));
   if (
     proofing &&
     (!session.sessionId ||

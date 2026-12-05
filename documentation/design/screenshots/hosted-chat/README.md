@@ -1,5 +1,17 @@
 # Hosted chat setup — reviewed captures
 
+## Connection approval
+
+The shared approval editor, captured at 390×844 from `6f24a20` in the Chromium
+dashboard fixture using production CSS (build `znpDwqSN6NBZkZv2vwIjQ`). Both
+images are cropped to the editable permissions. The names and grants are synthetic.
+
+| New browser connection                                                                 | Terminal connection limited to recall                                                    |
+| -------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| ![All access: every switch is on, including deletion and sharing](permissions-all.png) | ![Read one notebook: only Read notes is on for Field notebook 205](permissions-read.png) |
+
+## Earlier setup screens
+
 Captured and visually reviewed on 24 October 2026 from application source
 `b4bef29`, Next.js build `vI3Hq9RgfG4-_xsrmT5bU`. The phone capture reflects the
 owner's revised new-connection defaults: every permission/scope checkbox selected.

@@ -2,7 +2,23 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import * as contract from "@lib/shared/internal-links";
 import { findGroveLinks } from "@lib/shared/internal-link-source";
+import { parseSectionHref } from "@lib/shared/linked-sections";
 const id = "00000000-0000-4000-a000-000000000091";
+
+test("live sections use an explicit note path and heading identity", () => {
+  const fragment = `#grove-section-v1-${id}`;
+  assert.deepEqual(parseSectionHref(`/app/memories/${id}${fragment}`), {
+    noteId: id,
+    headingId: id,
+  });
+  for (const path of [
+    `/app/projects/${id}`,
+    `/app/memories/../projects/${id}`,
+    `/app/memories/${id}?revision=1`,
+    `https://grovenote.app/app/memories/${id}`,
+  ])
+    assert.equal(parseSectionHref(path + fragment), undefined);
+});
 
 test("reference editing follows the reader's first definition", () => {
   const href = `/app/memories/${id}`;

@@ -5,14 +5,13 @@ import Link from "next/link";
 import { Check } from "lucide-react";
 import {
   agentNames,
-  capabilities,
   type ConnectAttempt,
   type ConnectApproval,
 } from "@lib/shared/contracts";
 import { api, DashboardApiError, errorMessage } from "@/lib/dashboard-api";
 import { CodeBlock } from "@/components/code-block";
 import { LoadError } from "./load-error";
-import { useNotebooks } from "./notebooks-provider";
+import { ConnectionPermissions, hasNoteAccess } from "./connection-permissions";
 
 export function ConnectAgent({ id }: { id: string }) {
   const [attempt, setAttempt] = useState<ConnectAttempt | null>(null);
@@ -109,7 +108,6 @@ export function ConnectAgent({ id }: { id: string }) {
               : "Connect your agent"}
             <span className="text-leaf">.</span>
           </h1>
-          <p>Approve access. Grove finishes setup in your terminal.</p>
         </div>
       </div>
       {loading ? (
@@ -208,27 +206,15 @@ function ApprovalForm({
 }) {
   const [grant, setGrant] = useState<ConnectApproval>({
     ...attempt.grant,
+    ...attempt.oauthPermissions,
     currentProject: !!attempt.project,
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const {
-    projects,
-    error: projectsError,
-    loading: projectsLoading,
-    reload,
-  } = useNotebooks();
-  const customization = useRef<HTMLDetailsElement>(null);
-  const actions = useRef<HTMLFieldSetElement>(null);
-  const notebooks = useRef<HTMLInputElement>(null);
-  function editAccess(area: "actions" | "notebooks") {
-    if (customization.current) customization.current.open = true;
-    (area === "actions"
-      ? actions.current?.querySelector("input")
-      : notebooks.current
-    )?.focus();
-  }
+  const submitting = useRef(false);
   async function submit(action: "approve" | "cancel") {
+    if (submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setError("");
     try {
@@ -246,14 +232,10 @@ function ApprovalForm({
         ),
       );
     } finally {
+      submitting.current = false;
       setBusy(false);
     }
   }
-  const labels = {
-    "memory:read": "Read notes",
-    "memory:write": "Save and update notes",
-    "memory:delete": "Delete notes",
-  };
   return (
     <form
       className="app-panel app-form connect-form"
@@ -262,187 +244,58 @@ function ApprovalForm({
         void submit("approve");
       }}
     >
-      <fieldset className="space-y-3">
-        <legend className="mb-3 text-xs font-medium">Note access</legend>
-        <label className="check">
+      {attempt.project && (
+        <p className="break-all text-sm">
+          This repository: {attempt.project.name}
+          <br />
+          <span className="text-xs text-muted">{attempt.project.identity}</span>
+        </p>
+      )}
+      <ConnectionPermissions
+        draft={grant}
+        project={attempt.project}
+        oauth={!!attempt.oauthPermissions}
+        change={(patch) => setGrant((current) => ({ ...current, ...patch }))}
+      />
+      <details className="settings-options">
+        <summary>Connection details</summary>
+        <label>
+          Connection name
           <input
-            type="checkbox"
-            checked={grant.personal}
-            onChange={(e) => setGrant({ ...grant, personal: e.target.checked })}
+            required
+            maxLength={100}
+            value={grant.name}
+            onChange={(event) =>
+              setGrant({ ...grant, name: event.target.value })
+            }
           />
-          Unfiled notes
         </label>
-        {attempt.project && (
-          <div>
-            <label className="check">
-              <input
-                type="checkbox"
-                checked={grant.currentProject || grant.allProjects}
-                disabled={grant.allProjects}
-                onChange={(e) =>
-                  setGrant({ ...grant, currentProject: e.target.checked })
-                }
-              />
-              This notebook: {attempt.project.name}
-            </label>
-            <p className="mt-2 break-all text-xs text-muted">
-              {attempt.project.identity}
-            </p>
-          </div>
-        )}
-        {!attempt.project && (
-          <p className="text-xs leading-6 text-muted">
-            No Git project was detected. Review Unfiled and notebook access
-            below before approving.
-          </p>
-        )}
-      </fieldset>
-      <div
-        className="connect-permission-summary rounded-lg bg-sage/50 px-4 py-3"
-        aria-label="Permission summary"
-        role="region"
-      >
-        {grant.capabilities.map((capability) => (
-          <p key={capability}>{labels[capability]}</p>
-        ))}
-        {grant.allProjects && <p>All current and future notebooks</p>}
-        {grant.projectIds.length > 0 && (
-          <p>{grant.projectIds.length} selected notebook(s)</p>
-        )}
-        {grant.expiresAt && (
-          <p>Expires {new Date(grant.expiresAt).toLocaleDateString()}</p>
-        )}
-        <div className="connect-summary-actions">
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => editAccess("actions")}
-          >
-            Edit actions
-          </button>
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => editAccess("notebooks")}
-          >
-            Edit notebooks
-          </button>
-        </div>
-      </div>
-      <details ref={customization}>
-        <summary className="cursor-pointer py-3 text-sm font-medium text-leaf">
-          Customize access
-        </summary>
-        <div className="mt-4 space-y-5">
-          <label>
-            Connection name
-            <input
-              required
-              maxLength={100}
-              value={grant.name}
-              onChange={(e) => setGrant({ ...grant, name: e.target.value })}
-            />
-          </label>
-          <fieldset ref={actions} className="space-y-3">
-            <legend className="mb-3 text-xs font-medium">Actions</legend>
-            {capabilities.map((capability) => (
-              <label className="check" key={capability}>
-                <input
-                  type="checkbox"
-                  checked={grant.capabilities.includes(capability)}
-                  onChange={(e) =>
-                    setGrant({
-                      ...grant,
-                      capabilities: e.target.checked
-                        ? [...grant.capabilities, capability]
-                        : grant.capabilities.filter((c) => c !== capability),
-                    })
-                  }
-                />
-                {labels[capability]}
-              </label>
-            ))}
-          </fieldset>
-          <label className="check">
-            <input
-              type="checkbox"
-              ref={notebooks}
-              checked={grant.allProjects}
-              onChange={(e) =>
-                setGrant({ ...grant, allProjects: e.target.checked })
-              }
-            />
-            All current and future notebooks
-          </label>
-          {!grant.allProjects && projectsLoading && (
-            <p role="status" className="text-sm text-muted">
-              Loading other notebooks…
-            </p>
-          )}
-          {projectsError && (
-            <LoadError
-              title="Other notebooks couldn’t load"
-              message={projectsError}
-              retry={reload}
-            />
-          )}
-          {!grant.allProjects &&
-            projects
-              .filter((p) => p.identity !== attempt.project?.identity)
-              .map((p) => (
-                <label className="check" key={p.id}>
-                  <input
-                    type="checkbox"
-                    checked={grant.projectIds.includes(p.id)}
-                    onChange={(e) =>
-                      setGrant({
-                        ...grant,
-                        projectIds: e.target.checked
-                          ? [...grant.projectIds, p.id]
-                          : grant.projectIds.filter((id) => id !== p.id),
-                      })
-                    }
-                  />
-                  {p.name}
-                </label>
-              ))}
-          <label>
-            Expiry (optional)
-            <input
-              type="date"
-              value={grant.expiresAt?.slice(0, 10) ?? ""}
-              onChange={(e) =>
-                setGrant({
-                  ...grant,
-                  expiresAt: e.target.value
-                    ? new Date(`${e.target.value}T23:59:59Z`).toISOString()
-                    : undefined,
-                })
-              }
-            />
-          </label>
-          <p className="break-all text-xs text-muted">
-            OAuth client: {attempt.clientId}
-          </p>
-        </div>
+        <label>
+          Expiry (optional)
+          <input
+            type="date"
+            value={grant.expiresAt?.slice(0, 10) ?? ""}
+            onChange={(event) =>
+              setGrant({
+                ...grant,
+                expiresAt: event.target.value
+                  ? new Date(`${event.target.value}T23:59:59Z`).toISOString()
+                  : undefined,
+              })
+            }
+          />
+        </label>
+        <p className="break-all text-xs text-muted">
+          OAuth client: {attempt.clientId}
+        </p>
       </details>
       {error && (
         <p role="alert" className="app-error">
           {error}
         </p>
       )}
-      <div className="flex flex-wrap gap-3">
-        <button
-          className="app-button"
-          disabled={
-            busy ||
-            !grant.capabilities.length ||
-            (!grant.personal &&
-              !grant.currentProject &&
-              !grant.allProjects &&
-              !grant.projectIds.length)
-          }
-        >
+      <div className="connect-form-actions flex flex-wrap gap-3">
+        <button className="app-button" disabled={busy || !hasNoteAccess(grant)}>
           {busy ? "Connecting…" : `Connect ${agentNames[attempt.agent]}`}
         </button>
         <button
@@ -454,9 +307,6 @@ function ApprovalForm({
           Cancel
         </button>
       </div>
-      <p className="text-xs text-muted">
-        You can change or revoke access at any time.
-      </p>
     </form>
   );
 }

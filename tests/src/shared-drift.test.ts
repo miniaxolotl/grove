@@ -16,6 +16,8 @@ import {
   shareDurations,
 } from "@lib/shared/sharing";
 import { parseNoteMarkdown } from "@lib/shared/markdown";
+import { noteHeadings } from "@lib/shared/note-headings";
+import { noteHeadings as websiteHeadings } from "../../packages/website/src/lib/note-headings.ts";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -68,8 +70,16 @@ test("markdown parsing enforces the shared note limit", () => {
 });
 
 test("webapp and extension use shared markdown and limits", () => {
+  assert.equal(websiteHeadings, noteHeadings);
+  assert.deepEqual(noteHeadings("# " + "a".repeat(NOTE_CONTENT_MAX)), []);
+  const headings = source("lib/shared/src/note-headings.ts");
+  assert.match(
+    headings,
+    /import \{ parseNoteMarkdown \} from "\.\/markdown\.ts"/,
+  );
+  assert.match(headings, /import \{ NOTE_CONTENT_MAX \} from "\.\/limits\.ts"/);
+  assert.ok(!headings.includes("mdast-util-from-markdown"));
   const bannedDirect = [
-    "packages/website/src/lib/note-headings.ts",
     "packages/website/src/lib/note-pdf.ts",
     "packages/website/src/components/dashboard/note-context-menu.tsx",
   ];

@@ -82,6 +82,28 @@ source changes during editing, Undo and keyboard/focus at desktop/390/short-320.
 The [gallery](design/screenshots/structured-documents/README.md#internal-links--26-november-2026)
 records synthetic captures and qualification limits.
 
+## Live section links
+
+**Link a section** inserts a standalone Markdown link to
+`/app/memories/<note-id>#grove-section-v1-<heading-block-id>`. In the signed-in
+note reader and editor preview it shows the current saved section, up to (but
+excluding) the next heading of equal or higher rank. The picker offers only
+document-level heading blocks. Direct edits within a heading and unambiguous
+moves retain identity; an ambiguous rewrite can require choosing a section again.
+
+The destination stores no source words. An open quote refreshes on workspace
+save notifications, focus, reconnect and the visible workspace's minute refresh.
+Source changes create no destination save or revision. The first 12 standalone
+references expand one level deep. For a section over 24,000 UTF-16 units, use
+**Open source section**. History, exports, agents and public shares retain the
+authored reference.
+
+Deploy the API and revision writer before the website. Session-only
+`GET /v1/linked-sections/note/:id` lists linkable headings; adding `/:heading`
+reads the current section. The source must remain active, unexpired and
+readable. An older reader shows the ordinary link. No migration is required.
+Verify with `internal-link-previews.test.ts` and the website's `linked-sections.spec.ts`.
+
 ## API and connected agents
 
 `GET /v1/me` advertises `documentEditing` capabilities. Older servers that lack

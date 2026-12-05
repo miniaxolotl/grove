@@ -13,11 +13,13 @@ pnpm exec tsx -e 'import { migrations } from "./lib/database/src/migrations.ts";
 
 ## Automatic production rollout
 
-Deploy runs `migrate` after immutable-source admission and before publication.
+Deploy checks migration readiness after immutable-source admission, before costly
+artifact/image qualification, then runs `migrate` before publication.
 It checks out the admitted release tag's commit, rejects a superseded production
 operation, and uses the step-scoped `GROVE_MIGRATION_DATABASE_URL` production
-environment secret. This must be the actual owner of `public.knex_migrations`
-and `public.memories`, not either runtime login. It must target the same database
+environment secret in those two steps only. This must be the actual owner of
+`public.knex_migrations` and `public.memories`, not either runtime login. It must
+target the same database
 as `GROVE_API_DATABASE_URL` and `GROVE_WORKER_DATABASE_URL`, with
 `sslmode=verify-full` (optionally `channel_binding=require` or `prefer`) and no
 target/authentication query overrides. Owner credentials
@@ -25,28 +27,42 @@ are never passed to builds, images, runtime probes or application services.
 
 The runner reuses the canonical registry and Knex migration ledger. Existing
 history must be an exact registry prefix; it never bootstraps an empty database,
-skips a migration, rewrites history or runs a down migration. The reviewed
-online-compatible set in
-[`migration-policy.mjs`](../../scripts/release/migration-policy.mjs) currently
-covers migrations 049–053. These preserve old API/worker operation during rollout.
-Migration 053 widens only the proofing-consent scope constraint and locks that
-metadata table; existing editor grants and tenant policies are unchanged.
-New pending migrations default to the manual procedure until their overlap and
-populated-preservation behavior is reviewed and added to that policy. Nontransactional
-or incompatible changes require the coordinated owner procedure below.
+skips a migration, rewrites history or runs a down migration. All pending registered
+transactional migrations from the reviewed immutable source run automatically;
+there is no second migration-name allowlist to update. An entry with
+`config.transaction: false` stops automatic rollout and requires the coordinated
+owner procedure below.
+
+Review old/new API and worker overlap and populated-data preservation in the
+migration's PR. Prefer expand/contract changes; automation is not proof of
+compatibility or permission to erase retained data. Current rollout includes the
+speech cutover's intentional cancellation/fencing of retired-voice work, without
+remapping remembered voices or deleting completed audio. Routing starts disabled;
+schema delivery does not enable providers or feature flags.
+
+`node --import tsx scripts/release/database-rollout.mjs --check` uses a bounded
+read-only owner transaction to check ownership, the retained Knex lock, exact
+history and transactional eligibility. It writes only a local
+`migration-readiness.json` receipt with pending registry names, never schema or
+ledger changes. Readiness is not a lock or a runtime-schema qualification; the
+migration step rechecks everything under its execution locks.
 
 Execution takes a transaction-scoped advisory lock and the existing Knex lock;
-it fails rather than clearing a retained lock. Before DDL, it admits the reviewed
-existing-table lock set, including foreign-key parents. The first table lock queues
+it fails rather than clearing a retained lock.
+[`migration-policy.mjs`](../../scripts/release/migration-policy.mjs) retains
+optional early lock hints for busy historical upgrades, including foreign-key
+parents; these are not an admission list. The first hinted table lock queues
 under the existing five-second lock limit, before any application-table lock is
 held. This lets short overlapping worker transactions drain instead of starving
 every immediate attempt. Every later table uses `NOWAIT`: contention rolls back
 the entire attempt and releases acquired locks rather than holding one table while
-waiting for another. An unchanged schema takes no DDL locks.
+waiting for another. Migrations without hints acquire their locks through PostgreSQL
+as their DDL executes, under the same timeouts. An unchanged schema takes no DDL locks.
 
-Only table-admission contention (`55P03`) and a confirmed deadlock during forward
-migrations (`40P01`) are retried, in fresh transactions after rollback. There are
-at most four attempts, with one-, two- and four-second backoff plus up to 250ms
+Only lock contention (`55P03`) during table admission or forward migrations, and a
+confirmed deadlock during forward migrations (`40P01`), are retried in fresh
+transactions after confirmed rollback. There are at most four attempts, with
+one-, two- and four-second backoff plus up to 250ms
 jitter outside transactions. Every attempt rechecks production/source freshness,
 ownership, retained history and locks. The complete pending batch and its history
 commit together. The five-second lock and two-minute statement limits remain;
@@ -61,7 +77,8 @@ interpret a passing migration job as disaster-recovery acceptance.
 `migration-rollout.json` records only source/tag, applied migration names,
 completed/unchanged status and attempt count; successful runs retain it as a
 workflow artifact. Retry messages show the safe code, next attempt and delay.
-Failures identify the stage, safe database error code and attempt count, never
+Failures distinguish retained Knex lock checks from retained history/transaction
+policy checks and identify the safe database error code and attempt count, never
 raw SQL or connection values. A failed or canceled job prevents publication/deployment.
 An unacknowledged commit is not proof of rollback: inspect retained history before
 retrying. A rerun rechecks history under the lock and becomes a no-op if committed;
@@ -80,11 +97,15 @@ a recovery fix.
 
 Verification includes
 [`database-rollout.test.ts`](../../tests/src/database-rollout.test.ts) against
-disposable PostgreSQL 17 for populated 048→053 preservation, real non-owner RLS,
-batch rollback, busy writers on every admitted relation, released partial locks,
+disposable PostgreSQL 17 for populated 048/053→current-registry upgrades, real
+non-owner RLS, batch rollback, busy writers on every hinted relation, released partial locks,
 first-lock queueing behind a short non-owner worker transaction, real PostgreSQL
 deadlock recovery, bounded contention exhaustion, unchanged-schema admission,
-concurrent/stale locks, lost commit acknowledgement and replay.
+concurrent/stale locks, lost commit acknowledgement and replay. Historical
+048→053 lock cases remain covered. A synthetic future registry entry verifies
+automatic admission without lock hints, rollback of partial DDL on contention
+and bounded retry. Current-source tests run the actual runner, verify both runtime
+roles, and check retained authored rows, completed audio and disabled routing.
 Release helper tests cover target/source guards, safe diagnostics and workflow
 ordering/secret scope. Hosted production configuration and execution remain
 separate acceptance checks.

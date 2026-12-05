@@ -1965,6 +1965,17 @@ export function createApp(deps: AppDependencies) {
       ),
     }),
   );
+  app.get("/v1/linked-sections/note/:id/:heading?", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json({
+      success: true,
+      data: await service.linkedSections(
+        c.get("principal"),
+        uuidSchema.parse(c.req.param("id")),
+        uuidSchema.optional().parse(c.req.param("heading")),
+      ),
+    });
+  });
   app.get("/v1/link-previews/:kind/:id", async (c) => {
     const query = c.req.queries();
     if (

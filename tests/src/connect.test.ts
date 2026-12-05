@@ -102,6 +102,10 @@ test("OAuth connection flows from no access to owner-approved project scope, and
   ]);
   assert.equal(attempt.grant.personal, true);
   assert.equal(attempt.grant.allProjects, true);
+  assert.deepEqual(attempt.oauthPermissions, {
+    writingEnabled: true,
+    sharingEnabled: true,
+  });
   assert.deepEqual((await request(token, "/v1/me")).data.capabilities, []);
   assert.equal((await request(token, "/v1/recall", {})).status, 403);
   assert.equal((await admin("projects").where({ identity })).length, 0);
@@ -264,12 +268,13 @@ test("approval rolls back on invalid scope, cancelled/expired/replaced requests 
   await admin("connections")
     .where({ id: next.connectionId })
     .update({
-      setup: JSON.stringify({ ...next, expiresAt: new Date(0).toISOString() }),
+      setup: admin.raw("jsonb_set(setup, '{expiresAt}', to_jsonb(?::text))", [
+        new Date(0).toISOString(),
+      ]),
     });
-  assert.equal(
-    (await request(token, `/v1/connect/${next.id}`)).data.status,
-    "expired",
-  );
+  const expired = (await request(token, `/v1/connect/${next.id}`)).data;
+  assert.equal(expired.status, "expired");
+  assert.equal(expired.oauthPermissions, undefined);
   assert.equal(
     (await request("owner", `/v1/connect/${next.id}/approve`, approval(next)))
       .status,
@@ -348,6 +353,10 @@ test("manual edits and revocation invalidate outstanding approval links and API 
     "memory:read",
   ]);
   const pending = (await begin(token)).attempt;
+  assert.deepEqual(pending.oauthPermissions, {
+    writingEnabled: false,
+    sharingEnabled: false,
+  });
   await request(
     "owner",
     `/v1/connections/${attempt.connectionId}`,
@@ -399,4 +408,97 @@ test("resuming a deliberately narrower approval preserves its chosen actions and
   assert.equal(resumed.projectId, null);
   assert.deepEqual(resumed.grant.capabilities, ["memory:read"]);
   assert.deepEqual(resumed.grant.projectIds, []);
+});
+
+test("terminal approval proposes OAuth permissions without granting them to legacy forms", async () => {
+  const { token, attempt } = await begin();
+  // Legacy pages submit only attempt.grant, never the separate OAuth proposal.
+  assert.equal(attempt.grant.writingEnabled, undefined);
+  assert.equal(attempt.grant.sharingEnabled, undefined);
+  const legacy = await request("owner", `/v1/connect/${attempt.id}/approve`, {
+    ...approval(attempt),
+    allProjects: false,
+  });
+  assert.equal(legacy.status, 200);
+  const record = () =>
+    admin("connections").where({ id: attempt.connectionId }).first();
+  assert.equal((await record()).writingEnabled, false);
+  assert.equal((await record()).sharingEnabled, false);
+
+  const second = (await begin(token)).attempt;
+  const changed = await request("owner", `/v1/connect/${second.id}/approve`, {
+    ...approval(second),
+    writingEnabled: true,
+    sharingEnabled: false,
+  });
+  assert.equal(changed.status, 200);
+  const next = (await begin(token)).attempt;
+  assert.deepEqual(next.oauthPermissions, {
+    writingEnabled: true,
+    sharingEnabled: false,
+  });
+  // Pending JSON created before the new UI also lacks optional flags.
+  assert.equal((await record()).setup.grant.writingEnabled, undefined);
+  assert.deepEqual(
+    (await request("owner", `/v1/connect/${next.id}`)).data.oauthPermissions,
+    next.oauthPermissions,
+  );
+});
+
+test("one-notebook grants isolate recall and permit only the selected note actions", async () => {
+  const createNotebook = async (name: string) =>
+    (await request("owner", "/v1/projects", { name, identity: randomUUID() }))
+      .data.id as string;
+  const selected = await createNotebook("Selected notebook");
+  const other = await createNotebook("Other notebook");
+  const save = (token: string, projectId: string | null) =>
+    request(token, "/v1/memories", {
+      content: "Synthetic scoped decision",
+      kind: "decision",
+      operationId: randomUUID(),
+      projectId,
+    });
+  const seeded = await save("owner", selected);
+  await save("owner", other);
+  const personal = await save("owner", null);
+  for (const writable of [false, true]) {
+    const { attempt, token, identity } = await begin();
+    const result = await request("owner", `/v1/connect/${attempt.id}/approve`, {
+      ...approval(attempt),
+      capabilities: writable
+        ? ["memory:read", "memory:write"]
+        : ["memory:read"],
+      personal: false,
+      allProjects: false,
+      currentProject: false,
+      projectIds: [selected],
+      writingEnabled: false,
+      sharingEnabled: false,
+    });
+    assert.equal(result.status, 200);
+    assert.equal((await admin("projects").where({ identity })).length, 0);
+    const recalled = await request(token, "/v1/recall", {
+      projectId: selected,
+      includePersonal: true,
+    });
+    assert.equal(recalled.status, 200);
+    const ids = recalled.data.items.map((item: { id: string }) => item.id);
+    assert(ids.includes(seeded.data.id));
+    assert(!ids.includes(personal.data.id));
+    assert.equal(
+      (await request(token, "/v1/recall", { projectId: other })).status,
+      403,
+    );
+    assert.equal((await save(token, selected)).status, writable ? 200 : 403);
+    assert.equal((await save(token, other)).status, 403);
+    assert.equal(
+      (
+        await request(token, "/v1/memories/delete", {
+          operationId: randomUUID(),
+          items: [{ id: seeded.data.id, expectedVersion: 1 }],
+        })
+      ).status,
+      403,
+    );
+  }
 });

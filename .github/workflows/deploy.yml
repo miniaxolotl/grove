@@ -69,6 +69,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/ci/current-ref.mjs
+      - name: Check retained migration readiness without changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GROVE_MIGRATION_DATABASE_URL: ${{ secrets.GROVE_MIGRATION_DATABASE_URL }}
+          GROVE_API_DATABASE_URL: ${{ secrets.GROVE_API_DATABASE_URL }}
+          GROVE_WORKER_DATABASE_URL: ${{ secrets.GROVE_WORKER_DATABASE_URL }}
+        run: node --import tsx scripts/release/database-rollout.mjs --check
       - name: Check backend credentials and topology without changes
         env:
           DIGITALOCEAN_ACCESS_TOKEN: ${{ secrets.DIGITALOCEAN_ACCESS_TOKEN }}
@@ -123,6 +130,13 @@ jobs:
           GROVE_CLI_SENTRY_DSN: ${{ secrets.GROVE_CLI_SENTRY_DSN }}
           GROVE_API_SENTRY_DSN: ${{ secrets.GROVE_API_SENTRY_DSN }}
         run: node scripts/release/container-images.mjs qualify
+      - if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: migration-readiness-${{ needs.candidate.outputs.tag }}-${{ github.run_attempt }}
+          path: migration-readiness.json
+          retention-days: 90
+          if-no-files-found: ${{ job.status == 'success' && 'error' || 'warn' }}
       - name: Record sanitized preflight failure evidence
         if: ${{ failure() || cancelled() }}
         env:
