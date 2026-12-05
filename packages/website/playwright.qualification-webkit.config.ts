@@ -53,6 +53,7 @@ export default defineConfig({
       name: "dashboard",
       testIgnore: [
         "**/unit/**",
+        "**/speech-player.spec.ts",
         "**/workspace.spec.ts",
         "**/connect.spec.ts",
         "**/hosted-chat.spec.ts",
