@@ -96,8 +96,19 @@ async function runMigrations(env, dependencies, checkOnly) {
         log: { warn: quiet, error: quiet, debug: quiet, deprecate: quiet },
       });
       attempts = nextAttempt;
+      let rollbackAcknowledged = false;
       try {
         result = await db.transaction(async (trx) => {
+          // Knex's transaction promise may reject with the original SQL error
+          // after its rollback timeout, without a rollback response. Its public
+          // query-response event does not cover transaction-control statements.
+          // Observe the underlying query promise, without logging SQL or values.
+          const query = trx.client.query;
+          trx.client.query = async function (connection, statement) {
+            const response = await query.call(this, connection, statement);
+            if (statement === "ROLLBACK") rollbackAcknowledged = true;
+            return response;
+          };
           if (checkOnly) await trx.raw("SET TRANSACTION READ ONLY");
           phase = "migration retry deadline";
           const remaining = Math.floor(deadline - now());
@@ -166,16 +177,23 @@ async function runMigrations(env, dependencies, checkOnly) {
           if (!plan.pending.length) return receipt;
 
           phase = "migration table lock admission";
-          for (const [index, { table, mode }] of migrationLocks(
-            plan.pending,
-          ).entries()) {
+          let lockedTables = 0;
+          for (const { table, mode } of migrationLocks(plan.pending)) {
+            // Older retained baselines may create a hinted relation in this batch.
+            // PostgreSQL acquires its locks when that forward DDL executes.
+            const relation = await trx.raw(
+              "SELECT to_regclass(?) IS NOT NULL AS present",
+              [`public.${table}`],
+            );
+            if (!relation.rows[0]?.present) continue;
             // Queue once under lock_timeout before holding any application table
             // lock, so overlapping short writers cannot starve every NOWAIT try.
             // Later locks never wait while a partial DDL lock set is held.
             // All names/modes come from source lock hints, never environment input.
             await trx.raw(
-              `LOCK TABLE public.${table} IN ${mode} MODE${index === 0 ? "" : " NOWAIT"}`,
+              `LOCK TABLE public.${table} IN ${mode} MODE${lockedTables === 0 ? "" : " NOWAIT"}`,
             );
+            lockedTables++;
           }
           phase = "transactional forward migrations";
           const [, applied] = await trx.migrate.latest();
@@ -196,9 +214,13 @@ async function runMigrations(env, dependencies, checkOnly) {
           (phase === "migration table lock admission" && code === "55P03") ||
           (phase === "transactional forward migrations" &&
             ["40P01", "55P03"].includes(code));
-        if (!retryable || attempts === 4) throw error;
-        // Knex has finished rolling back before its transaction promise rejects.
-        // Do not retry connection errors or unacknowledged commits.
+        if (!retryable) throw error;
+        if (!rollbackAcknowledged) {
+          phase = "migration rollback acknowledgement";
+          throw error;
+        }
+        if (attempts === 4) throw error;
+        // Do not retry unacknowledged rollbacks, connection errors or commits.
         const delayMs =
           1000 * 2 ** (attempts - 1) + Math.floor(Math.random() * 251);
         if (now() + delayMs >= deadline) {
