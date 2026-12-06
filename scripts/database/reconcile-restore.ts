@@ -66,6 +66,9 @@ export async function reconcileRestore(authority: Knex, restored: Knex) {
     const removedDocuments = await source("conversation_documents")
       .whereNotNull("removedAt")
       .select("accountId", "id", "removedAt");
+    const removedSharedMessages = await source("shared_messages")
+      .whereNotNull("removedAt")
+      .select("accountId", "memoryId", "id", "removedAt");
     const tombstones = new Map<
       string,
       {
@@ -81,6 +84,7 @@ export async function reconcileRestore(authority: Knex, restored: Knex) {
       "connections",
       "note_comment_threads",
       "note_comment_messages",
+      "shared_messages",
     ])
       tombstones.set(
         table,
@@ -90,7 +94,9 @@ export async function reconcileRestore(authority: Knex, restored: Knex) {
             "id",
             "accountId",
             "deletedAt",
-            ...(table.startsWith("note_comment_") ? ["memoryId"] : []),
+            ...(table.startsWith("note_comment_") || table === "shared_messages"
+              ? ["memoryId"]
+              : []),
             ...(table === "note_comment_messages" ? ["threadId"] : []),
           ),
       );
@@ -431,6 +437,13 @@ export async function reconcileRestore(authority: Knex, restored: Knex) {
               .where(identity)
               .whereNull("deletedAt")
               .update({ deletedAt });
+      for (const { removedAt, ...identity } of removedSharedMessages) {
+        if (restoredIds.has(identity.accountId))
+          await target("shared_messages")
+            .where(identity)
+            .whereNull("removedAt")
+            .update({ removedAt });
+      }
       for (const row of subjects) {
         // A deletion tombstone is permanent, even if another event is newer.
         await target.raw(

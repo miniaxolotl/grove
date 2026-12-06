@@ -70,7 +70,7 @@ export async function commentIndex(
       "rangeEnd",
       trx(messages)
         .select(trx.raw("left(??, 100)", ["body"]))
-        .whereColumn(`${messages}.threadId`, `${threads}.id`)
+        .where(`${messages}.threadId`, trx.ref(`${threads}.id`))
         .where({ memoryId, root: true })
         .as("opening"),
     )

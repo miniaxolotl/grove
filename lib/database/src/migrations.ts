@@ -8,6 +8,7 @@ import { conversationCommands } from "./conversation-command-migration.ts";
 import { askCommands } from "./ask-command-migration.ts";
 import { askEffort } from "./ask-effort-migration.ts";
 import { noteComments } from "./note-comments-migration.ts";
+import { sharedDiscussions } from "./shared-discussions-migration.ts";
 import { browserProofing } from "./browser-proofing-migration.ts";
 import { lifecycleReconciliation } from "./lifecycle-migration.ts";
 import { noteCapacity } from "./note-capacity-migration.ts";
@@ -325,6 +326,7 @@ export const migrations = [
   askCommands,
   askEffort,
   noteComments,
+  sharedDiscussions,
 ];
 
 export const migrationSource: Knex.MigrationSource<

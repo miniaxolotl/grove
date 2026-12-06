@@ -227,6 +227,26 @@ test("isolated restore replays current deletions and revocations without changin
         tokenDigest: "f".repeat(64),
         tokenCiphertext: "encrypted-backup-fixture",
       });
+      await db("shared_messages").insert([
+        {
+          accountId: a,
+          memoryId: keep,
+          id: threadId,
+          threadId,
+          authorId: a,
+          displayName: "Owner",
+          body: "First message",
+        },
+        {
+          accountId: a,
+          memoryId: keep,
+          id: replyId,
+          threadId,
+          authorId: b,
+          displayName: "Reader",
+          body: "Reply",
+        },
+      ]);
       await db("note_comment_threads").insert({
         accountId: a,
         memoryId: keep,
@@ -418,7 +438,23 @@ test("isolated restore replays current deletions and revocations without changin
         accountId: b,
         snapshot: Buffer.alloc(40),
       });
+    await source("shared_messages")
+      .where({ id: threadId })
+      .update({ deletedAt: source.fn.now() });
+    assert(
+      (await source("shared_messages").where({ id: replyId }).first())
+        .removedAt,
+      "account deletion removes messages on other owners' notes",
+    );
     const result = await reconcileRestore(source, target);
+    assert(
+      (await target("shared_messages").where({ id: threadId }).first())
+        .deletedAt,
+    );
+    assert(
+      (await target("shared_messages").where({ id: replyId }).first())
+        .removedAt,
+    );
     assert(
       (await target("note_comment_messages").where({ id: replyId }).first())
         .deletedAt,
