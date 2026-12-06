@@ -97,7 +97,7 @@ function validDestination(
         item.items.some((note) => note.projectId !== destination.projectId);
 }
 // Mouse/touch keep their tuned activation. Pens use their own primary-pointer path.
-class PenSensor extends PointerSensor {
+export class PenSensor extends PointerSensor {
   static activators: typeof PointerSensor.activators =
     PointerSensor.activators.map((activator) => ({
       ...activator,

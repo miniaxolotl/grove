@@ -127,7 +127,6 @@ export function ProjectForm({
             {
               value: "",
               label: "Top level",
-              description: "Keep this notebook at the root",
             },
           ]}
           disabled={busy || notebooks.loading || !!notebooks.error}

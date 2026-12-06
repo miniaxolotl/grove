@@ -7335,9 +7335,6 @@ test("combined project, kind, topic and query filters stay in POST bodies and cl
     "handoff",
   );
   await page.getByLabel("Topic tag").fill("frontend");
-  await page
-    .getByRole("button", { name: "Filter by tag", exact: true })
-    .click();
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await page
     .getByRole("textbox", { name: "Search notes", exact: true })
@@ -9096,7 +9093,7 @@ test("organize reorders instantly while its request is still held", async ({
     .click();
   const dialog = page.getByRole("dialog", { name: "Organize notebooks" });
   await dialog
-    .getByRole("button", { name: `Alpha notes`, exact: true })
+    .getByRole("button", { name: "Placement for Alpha notes", exact: true })
     .click();
   await dialog.getByRole("button", { name: "Move down", exact: true }).click();
   // The tree reorders before the held request resolves.
@@ -9126,7 +9123,7 @@ test("a conflicting organize snaps the tree back with review", async ({
     .click();
   const dialog = page.getByRole("dialog", { name: "Organize notebooks" });
   await dialog
-    .getByRole("button", { name: `Alpha notes`, exact: true })
+    .getByRole("button", { name: "Placement for Alpha notes", exact: true })
     .click();
   // The server layout changes after the catalog loads.
   state.projects.find((item) => item.id === state.projects[1].id)!.version++;

@@ -1,7 +1,8 @@
-.notebook-picker {
+.app-select-content.notebook-picker {
   position: fixed;
   inset: auto;
   margin: 0;
+  max-width: calc(100vw - 24px);
   text-align: left;
 }
 .notebook-picker[open] {
@@ -15,16 +16,19 @@
 .notebook-picker-heading {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 8px;
   flex: none;
-  margin: 3px;
+  margin: 4px;
 }
 .notebook-picker-heading .app-search {
   flex: 1;
   min-width: 0;
 }
-.notebook-picker-back {
-  padding: 6px;
+.notebook-picker .app-search input {
+  flex: 1;
+  padding: 0;
+  border: 0;
+  background: transparent;
 }
 .notebook-picker .app-select-viewport {
   overflow-y: auto;
