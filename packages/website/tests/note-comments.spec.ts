@@ -128,7 +128,13 @@ for (const width of [1440, 390, 320]) {
             success: true,
             data:
               last === "comments"
-                ? { noteVersion: 1, threads }
+                ? {
+                    noteVersion: 1,
+                    threads: threads.map((t) => ({
+                      ...t,
+                      opening: messages[t.id][0].body,
+                    })),
+                  }
                 : { messages: messages[last], hasMore: false },
           },
         });
@@ -138,12 +144,18 @@ for (const width of [1440, 390, 320]) {
     await page.getByRole("button", { name: "Comments", exact: true }).click();
     const dialog = page.getByRole("dialog", { name: "Comments" });
     const reply = dialog.getByRole("textbox", { name: "Reply", exact: true });
-    await expect(dialog.getByText("Check with the field team.")).toBeVisible();
+    const conversation = dialog.getByRole("list");
+    await expect(
+      conversation.getByText("Check with the field team."),
+    ).toBeVisible();
     await reply.fill("Ask about Tuesday.");
-    await dialog.getByRole("button", { name: "Next", exact: true }).click();
-    await expect(dialog.getByText("Is the battery charged?")).toBeVisible();
+    const picker = dialog.getByRole("combobox", { name: "Discussion" });
+    await picker.selectOption({ label: "2. Is the battery charged?" });
+    await expect(
+      conversation.getByText("Is the battery charged?"),
+    ).toBeVisible();
     await reply.fill("Pack a charger.");
-    await dialog.getByRole("button", { name: "Previous", exact: true }).click();
+    await picker.selectOption(threads[0].id);
     await expect(reply).toHaveValue("Ask about Tuesday.");
     await dialog.press("Escape");
     await page.getByRole("button", { name: "Comments", exact: true }).click();
@@ -163,9 +175,11 @@ for (const width of [1440, 390, 320]) {
     await marker.press("Enter");
     await expect(reply).toHaveValue("Pack a charger.");
     await dialog.getByRole("button", { name: "Post reply" }).click();
-    await expect(dialog.getByRole("alert")).toContainText("Save not confirmed");
+    await expect(dialog.getByRole("alert")).toContainText(
+      "Reply not confirmed",
+    );
     await reply.fill("Also pack spare batteries.");
-    await dialog.getByRole("button", { name: "Retry change" }).click();
+    await dialog.getByRole("button", { name: "Retry reply" }).click();
     await expect(
       dialog.getByText("Pack a charger.", { exact: true }),
     ).toBeVisible();
@@ -198,7 +212,9 @@ for (const width of [1440, 390, 320]) {
     await dialog
       .getByRole("button", { name: "Add comment", exact: true })
       .click();
-    await expect(dialog.getByText("Test it before departure.")).toBeVisible();
+    await expect(
+      conversation.getByText("Test it before departure."),
+    ).toBeVisible();
     await dialog
       .getByRole("combobox", { name: "Discussion" })
       .selectOption(threads[3].id);
@@ -209,7 +225,9 @@ for (const width of [1440, 390, 320]) {
       await editor.press("Shift+ArrowLeft");
     await page.getByRole("button", { name: "Comments", exact: true }).click();
     await dialog.getByRole("button", { name: "Attach here" }).click();
-    await expect(dialog.getByText("Bring the updated map.")).toBeVisible();
+    await expect(
+      conversation.getByText("Bring the updated map."),
+    ).toBeVisible();
     await expect(
       dialog.getByRole("button", { name: "Go to passage" }),
     ).toBeEnabled();

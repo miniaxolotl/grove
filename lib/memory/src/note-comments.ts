@@ -68,6 +68,11 @@ export async function commentIndex(
       "mappedVersion",
       "rangeStart",
       "rangeEnd",
+      trx(messages)
+        .select(trx.raw("left(??, 100)", ["body"]))
+        .whereColumn(`${messages}.threadId`, `${threads}.id`)
+        .where({ memoryId, root: true })
+        .as("opening"),
     )
     .orderBy("rangeStart")
     .orderBy("rangeEnd")
@@ -79,6 +84,7 @@ export async function commentIndex(
       version: row.version,
       resolved: row.resolved,
       excerpt: row.excerpt,
+      opening: row.opening,
       range:
         row.mappedVersion === noteVersion && row.rangeStart !== null
           ? { from: row.rangeStart, to: row.rangeEnd }

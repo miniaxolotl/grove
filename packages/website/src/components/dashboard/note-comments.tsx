@@ -57,7 +57,7 @@ class PassageButton extends WidgetType {
       "aria-label",
       `Open ${this.count === 1 ? "comment" : `${this.count} comments`} on ${this.excerpt}`,
     );
-    button.textContent = this.count === 1 ? "↗" : String(this.count);
+    if (this.count > 1) button.dataset.count = String(this.count);
     return button;
   }
 }
@@ -159,6 +159,8 @@ export function NoteComments({
   const lock = useRef(false);
   const discussion = useRef<HTMLSelectElement>(null);
   const openTab = useRef<HTMLButtonElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const markerOrigin = useRef<string | null>(null);
   const focusAfterMutation = useRef(false);
   const [messagePage, setMessagePage] = useState({
     thread: "",
@@ -198,10 +200,6 @@ export function NoteComments({
   const byId = new Map(group.map((t) => [t.id, t]));
   const active =
     reviewOrder.map((id) => byId.get(id)).find(Boolean) ?? group[0];
-  const attached = group.filter(
-    (t) => t.range && index?.data?.noteVersion === version,
-  );
-  const position = attached.findIndex((t) => t.id === active?.id);
   const editing =
     editTarget && editTarget.threadId === active?.id ? editTarget : null;
   const confirm =
@@ -225,7 +223,11 @@ export function NoteComments({
   useEffect(() => {
     if (open && index?.data && focusAfterMutation.current) {
       focusAfterMutation.current = false;
-      (discussion.current ?? openTab.current)?.focus();
+      (
+        discussion.current ??
+        openTab.current ??
+        document.querySelector<HTMLElement>(".note-comment-panel button")
+      )?.focus();
     }
   }, [index, open]);
   const key =
@@ -255,6 +257,7 @@ export function NoteComments({
     setNotice("");
   }
   function launch(range?: PassageRange) {
+    markerOrigin.current = null;
     const selected = range ?? editor?.state.selection.main;
     const document = editor?.state.doc.toString();
     const canCapture =
@@ -325,6 +328,7 @@ export function NoteComments({
         event.target instanceof HTMLElement &&
         event.target.closest<HTMLElement>(".comment-marker")?.dataset.thread;
       if (id) {
+        markerOrigin.current = id;
         setResolved(false);
         setReviewOrder([id]);
         setEditing(null);
@@ -377,11 +381,7 @@ export function NoteComments({
         drafts.settle(noteId, draftKey, input, false);
         refresh();
       }
-      setNotice(
-        retryable(error)
-          ? "Save not confirmed. Retry the same change."
-          : errorMessage(error),
-      );
+      if (!retryable(error)) setNotice(errorMessage(error));
     } finally {
       lock.current = false;
       setBusy(false);
@@ -423,10 +423,23 @@ export function NoteComments({
       });
   }
   const pending = draft?.pending;
+  const recovery = pending && !busy && (
+    <div className="comment-recovery">
+      <p role="alert">
+        {pending.action === "reply"
+          ? "Reply not confirmed."
+          : "Change not confirmed."}
+      </p>
+      <button type="button" onClick={() => void post(pending)}>
+        {pending.action === "reply" ? "Retry reply" : "Retry change"}
+      </button>
+    </div>
+  );
   const editable = ready && !busy && !pending;
   return (
     <>
       <IconButton
+        ref={toggle}
         className="editor-comment-toggle"
         label="Comments"
         aria-haspopup="dialog"
@@ -436,7 +449,23 @@ export function NoteComments({
         <MessageSquare size={17} />
       </IconButton>
       {open && (
-        <InspectorDialog title="Comments" close={close}>
+        <InspectorDialog
+          title="Comments"
+          close={close}
+          onDismissed={() => {
+            const marker =
+              markerOrigin.current &&
+              editor?.dom.querySelector<HTMLElement>(
+                `[data-focus-key="comment-${CSS.escape(markerOrigin.current)}"]`,
+              );
+            if (marker) marker.focus({ preventScroll: true });
+            else if (
+              !document.activeElement ||
+              document.activeElement === document.body
+            )
+              toggle.current?.focus({ preventScroll: true });
+          }}
+        >
           <div className="note-comment-panel">
             {notice && <p role="alert">{notice}</p>}
             {index?.error ? (
@@ -450,23 +479,29 @@ export function NoteComments({
               <p role="status">Loading comments…</p>
             ) : (
               <>
-                <nav className="segmented-control" aria-label="Comment status">
-                  {[false, true].map((value) => (
-                    <button
-                      type="button"
-                      key={String(value)}
-                      ref={value ? undefined : openTab}
-                      aria-pressed={!newThread && value === resolved}
-                      onClick={() => {
-                        setResolved(value);
-                        select("");
-                        setRelink(null);
-                      }}
+                {!newThread &&
+                  (resolved || index.data.threads.some((t) => t.resolved)) && (
+                    <nav
+                      className="segmented-control"
+                      aria-label="Comment status"
                     >
-                      {value ? "Resolved" : "Open"}
-                    </button>
-                  ))}
-                </nav>
+                      {[false, true].map((value) => (
+                        <button
+                          type="button"
+                          key={String(value)}
+                          ref={value ? undefined : openTab}
+                          aria-pressed={!newThread && value === resolved}
+                          onClick={() => {
+                            setResolved(value);
+                            select("");
+                            setRelink(null);
+                          }}
+                        >
+                          {value ? "Resolved" : "Open"}
+                        </button>
+                      ))}
+                    </nav>
+                  )}
                 {relink && capture && active?.id === relink.id ? (
                   <>
                     <blockquote>{active.excerpt}</blockquote>
@@ -503,7 +538,7 @@ export function NoteComments({
                   </>
                 ) : (
                   <>
-                    {group.length ? (
+                    {group.length > 1 && (
                       <label>
                         Discussion
                         <select
@@ -515,7 +550,7 @@ export function NoteComments({
                             .filter((t) => t.range)
                             .map((t, i) => (
                               <option key={t.id} value={t.id}>
-                                {i + 1}. {t.excerpt}
+                                {i + 1}. {t.opening || t.excerpt}
                               </option>
                             ))}
                           {group.some((t) => !t.range) && (
@@ -524,87 +559,74 @@ export function NoteComments({
                                 .filter((t) => !t.range)
                                 .map((t) => (
                                   <option key={t.id} value={t.id}>
-                                    {t.excerpt}
+                                    {t.opening || t.excerpt}
                                   </option>
                                 ))}
                             </optgroup>
                           )}
                         </select>
                       </label>
-                    ) : (
+                    )}
+                    {!group.length && (
                       <p>
                         {resolved ? "No resolved comments" : "No open comments"}
                       </p>
                     )}
                     {active && target && (
                       <>
-                        <nav aria-label="Review in passage order">
-                          <button
-                            type="button"
-                            disabled={position <= 0}
-                            onClick={() => select(attached[position - 1].id)}
-                          >
-                            Previous
-                          </button>
-                          <button
-                            type="button"
-                            disabled={
-                              !attached.length ||
-                              position === attached.length - 1
-                            }
-                            onClick={() => select(attached[position + 1].id)}
-                          >
-                            Next
-                          </button>
-                        </nav>
-                        <blockquote>{active.excerpt}</blockquote>
-                        {active.range ? (
-                          <button
-                            type="button"
-                            disabled={
-                              !ready || index.data.noteVersion !== version
-                            }
-                            onClick={() => {
-                              if (editor && active.range) {
-                                const { from, to } = editorRange(active.range);
-                                close();
-                                if (preview) openEditor();
-                                requestAnimationFrame(() => {
-                                  if (
-                                    editor.dom.isConnected &&
-                                    editor.state.doc.toString() ===
-                                      source.replace(/\r\n?/g, "\n")
-                                  ) {
-                                    editor.dispatch({
-                                      selection: { anchor: from, head: to },
-                                      scrollIntoView: true,
-                                    });
-                                    editor.focus();
-                                  }
-                                });
-                              }
-                            }}
-                          >
-                            {preview ? "Open in editor" : "Go to passage"}
-                          </button>
-                        ) : (
-                          <>
-                            <strong>Passage changed</strong>
+                        <div className="comment-anchor">
+                          <span>Passage</span>
+                          <blockquote>{active.excerpt}</blockquote>
+                          {active.range ? (
                             <button
                               type="button"
-                              disabled={preview || !editable}
+                              disabled={
+                                !ready || index.data.noteVersion !== version
+                              }
                               onClick={() => {
-                                setRelink({
-                                  id: active.id,
-                                  version: active.version,
-                                });
-                                close();
+                                if (editor && active.range) {
+                                  const { from, to } = editorRange(
+                                    active.range,
+                                  );
+                                  close();
+                                  if (preview) openEditor();
+                                  requestAnimationFrame(() => {
+                                    if (
+                                      editor.dom.isConnected &&
+                                      editor.state.doc.toString() ===
+                                        source.replace(/\r\n?/g, "\n")
+                                    ) {
+                                      editor.dispatch({
+                                        selection: { anchor: from, head: to },
+                                        scrollIntoView: true,
+                                      });
+                                      editor.focus();
+                                    }
+                                  });
+                                }
                               }}
                             >
-                              Choose new passage
+                              {preview ? "Open in editor" : "Go to passage"}
                             </button>
-                          </>
-                        )}
+                          ) : (
+                            <>
+                              <strong>Passage changed</strong>
+                              <button
+                                type="button"
+                                disabled={preview || !editable}
+                                onClick={() => {
+                                  setRelink({
+                                    id: active.id,
+                                    version: active.version,
+                                  });
+                                  close();
+                                }}
+                              >
+                                Choose new passage
+                              </button>
+                            </>
+                          )}
+                        </div>
                         {messages?.error ? (
                           <p role="alert">
                             {messages.error}{" "}
@@ -720,8 +742,13 @@ export function NoteComments({
                                 )
                               }
                             >
-                              {editing ? "Save changes" : "Post reply"}
+                              {busy && pending?.action === "reply"
+                                ? "Posting…"
+                                : editing
+                                  ? "Save changes"
+                                  : "Post reply"}
                             </Button>
+                            {pending?.action === "reply" && recovery}
                             {text && !pending && (
                               <button
                                 type="button"
@@ -802,11 +829,7 @@ export function NoteComments({
                     )}
                   </>
                 )}
-                {pending && !busy && (
-                  <button type="button" onClick={() => void post(pending)}>
-                    Retry change
-                  </button>
-                )}
+                {(pending?.action !== "reply" || resolved) && recovery}
                 {!ready && <p>Save the note before changing comments.</p>}
               </>
             )}
