@@ -225,7 +225,11 @@ export function PublicReader({
       ? candidate.current
       : null;
   }
-  async function navigate(href: string, history = false) {
+  async function navigate(
+    href: string,
+    history = false,
+    recheckDiscussion = false,
+  ) {
     const target = destination(href);
     if (!target) return;
     if (
@@ -272,6 +276,17 @@ export function PublicReader({
         : undefined;
       const result = await read(href, abort.signal, cached, saved);
       if (request !== sequence.current) return;
+      // If the reader and discussion service still disagree, offer retry
+      // rather than repeatedly mounting a panel that cannot read its note.
+      const updatedNote = result.state.data.note;
+      if (
+        recheckDiscussion &&
+        updatedNote?.discussion &&
+        updatedNote.id === data.note?.id &&
+        updatedNote.discussion.version === data.note.discussion?.version &&
+        updatedNote.discussion.permission === data.note.discussion.permission
+      )
+        throw new Error("Discussion unavailable");
       candidate.current = null;
       if (result.restarted) listingCursors.current = [null];
       else if (saved) listingCursors.current = saved.cursors;
@@ -762,7 +777,13 @@ export function PublicReader({
               <button
                 className="shared-retry"
                 disabled={blockedUntil > 0}
-                onClick={() => void navigate(retryHref.current)}
+                onClick={() =>
+                  void navigate(
+                    retryHref.current,
+                    new URL(retryHref.current, location.origin).href ===
+                      location.href,
+                  )
+                }
               >
                 {blockedUntil > 0 ? "Try again shortly" : "Try again"}
               </button>
@@ -783,9 +804,8 @@ export function PublicReader({
             token={token}
             accessChanged={() => {
               candidate.current = null;
-              positions.current.clear();
-              retryHref.current = location.href;
-              setFailure("failed");
+              savePosition();
+              void navigate(location.href, true, true);
             }}
           >
             {data.note && navigation?.folder && (

@@ -64,6 +64,29 @@ test("signed-out visitors can recover a discussion read without a posting form",
     const signIn = panel.getByRole("link", { name: "Sign in to comment" });
     await expect(signIn).toHaveAttribute("href", "/sign-in");
     await expect(signIn).toHaveAttribute("rel", /noreferrer/);
+    await page.setViewportSize({ width: 320, height: 440 });
+    await panel.getByRole("button", { name: "Close comments" }).click();
+    const longWord = "W".repeat(4000);
+    publicDiscussion.messages[0].body = longWord;
+    publicDiscussion.messages[0].displayName = "W".repeat(60);
+    await request.post(fixture, {
+      data: {
+        discussion: { permission: "comment", version: 1 },
+        publicDiscussion,
+      },
+    });
+    await page.getByRole("button", { name: "Comments", exact: true }).click();
+    await expect(panel.getByText(longWord, { exact: true })).toBeVisible();
+    await signIn.scrollIntoViewIfNeeded();
+    await expect(signIn).toBeInViewport({ ratio: 1 });
+    await expect(
+      panel.getByRole("button", { name: "Close comments" }),
+    ).toBeInViewport({ ratio: 1 });
+    expect(
+      await panel
+        .locator(".shared-discussion-body")
+        .evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
   } finally {
     await request.post(fixture, { data: {} });
   }
@@ -124,15 +147,13 @@ test("two readers can discuss a selected passage and the whole note without dupl
                 });
                 messages.set(threadId!, []);
               } else threads.find((t) => t.id === threadId)!.version++;
-              messages
-                .get(threadId!)!
-                .push({
-                  id: action.operationId,
-                  body: action.body,
-                  displayName: action.displayName,
-                  createdAt: "2026-12-06T12:00:00Z",
-                  mine: false,
-                });
+              messages.get(threadId!)!.push({
+                id: action.operationId,
+                body: action.body,
+                displayName: action.displayName,
+                createdAt: "2026-12-06T12:00:00Z",
+                mine: false,
+              });
               if (action.action === "reply" && loseReply) {
                 loseReply = false;
                 return route.abort();
@@ -243,6 +264,40 @@ test("two readers can discuss a selected passage and the whole note without dupl
       (await new AxeBuilder({ page: second }).include("dialog[open]").analyze())
         .violations,
     ).toEqual([]);
+    const submit = mobile.getByRole("button", { name: "Post reply" });
+    for (const viewport of [
+      { width: 320, height: 440 },
+      { width: 390, height: 700 },
+    ]) {
+      await second.setViewportSize(viewport);
+      // Resize and visualViewport events can land in different frames.
+      // Measure the panel and its action in the same layout snapshot.
+      await expect
+        .poll(() =>
+          submit.evaluate((el) => {
+            const panel = el.closest("dialog")!.getBoundingClientRect();
+            const action = el.getBoundingClientRect();
+            return (
+              action.top >= panel.top &&
+              action.bottom <= panel.bottom &&
+              action.left >= panel.left &&
+              action.right <= panel.right &&
+              panel.top >= 0 &&
+              panel.bottom <= window.innerHeight &&
+              panel.left >= 0 &&
+              panel.right <= window.innerWidth
+            );
+          }),
+        )
+        .toBe(true);
+      expect(
+        await mobile.evaluate((el) =>
+          [el, ...el.querySelectorAll(".shared-discussion-body")].every(
+            (node) => node.scrollWidth <= node.clientWidth,
+          ),
+        ),
+      ).toBe(true);
+    }
     await second.screenshot({
       path: info.outputPath("shared-discussion-phone.png"),
     });
@@ -251,11 +306,20 @@ test("two readers can discuss a selected passage and the whole note without dupl
       "field recorder",
     );
     revoked = true;
+    // The discussion endpoint is gone but the note can still be read.
+    await request.post(fixture, { data: { title, content } });
     await second.locator(".shared-mark-button").click();
-    await expect(second.locator("article h1")).toHaveText(
-      "Could not open this link",
-    );
+    await expect(second.locator("article h1")).toHaveText(title);
+    await expect(
+      second.getByRole("button", { name: "Comments", exact: true }),
+    ).toHaveCount(0);
     await expect(second.getByText("Pack a spare pair.")).toHaveCount(0);
+    await request.post(fixture, { data: { revoked: true } });
+    await panel.getByRole("button", { name: "Close comments" }).click();
+    await launcher.click();
+    await expect(page.locator("article h1")).toHaveText(
+      "This link is unavailable",
+    );
   } finally {
     await context.close();
     await request.post(fixture, { data: {} });

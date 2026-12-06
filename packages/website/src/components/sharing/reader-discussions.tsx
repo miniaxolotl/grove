@@ -10,7 +10,25 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { MessageSquare, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ChevronRight,
+  List,
+  LogIn,
+  MessageSquare,
+  Pencil,
+  Plus,
+  Quote,
+  RefreshCw,
+  RotateCcw,
+  Send,
+  TextSelect,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
 import type { PublicShare } from "@lib/shared/sharing";
 import {
   discussionResult,
@@ -179,7 +197,7 @@ function DiscussionScope({
 }: ScopeProps & { note: Note }) {
   const [data, setData] = useState<DiscussionResult | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const [choice, setChoice] = useState<string[] | null>(null);
+  const [choice, setChoice] = useState<string[] | "all" | null>(null);
   const [composing, setComposing] = useState(false);
   const [capture, setCapture] = useState<PassageRange | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -211,7 +229,7 @@ function DiscussionScope({
     !posting &&
     !error &&
     !draft.pending;
-  const list = choice
+  const list = Array.isArray(choice)
     ? data?.threads.filter((t) => choice.includes(t.id))
     : data?.threads;
   function resetIdentity() {
@@ -227,6 +245,21 @@ function DiscussionScope({
       (data?.permission === "comment" && result.permission !== "comment")
     )
       resetIdentity();
+    if (
+      editing &&
+      !result.messages.some(
+        (m) => m.id === editing && m.mine && m.body !== null,
+      )
+    )
+      setEditing(null);
+    if (
+      confirm &&
+      "threadId" in confirm &&
+      !result.threads.some(
+        (t) => t.id === confirm.threadId && t.version === confirm.version,
+      )
+    )
+      setConfirm(null);
     session.current = result.session;
     if (result.noteVersion !== note.discussion?.version) {
       accessChanged();
@@ -244,6 +277,7 @@ function DiscussionScope({
     signed: boolean,
     signal: AbortSignal,
   ): Promise<DiscussionResult> {
+    signal = AbortSignal.any([signal, AbortSignal.timeout(20000)]);
     if (signed) {
       const response = await fetch("/api/grove/shared-discussions", {
         method: "POST",
@@ -374,7 +408,7 @@ function DiscussionScope({
       if (wide.matches) panel.show();
       else panel.showModal();
       panel
-        .querySelector<HTMLButtonElement>("button")
+        .querySelector<HTMLButtonElement>("[data-close-comments]")
         ?.focus({ preventScroll: true });
     };
     const release = fitOverlayViewport(panel);
@@ -386,6 +420,23 @@ function DiscussionScope({
       release();
     };
   }, [expanded]);
+  useEffect(() => {
+    if (!expanded) return;
+    if (confirm)
+      dialog.current
+        ?.querySelector<HTMLButtonElement>("[data-cancel-removal]")
+        ?.focus();
+    else if (composing || editing) {
+      const publicName = dialog.current?.querySelector<HTMLInputElement>(
+        "input[name=publicName]",
+      );
+      const field =
+        publicName && !publicName.value.trim()
+          ? publicName
+          : dialog.current?.querySelector("textarea");
+      field?.focus();
+    }
+  }, [expanded, composing, editing, confirm]);
   async function write(action: Write) {
     if (lock.current || (!canPost && !data?.owner) || !session.current) return;
     if (draft.pending && draft.pending.operationId !== action.operationId)
@@ -471,8 +522,14 @@ function DiscussionScope({
       );
     }
   }
-  const newButton = canPost && !composing && (
+  const showComposer =
+    canPost &&
+    (composing || (active && !choice && (!active.resolved || editing)));
+  const newButton = canPost && !composing && !editing && !confirm && (
     <button
+      className="shared-icon-action"
+      aria-label="Add comment"
+      title="Add comment"
       disabled={posting || loading}
       onClick={() => {
         setComposing(true);
@@ -480,7 +537,7 @@ function DiscussionScope({
         setConfirm(null);
       }}
     >
-      Add comment
+      <Plus size={18} aria-hidden="true" />
     </button>
   );
   const host = expanded && article()?.closest(".shared-workspace");
@@ -513,13 +570,20 @@ function DiscussionScope({
             }}
           >
             <header>
-              <h2>Comments</h2>
+              <h2>
+                <MessageSquare size={17} aria-hidden="true" />
+                {composing ? "New comment" : "Comments"}
+              </h2>
+              {newButton}
               <button
+                data-close-comments
                 aria-label="Close comments"
+                title="Close comments"
+                className="shared-icon-action"
                 disabled={posting}
                 onClick={close}
               >
-                <X size={18} />
+                <X size={18} aria-hidden="true" />
               </button>
             </header>
             <div className="shared-discussion-body">
@@ -537,6 +601,7 @@ function DiscussionScope({
                           )
                     }
                   >
+                    <RefreshCw size={15} aria-hidden="true" />
                     {reload ? "Reload note" : "Check comments"}
                   </button>
                 </div>
@@ -546,7 +611,6 @@ function DiscussionScope({
                 <>
                   {composing ? (
                     <>
-                      <h3>New comment</h3>
                       <blockquote>
                         {capture
                           ? note.content.slice(capture.from, capture.to)
@@ -561,14 +625,19 @@ function DiscussionScope({
                           onClick={() => {
                             setEditing(null);
                             setConfirm(null);
-                            setChoice(data.threads.map((t) => t.id));
+                            setChoice("all");
                           }}
                         >
-                          All discussions
+                          <List size={15} aria-hidden="true" /> All discussions
                         </button>
                       )}
                       <div className="comment-location">
-                        <span>{active.excerpt ? "Passage" : "Whole note"}</span>
+                        <span>
+                          {active.excerpt && (
+                            <Quote size={13} aria-hidden="true" />
+                          )}
+                          {active.excerpt ? "Passage" : "Whole note"}
+                        </span>
                         {active.excerpt && (
                           <blockquote>{active.excerpt}</blockquote>
                         )}
@@ -582,7 +651,8 @@ function DiscussionScope({
                                 goToPassage(a, active.range);
                             }}
                           >
-                            Go to passage
+                            <TextSelect size={15} aria-hidden="true" /> Go to
+                            passage
                           </button>
                         )}
                         {active.excerpt && !active.range && (
@@ -596,7 +666,7 @@ function DiscussionScope({
                               <p>Message removed</p>
                             ) : (
                               <>
-                                <small>
+                                <small className="shared-message-byline">
                                   {m.displayName} ·{" "}
                                   <time dateTime={m.createdAt}>
                                     {new Date(m.createdAt).toLocaleDateString()}
@@ -607,6 +677,9 @@ function DiscussionScope({
                                   <div className="message-tools">
                                     {canPost && m.mine && (
                                       <button
+                                        aria-label={`Edit message by ${m.displayName}`}
+                                        title="Edit message"
+                                        className="shared-icon-action"
                                         disabled={posting}
                                         onClick={() => {
                                           setEditing(m.id);
@@ -621,11 +694,14 @@ function DiscussionScope({
                                           }));
                                         }}
                                       >
-                                        Edit
+                                        <Pencil size={15} aria-hidden="true" />
                                       </button>
                                     )}
                                     {(m.mine || data.owner) && (
                                       <button
+                                        aria-label={`Remove message by ${m.displayName}`}
+                                        title="Remove message"
+                                        className="shared-icon-action"
                                         disabled={posting}
                                         onClick={() =>
                                           setConfirm({
@@ -637,7 +713,7 @@ function DiscussionScope({
                                           })
                                         }
                                       >
-                                        Remove
+                                        <Trash2 size={15} aria-hidden="true" />
                                       </button>
                                     )}
                                   </div>
@@ -653,7 +729,8 @@ function DiscussionScope({
                             void read(true, active.id, data.page - 1)
                           }
                         >
-                          Earlier messages
+                          <ArrowLeft size={15} aria-hidden="true" /> Earlier
+                          messages
                         </button>
                       )}
                       {data.hasMore && (
@@ -662,7 +739,8 @@ function DiscussionScope({
                             void read(true, active.id, data.page + 1)
                           }
                         >
-                          Later messages
+                          Later messages{" "}
+                          <ArrowRight size={15} aria-hidden="true" />
                         </button>
                       )}
                       {active.resolved && <p>Resolved</p>}
@@ -674,6 +752,7 @@ function DiscussionScope({
                           {list.map((t) => (
                             <li key={t.id}>
                               <button
+                                className="shared-thread-choice"
                                 onClick={() => {
                                   setChoice(null);
                                   setEditing(null);
@@ -681,8 +760,11 @@ function DiscussionScope({
                                   void read(true, t.id);
                                 }}
                               >
-                                {t.opening || "Message removed"}
-                                {t.resolved ? " · Resolved" : ""}
+                                <span>
+                                  {t.opening || "Message removed"}
+                                  {t.resolved ? " · Resolved" : ""}
+                                </span>
+                                <ChevronRight size={16} aria-hidden="true" />
                               </button>
                             </li>
                           ))}
@@ -692,115 +774,84 @@ function DiscussionScope({
                       )}
                     </>
                   )}
-                  {canPost &&
-                    (composing ||
-                      (active && !choice && (!active.resolved || editing))) && (
-                      <>
-                        {!editing && (
-                          <label>
-                            Public name
-                            <input
-                              value={name}
-                              maxLength={60}
-                              onChange={(e) => setName(e.target.value)}
-                            />
-                          </label>
-                        )}
+                  {showComposer && !confirm && (
+                    <>
+                      {!editing && (
                         <label>
-                          {composing
-                            ? "Comment"
-                            : editing
-                              ? "Edit message"
-                              : "Reply"}
-                          <textarea
-                            value={draft.body}
-                            maxLength={commentLimits.characters}
-                            onChange={(e) => {
-                              const body = e.target.value;
-                              setDrafts((prev) => ({
-                                ...prev,
-                                [key]: { ...prev[key], body },
-                              }));
-                            }}
+                          Public name
+                          <input
+                            name="publicName"
+                            autoComplete="nickname"
+                            value={name}
+                            maxLength={60}
+                            onChange={(e) => setName(e.target.value)}
                           />
                         </label>
-                        <small>
-                          Visible through any link that allows discussions on
-                          this note.
-                        </small>
-                        {!draft.pending && (
-                          <button
-                            className="shared-post"
-                            disabled={
-                              !allowed ||
-                              !draft.body.trim() ||
-                              (!editing && !name.trim())
-                            }
-                            onClick={() => void post()}
-                          >
-                            {composing
-                              ? "Post comment"
-                              : editing
-                                ? "Save changes"
-                                : "Post reply"}
-                          </button>
-                        )}
-                        {(composing || editing) && (
-                          <button
-                            disabled={posting}
-                            onClick={() => {
-                              setComposing(false);
-                              setEditing(null);
-                            }}
-                          >
-                            Back
-                          </button>
-                        )}
-                      </>
-                    )}
-                  {draft.pending &&
-                    (posting ? (
-                      <p role="status">Saving…</p>
-                    ) : (
-                      <div role="alert">
-                        Change not confirmed.{" "}
-                        <button onClick={() => void write(draft.pending!)}>
-                          Retry change
+                      )}
+                      <label>
+                        {composing
+                          ? "Comment"
+                          : editing
+                            ? "Edit message"
+                            : "Reply"}
+                        <textarea
+                          name="message"
+                          value={draft.body}
+                          maxLength={commentLimits.characters}
+                          onChange={(e) => {
+                            const body = e.target.value;
+                            setDrafts((prev) => ({
+                              ...prev,
+                              [key]: { ...prev[key], body },
+                            }));
+                          }}
+                        />
+                      </label>
+                    </>
+                  )}
+                  {data.owner &&
+                    active &&
+                    !choice &&
+                    !composing &&
+                    !confirm &&
+                    !editing && (
+                      <div className="message-tools">
+                        <button
+                          disabled={!allowed}
+                          onClick={() =>
+                            void write({
+                              action: "resolve",
+                              operationId: crypto.randomUUID(),
+                              threadId: active.id,
+                              version: active.version,
+                              resolved: !active.resolved,
+                            })
+                          }
+                        >
+                          {active.resolved ? (
+                            <RotateCcw size={15} aria-hidden="true" />
+                          ) : (
+                            <Check size={15} aria-hidden="true" />
+                          )}
+                          {active.resolved ? "Reopen" : "Resolve"}
+                        </button>
+                        <button
+                          disabled={!allowed}
+                          onClick={() =>
+                            setConfirm({
+                              action: "delete",
+                              operationId: crypto.randomUUID(),
+                              threadId: active.id,
+                              version: active.version,
+                            })
+                          }
+                        >
+                          <Trash2 size={15} aria-hidden="true" /> Delete
+                          discussion
                         </button>
                       </div>
-                    ))}
-                  {data.owner && active && !choice && !composing && (
-                    <div className="message-tools">
-                      <button
-                        disabled={!allowed}
-                        onClick={() =>
-                          void write({
-                            action: "resolve",
-                            operationId: crypto.randomUUID(),
-                            threadId: active.id,
-                            version: active.version,
-                            resolved: !active.resolved,
-                          })
-                        }
-                      >
-                        {active.resolved ? "Reopen" : "Resolve"}
-                      </button>
-                      <button
-                        disabled={!allowed}
-                        onClick={() =>
-                          setConfirm({
-                            action: "delete",
-                            operationId: crypto.randomUUID(),
-                            threadId: active.id,
-                            version: active.version,
-                          })
-                        }
-                      >
-                        Delete discussion
-                      </button>
-                    </div>
-                  )}
-                  {confirm && (
+                    )}
+                  {confirm && !draft.pending && (
                     <div>
                       <p>
                         {confirm.action === "delete"
@@ -811,29 +862,91 @@ function DiscussionScope({
                         disabled={!allowed}
                         onClick={() => void write(confirm)}
                       >
-                        Confirm
+                        <Trash2 size={15} aria-hidden="true" /> Confirm
                       </button>
                       <button
+                        data-cancel-removal
                         disabled={posting}
                         onClick={() => setConfirm(null)}
                       >
-                        Cancel
+                        <X size={15} aria-hidden="true" /> Cancel
                       </button>
                     </div>
                   )}
-                  {newButton}
                   {data.permission === "comment" && !data.signedIn && (
                     <a
                       href="/sign-in"
                       target="_blank"
                       rel="noreferrer noopener"
                     >
-                      Sign in to comment
+                      <LogIn size={16} aria-hidden="true" /> Sign in to comment
                     </a>
                   )}
                 </>
               )}
             </div>
+            {data &&
+              !loading &&
+              (draft.pending || (showComposer && !confirm)) && (
+                <footer>
+                  {draft.pending ? (
+                    posting ? (
+                      <p role="status">Saving…</p>
+                    ) : (
+                      <div className="shared-submit-row" role="alert">
+                        Change not confirmed.
+                        <button
+                          className="shared-post"
+                          onClick={() => void write(draft.pending!)}
+                        >
+                          <RefreshCw size={15} aria-hidden="true" />
+                          Retry change
+                        </button>
+                      </div>
+                    )
+                  ) : (
+                    <>
+                      <small>
+                        <Users size={15} aria-hidden="true" />
+                        Visible on all discussion links to this note.
+                      </small>
+                      <div className="shared-submit-row">
+                        {(composing || editing) && (
+                          <button
+                            onClick={() => {
+                              setComposing(false);
+                              setEditing(null);
+                            }}
+                          >
+                            <ArrowLeft size={15} aria-hidden="true" />
+                            Back
+                          </button>
+                        )}
+                        <button
+                          className="shared-post"
+                          disabled={
+                            !allowed ||
+                            !draft.body.trim() ||
+                            (!editing && !name.trim())
+                          }
+                          onClick={() => void post()}
+                        >
+                          {editing ? (
+                            <Check size={15} aria-hidden="true" />
+                          ) : (
+                            <Send size={15} aria-hidden="true" />
+                          )}
+                          {composing
+                            ? "Post comment"
+                            : editing
+                              ? "Save changes"
+                              : "Post reply"}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                </footer>
+              )}
           </dialog>,
           host,
         )}
