@@ -99,8 +99,8 @@ owns connection commands and approval.
   remembered per account
   in this browser without storing note text, names, queries or drafts.
 - Create with the sidebar **+**; **Manage notebooks** browses the catalog. Use
-  **Organize** for sibling order and **Move notebook** for a searchable destination
-  and explicit placement. Notebook grips drag with mouse/pen or a deliberate touch
+  **Organize** and open a notebook’s row for placement actions. **Move to…** lets
+  you search destinations and choose an exact position. Notebook grips drag with mouse/pen or a deliberate touch
   hold; tapping or clicking a grip opens Organize for exact placement. The
   [organization guide](notebook-organization.md) owns full move/retry/Undo behavior
   and device qualification limits. Parent access never grants child access.

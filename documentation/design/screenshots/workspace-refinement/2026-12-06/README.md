@@ -20,3 +20,11 @@ physical-device, live-account, or production acceptance.
 In the 390px touch fixture, tapping the handle opened the placement menu.
 Panning from the title scrolled without an order write. Holding the handle
 and dropping before the first note submitted a single scoped move.
+
+| Organize notebooks, 390px | No matching notebooks, 320px |
+| --- | --- |
+| ![The selected notebook opens its own Move to and Move out actions](organizer-placement-390.png) | ![One empty-search message and a clear button in the field](organizer-empty-320.png) |
+
+The organizer walkthrough moved a nested notebook to a specific position at the
+top level, then undid the move. Filtering out a selected notebook removed its
+placement actions. Clearing the query by keyboard restored focus to the field.
