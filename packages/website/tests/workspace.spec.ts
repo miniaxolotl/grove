@@ -2976,7 +2976,19 @@ test("connection evidence compares current notes, preserves the editor, and supp
   await expect(
     inspector.getByRole("button", { name: "Compare notes", exact: true }),
   ).toBeFocused();
-  await inspector.getByRole("button", { name: "Dismiss suggestion" }).click();
+  const review = Promise.withResolvers<void>();
+  await page.route("**/relationships/note/*/review", async (route) => {
+    await review.promise;
+    await route.fallback();
+  });
+  try {
+    await inspector.getByRole("button", { name: "Dismiss suggestion" }).click();
+    await expect(
+      inspector.getByRole("button", { name: "Back to linked notes" }),
+    ).toBeDisabled();
+  } finally {
+    review.resolve();
+  }
   await expect(
     inspector.getByRole("button", { name: "Undo dismissal" }),
   ).toBeVisible();

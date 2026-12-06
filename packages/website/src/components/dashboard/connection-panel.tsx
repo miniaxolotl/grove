@@ -274,11 +274,12 @@ export function LinkedNotesDialog({
     <Dialog
       title="Linked notes"
       close={close}
-      header={
+      header={(locked) => (
         <div className="linked-notes-heading">
           {selected && (
             <IconButton
               ref={back}
+              disabled={locked}
               label="Back to linked notes"
               onClick={() => setSelected(undefined)}
             >
@@ -287,7 +288,7 @@ export function LinkedNotesDialog({
           )}
           <h2>Linked notes</h2>
         </div>
-      }
+      )}
     >
       <div ref={list} tabIndex={-1} hidden={!!selected}>
         <ConnectionPanel

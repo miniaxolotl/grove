@@ -825,12 +825,22 @@ test("closed linked notes stay idle and expanded connections reuse batched title
     const input = route.request().postDataJSON();
     reads.push(input);
     await release.promise;
+    if (input.cursor === "denied") {
+      await route.fulfill({
+        status: 403,
+        json: {
+          success: false,
+          error: { code: "forbidden", message: "Access changed." },
+        },
+      });
+      return;
+    }
     await route.fulfill({
       json: {
         success: true,
         data: {
           items: input.cursor ? connections.slice(5) : connections.slice(0, 5),
-          nextCursor: input.cursor ? null : "next",
+          nextCursor: input.cursor ? "denied" : "next",
           status: "ready",
         },
       },
@@ -866,6 +876,11 @@ test("closed linked notes stay idle and expanded connections reuse batched title
   expect(
     state.reads.some((path) => ids.some((id) => path === `/memories/${id}`)),
   ).toBe(false);
+  await page.getByRole("button", { name: "More connections" }).click();
+  await expect(
+    page.getByRole("dialog", { name: "Linked notes" }).getByRole("alert"),
+  ).toBeVisible();
+  await expect(page.locator(".connection-row")).toHaveCount(0);
 });
 
 test("cross-tab changes revalidate the same account without broadcasting note content", async ({

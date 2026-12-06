@@ -10,9 +10,12 @@ Search filenames, current note labels, notebook names or chat titles. Results
 default to **Newest first**; **Filename A–Z** and **Largest first** sort the entire
 inventory, not just the current page. **Filters** reveals file type, notebook and
 views for temporary uploads, files needing attention, chat-only files, Unfiled
-notes and earlier-version media. Active choices can be cleared individually;
+notes and earlier-version media. When opened from a notebook, the notebook stays
+fixed and the Unfiled view is unavailable. Active choices can be cleared individually.
 The × on a search removes the query and keeps the filters. **Clear filters**
 keeps the search and sort and restores the note, notebook or chat you opened.
+Removing a filter returns focus to **Filters**; clearing the search returns
+focus to the search field.
 **All uploads** opens the account inventory. A contextual list names its scope
 in its heading; the storage total always covers the account.
 Notebook filtering includes notes directly in the selected notebook, not children.

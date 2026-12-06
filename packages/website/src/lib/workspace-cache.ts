@@ -245,6 +245,7 @@ export class WorkspaceCache {
     path: string,
     body?: unknown,
     signal?: AbortSignal,
+    queryKey = workspaceKeys.resource(path, body),
   ): Promise<T> {
     const generation = this.generation;
     this.assertActive(generation, signal);
@@ -290,7 +291,7 @@ export class WorkspaceCache {
           );
           this.forget(path.split("/")[2]);
         } else if ([403, 404].includes(error.status)) {
-          this.client.setQueryData(workspaceKeys.resource(path, body), null);
+          this.client.setQueryData(queryKey, null);
         }
       }
       throw error;
@@ -523,14 +524,16 @@ export class WorkspaceCache {
       limit: input.limit ?? 30,
       includeDismissed: input.includeDismissed ?? false,
     };
+    const queryKey = workspaceKeys.resource("/relationships/search", filters);
     return infiniteQueryOptions({
-      queryKey: workspaceKeys.resource("/relationships/search", filters),
+      queryKey,
       initialPageParam: null as string | null,
       queryFn: ({ pageParam, signal }) =>
         this.read<ConnectionPage>(
           "/relationships/search",
           { ...filters, cursor: pageParam ?? undefined },
           signal,
+          queryKey,
         ),
       getNextPageParam: (page: ConnectionPage) => page.nextCursor,
       staleTime: 15_000,
