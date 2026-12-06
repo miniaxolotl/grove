@@ -112,7 +112,8 @@ select **Custom order** in Filters. The
 dialog reads the complete scope progressively, without applying library search,
 kind or tag refinements. Drag a handle to the indicated position, or tap it for up,
 down, start and end. During a drag, Escape cancels the move; press Escape again
-to close Arrange. Load another page before moving across an unloaded adjacent position.
+to close Arrange. After a move, focus follows the note to its new position if
+it is on a loaded page. Load another page before moving across an unloaded adjacent position.
 Display date/title sorts never rewrite these arrangements.
 
 New notes append. Moving a note appends it in its new container and preserves its

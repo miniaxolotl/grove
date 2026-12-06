@@ -19,6 +19,7 @@ test("long notebook names wrap and scrolling away dismisses placement", async ({
   const state = await fixture(page, notes);
   state.projects[0].name =
     "LaboratoryInstrumentationCalibrationCertificates2026";
+  let orderState = "0".repeat(64);
   await page.route("**/memories/search", (route) =>
     route.request().postDataJSON().sort === "custom"
       ? route.fulfill({
@@ -27,7 +28,7 @@ test("long notebook names wrap and scrolling away dismisses placement", async ({
             data: {
               items: notes,
               nextCursor: null,
-              orderState: "0".repeat(64),
+              orderState,
             },
           },
         })
@@ -57,6 +58,26 @@ test("long notebook names wrap and scrolling away dismisses placement", async ({
   });
   await expect(menu).toBeHidden();
   expect(state.calls.some((c) => c.path.endsWith("/organize"))).toBe(false);
+  const last = notes.at(-1)!;
+  await page.route(`**/memories/${last.id}/organize`, (route) => {
+    expect(route.request().postDataJSON().beforeId).toBe(notes[0].id);
+    notes.unshift(notes.pop()!);
+    orderState = "1".repeat(64);
+    return route.fulfill({
+      json: {
+        success: true,
+        data: { id: last.id, state: orderState, undo: {} },
+      },
+    });
+  });
+  await dialog
+    .getByRole("button", { name: "Placement for Field observations 24" })
+    .press("ArrowDown");
+  await dialog.getByRole("button", { name: "Move to start" }).press("Enter");
+  const moved = dialog.getByRole("listitem").first();
+  await expect(moved).toContainText("Field observations 24");
+  await expect(moved).toBeFocused();
+  await expect(moved).toBeInViewport({ ratio: 1 });
 });
 
 test("drag inside one notebook saves once and Undo restores the order", async ({

@@ -7,6 +7,7 @@ import {
   ArrowDownToLine,
   ArrowUp,
   ArrowUpToLine,
+  ChevronDown,
   GripVertical,
   RefreshCw,
   RotateCcw,
@@ -190,7 +191,7 @@ export function NoteOrganizer({
           list.current?.querySelector<HTMLElement>(
             `[data-ordered-note="${move.id}"]`,
           ) ?? feedback.current
-        )?.focus({ preventScroll: true }),
+        )?.focus(),
       );
     } catch (cause) {
       if (
@@ -401,7 +402,7 @@ export function NoteOrganizer({
           disabled={busy || !!pending || query.isFetching || review}
           onClick={() => void query.fetchNextPage()}
         >
-          Load more notes
+          <ChevronDown size={16} aria-hidden="true" /> Load more notes
         </Button>
       ) : null}
     </Dialog>
