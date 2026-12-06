@@ -98,6 +98,7 @@ export class WorkspaceCache {
       collapsed: boolean;
     }
   >();
+  commentDrafts?: CommentDrafts;
   readonly client: QueryClient;
   private generation = 0;
   private active = true;
@@ -223,6 +224,7 @@ export class WorkspaceCache {
     });
   }
   dispose() {
+    this.commentDrafts?.forget();
     this.active = false;
     this.generation++;
     this.lifetime.abort();
@@ -255,6 +257,11 @@ export class WorkspaceCache {
       if (error instanceof DashboardApiError) {
         if (error.status === 401) {
           this.endSession();
+        } else if (
+          [403, 404, 410].includes(error.status) &&
+          /^\/memories\/[^/]+\/comments$/.test(path)
+        ) {
+          this.commentDrafts?.forget(path.split("/")[2]);
         } else if (
           [403, 404, 410].includes(error.status) &&
           previewResource(path)
@@ -1302,6 +1309,7 @@ export class WorkspaceCache {
         this.endSession();
         return result;
       }
+      if (/^\/memories\/[^/]+\/comments$/.test(path)) return result;
       if (/^\/memories\/[^/]+\/organize$/.test(path)) {
         const input = body as { projectId?: string | null };
         const change = {
@@ -1624,3 +1632,4 @@ export class WorkspaceCache {
     this.publish?.(change);
   }
 }
+import type { CommentDrafts } from "./comment-drafts";

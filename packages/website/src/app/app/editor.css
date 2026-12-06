@@ -312,14 +312,15 @@
   color: var(--color-muted);
   white-space: nowrap;
   margin-right: 10px;
-  flex: 0 0 208px;
-  width: 208px;
+  flex: 0 1 150px;
+  justify-content: flex-end;
   min-width: 0;
   min-height: 20px;
 }
 .note-save-status {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
   gap: 5px;
   flex: 1;
   min-width: 0;
@@ -611,7 +612,7 @@
 .editor-heading .editor-tools {
   flex: 1;
   flex-wrap: nowrap;
-  justify-content: flex-end;
+  justify-content: flex-start;
   padding: 0;
   border: 0;
   background: transparent;
@@ -621,7 +622,7 @@
 }
 .editor-format-menu {
   display: none;
-  margin-left: auto;
+  margin-right: auto;
 }
 .editor-heading .editor-outline-toggle {
   flex-shrink: 0;
@@ -658,7 +659,12 @@
   background: #fff5f1;
   box-shadow: 0 4px 20px #203d3014;
 }
-@container writing (max-width: 740px) {
+@container writing (min-width: 901px) {
+  .note-workspace .page-writing .editor-heading {
+    padding-inline: max(32px, calc((100% - 960px) / 2 + 32px));
+  }
+}
+@container writing (max-width: 900px) {
   .editor-heading .editor-tools {
     display: none;
   }
@@ -1158,6 +1164,83 @@ button.grove-writing-status:hover {
 .editor-proofing-count:empty {
   display: none;
 }
+.cm-comment-passage {
+  background: var(--color-sage);
+  border-bottom: 1px solid var(--color-forest);
+}
+.comment-marker {
+  margin-inline-start: 2px;
+  padding-inline: 4px;
+  color: var(--color-forest);
+  background: var(--color-sage);
+  border: 1px solid currentColor;
+  border-radius: 4px;
+  font: inherit;
+  line-height: 1;
+}
+.note-comment-panel {
+  display: grid;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.note-comment-panel nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.note-comment-panel label {
+  display: grid;
+  gap: 4px;
+}
+.note-comment-panel textarea {
+  min-height: 5rem;
+  resize: vertical;
+}
+.note-comment-panel select {
+  width: 100%;
+  min-width: 0;
+}
+.note-comment-panel blockquote {
+  margin: 0;
+  padding: 8px 12px;
+  border-inline-start: 2px solid var(--color-forest);
+  background: var(--color-sage);
+}
+.note-comment-panel ol {
+  padding: 0;
+  list-style: none;
+  margin: 0;
+}
+.note-comment-panel li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--color-line);
+}
+.note-comment-panel li p {
+  white-space: pre-wrap;
+}
+.note-comment-panel button {
+  justify-self: start;
+}
+.note-comment-panel .segmented-control {
+  width: fit-content;
+  gap: 0;
+}
+.note-comment-panel button:not(.app-button) {
+  min-height: 32px;
+  padding-inline: 8px;
+  border-radius: 4px;
+}
+.note-comment-panel button:disabled {
+  opacity: 0.5;
+}
+.note-comment-panel button:not(:disabled):hover {
+  text-decoration: underline;
+}
+@media (any-pointer: coarse) {
+  .note-comment-panel button:not(.app-button) {
+    min-height: 44px;
+  }
+}
 @container writing (max-width: 400px) {
   .live-editor .editor-heading {
     display: grid;
@@ -1165,6 +1248,9 @@ button.grove-writing-status:hover {
     row-gap: 0;
     padding-block: 2px;
     min-height: 92px;
+  }
+  .live-editor .editor-heading:has(.editor-comment-toggle) {
+    grid-template-columns: minmax(0, 1fr) repeat(4, max-content);
   }
   .editor-heading .editor-modes {
     grid-column: 1 / -1;

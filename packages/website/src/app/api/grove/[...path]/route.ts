@@ -31,6 +31,11 @@ async function forward(
     return fail(403, "Request origin is not allowed");
   const path = (await context.params).path.join("/");
   const proofing = proofingRoute(path, request.method);
+  const commentRoute =
+    request.method === "GET"
+      ? /^memories\/[0-9a-f-]+\/comments(?:\/[0-9a-f-]+)?$/.test(path)
+      : request.method === "POST" &&
+        /^memories\/[0-9a-f-]+\/comments$/.test(path);
   const linkPreview =
     request.method === "GET" &&
     (/^link-previews\/(?:note|notebook)\/[0-9a-f-]+$/.test(path) ||
@@ -109,6 +114,7 @@ async function forward(
     !admin &&
     !proofing &&
     !linkPreview &&
+    !commentRoute &&
     !speech &&
     !recordingLengths &&
     !allowed.test(path) &&
@@ -158,6 +164,11 @@ async function forward(
           );
     if (content === null) return fail(413, "Request body is too large");
     const target = new URL(`/v1/${path}`, origin.origin);
+    if (commentRoute && request.method === "GET" && !path.endsWith("/comments"))
+      for (const key of ["page", "version"]) {
+        const value = request.nextUrl.searchParams.get(key);
+        if (value !== null) target.searchParams.set(key, value);
+      }
     if (linkPreview && request.nextUrl.searchParams.has("revision")) {
       const revisions = request.nextUrl.searchParams.getAll("revision");
       if (revisions.length !== 1)

@@ -1,6 +1,8 @@
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmFromMarkdown } from "mdast-util-gfm";
 import { gfm } from "micromark-extension-gfm";
+import { hashSource } from "../source-hash.ts";
+export { hashSource } from "../source-hash.ts";
 import {
   createDocumentSchema,
   documentSchema,
@@ -10,16 +12,6 @@ import {
   type DocumentBlock,
   type StructuredDocument,
 } from "./schema";
-
-export async function hashSource(source: string): Promise<string> {
-  const bytes = await globalThis.crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(source),
-  );
-  return Array.from(new Uint8Array(bytes), (n) =>
-    n.toString(16).padStart(2, "0"),
-  ).join("");
-}
 
 type Slice = Pick<DocumentBlock, "kind" | "source">;
 /** Top-level blocks own their trailing separators; a leading gap owns itself. */

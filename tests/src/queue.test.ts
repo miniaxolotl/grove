@@ -14,6 +14,7 @@ import {
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { localArtifacts } from "../../packages/api/src/artifacts.ts";
 import { rememberSchema, listSchema } from "@lib/shared/contracts";
+import { captureCommentSelection } from "@lib/shared/comment-passages";
 import {
   cleanupHandlers,
   scheduleCleanup,
@@ -492,6 +493,23 @@ test("exports page notes and history into private artifacts; source changes, can
         content: "Outside notebook",
       }),
     );
+    for (const [record, content, version, body] of [
+      [note, "Export revision", 2, "Exported discussion"],
+      [other, "Outside notebook", 1, "Out-of-scope discussion"],
+    ] as const) {
+      const selection = await captureCommentSelection(content, {
+        from: 0,
+        to: 6,
+      });
+      assert(selection);
+      await service.changeComment(principal, record.id, {
+        action: "create",
+        operationId: randomUUID(),
+        noteVersion: version,
+        selection,
+        body,
+      });
+    }
     const child = await service.project(principal, {
       identity: "export-child",
       name: "Child",
@@ -543,6 +561,9 @@ test("exports page notes and history into private artifacts; source changes, can
     assert(content.includes("Export revision"));
     assert(content.includes("Child writing"));
     assert(!content.includes("Outside notebook"));
+    assert(content.includes("Exported discussion"));
+    assert(!content.includes("Out-of-scope discussion"));
+    assert(content.includes('"type":"comment_thread"'));
     assert.equal(
       content
         .trim()

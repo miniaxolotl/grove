@@ -72,6 +72,11 @@ import { useWorkspaceNavigationState } from "./workspace-navigation-state";
 import { useWorkspaceCommands } from "./workspace-commands";
 import { workspaceCommand } from "@/lib/workspace-commands";
 import { NoteContextMenu } from "./note-context-menu";
+import {
+  NoteComments,
+  commentMarks,
+  type CommentLauncher,
+} from "./note-comments";
 import { NOTE_CONTENT_MAX } from "@lib/shared/limits";
 import { writingField, writingActiveField } from "@/lib/writing/proofing";
 import {
@@ -150,6 +155,7 @@ export function MarkdownEditor({
   media,
   upload,
   speechReady = false,
+  commentNote,
   noteId,
   sessionKey,
 }: {
@@ -165,6 +171,13 @@ export function MarkdownEditor({
   media?: { noteId: string; version?: number; live?: boolean };
   upload?: (file: File, signal: AbortSignal) => Promise<string>;
   speechReady?: boolean;
+  commentNote?: {
+    id: string;
+    projectId: string | null;
+    version: number;
+    source: string;
+    ready: boolean;
+  };
   noteId?: string;
   sessionKey?: string;
 }) {
@@ -178,6 +191,7 @@ export function MarkdownEditor({
   const scrollPositions = useRef(new Map<string, number>());
   const previousScroll = useRef(0);
   const view = useRef<EditorView | null>(null);
+  const commentLauncher = useRef<CommentLauncher | null>(null);
   const [linkDraft, setLinkDraft] = useState<
     | (LinkDraft & {
         editor: EditorView;
@@ -445,6 +459,7 @@ export function MarkdownEditor({
       extensions: [
         history(),
         drawSelection(),
+        commentMarks,
         EditorView.lineWrapping,
         markdown({ base: markdownLanguage, completeHTMLTags: false }),
         syntaxHighlighting(highlighting),
@@ -858,6 +873,20 @@ export function MarkdownEditor({
         >
           <ListTree size={17} />
         </IconButton>
+        {commentNote && (
+          <NoteComments
+            key={commentNote.id}
+            launcher={commentLauncher}
+            noteId={commentNote.id}
+            projectId={commentNote.projectId}
+            version={commentNote.version}
+            source={commentNote.source}
+            ready={commentNote.ready && !disabled}
+            editor={proofingView}
+            preview={preview}
+            openEditor={() => onPreviewChange?.(false)}
+          />
+        )}
         <IconButton
           label="Spelling and grammar"
           className="editor-proofing-toggle"
@@ -1059,6 +1088,11 @@ export function MarkdownEditor({
             </div>
           </div>
           <NoteContextMenu
+            addComment={
+              commentNote?.ready
+                ? (range) => commentLauncher.current?.add(range)
+                : undefined
+            }
             editor={view}
             surface={layout}
             value={value}

@@ -11,8 +11,10 @@ default to **Newest first**; **Filename A–Z** and **Largest first** sort the e
 inventory, not just the current page. **Filters** reveals file type, notebook and
 views for temporary uploads, files needing attention, chat-only files, Unfiled
 notes and earlier-version media. Active choices can be cleared individually;
-**Clear filters** keeps an explicit note/chat context, while **All uploads** exits it.
-When a search has no matches, **Reset file search** clears the search and filters. If a note or chat has no files, **Browse all uploads** opens the account’s file list.
+The × on a search removes the query and keeps the filters. **Clear filters**
+keeps the search and sort and restores the note, notebook or chat you opened.
+**All uploads** opens the account inventory. A contextual list names its scope
+in its heading; the storage total always covers the account.
 Notebook filtering includes notes directly in the selected notebook, not children.
 
 Each row shows its size, upload date, state and number of accessible locations.
@@ -54,7 +56,7 @@ not later edits to the saved note. Unsupported or no-longer-accessible content h
 an unavailable state rather than a fabricated preview.
 
 Storage is a compact expandable band so the file list stays close to the top on
-mobile. Expand **Upload storage** for retained storage, temporary uploads,
+mobile. Expand **Account storage** for retained storage, temporary uploads,
 available originals and upload attempts. A short warning explains that removal
 doesn't free retained storage; document expiry and cleanup timing stay visible.
 Generated filenames remain on rows without a repeated filename-origin explanation.

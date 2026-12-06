@@ -1,9 +1,11 @@
 "use client";
-import { useState } from "react";
+import { useId, useState } from "react";
+import { Info, X } from "lucide-react";
 import Link from "next/link";
 import { useNoteDrafts, useNoteDraftRevision } from "./note-drafts";
 import { useWorkspaceCache } from "./workspace-cache";
 import { Dialog } from "./dialog";
+import { IconButton } from "./ui/button";
 
 export function DraftRecoverySettings() {
   const drafts = useNoteDrafts();
@@ -12,6 +14,7 @@ export function DraftRecoverySettings() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [forgetting, setForgetting] = useState(false);
+  const helpId = useId();
   async function run(action: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -30,7 +33,15 @@ export function DraftRecoverySettings() {
       className="draft-recovery"
       aria-labelledby="draft-recovery-heading"
     >
-      <h2 id="draft-recovery-heading">Draft recovery</h2>
+      <div className="draft-recovery-heading">
+        <h2 id="draft-recovery-heading">Draft recovery</h2>
+        <IconButton
+          label="Draft recovery privacy and limits"
+          popoverTarget={helpId}
+        >
+          <Info size={16} />
+        </IconButton>
+      </div>
       <label className="draft-recovery-toggle">
         <span>
           <span className="draft-recovery-label">
@@ -56,8 +67,24 @@ export function DraftRecoverySettings() {
       <p className="draft-recovery-consequence">
         Signing out or turning this off deletes device copies.
       </p>
-      <details className="draft-recovery-details">
-        <summary>Privacy and limits</summary>
+      <div
+        id={helpId}
+        popover="auto"
+        role="dialog"
+        aria-label="Privacy and limits"
+        className="draft-recovery-details"
+      >
+        <div className="draft-recovery-heading">
+          <h3>Privacy and limits</h3>
+          <IconButton
+            label="Close privacy and limits"
+            popoverTarget={helpId}
+            popoverTargetAction="hide"
+            autoFocus
+          >
+            <X size={16} />
+          </IconButton>
+        </div>
         <ul>
           <li>
             Up to 32 drafts and 16 MiB, for 7 days from the first device copy.
@@ -74,7 +101,7 @@ export function DraftRecoverySettings() {
             Encryption does not protect against a compromised browser or site.
           </li>
         </ul>
-      </details>
+      </div>
       <div className="draft-recovery-feedback">
         <p role="status">
           {busy
