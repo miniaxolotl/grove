@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { GripVertical } from "lucide-react";
 import {
@@ -136,6 +136,16 @@ export function NoteOrganizer({
   const list = useRef<HTMLOListElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
   const [dragged, setDragged] = useState<Memory>();
+  useEffect(() => {
+    if (!dragged) return;
+    // A touch or pen lift need not focus the handle. Let the sensor receive
+    // Escape even then, while suppressing the native dialog's close request.
+    const cancelDragOnly = (event: KeyboardEvent) => {
+      if (event.key === "Escape") event.preventDefault();
+    };
+    document.addEventListener("keydown", cancelDragOnly, true);
+    return () => document.removeEventListener("keydown", cancelDragOnly, true);
+  }, [dragged]);
   const pickupState = useRef<string | undefined>(undefined);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -291,7 +301,14 @@ export function NoteOrganizer({
           pickupState.current = state;
           setDragged(notes.find((note) => note.id === active.id));
         }}
-        onDragCancel={() => setDragged(undefined)}
+        onDragCancel={({ active }) => {
+          setDragged(undefined);
+          list.current
+            ?.querySelector<HTMLButtonElement>(
+              `[data-ordered-note="${CSS.escape(String(active.id))}"] .note-order-actions > button`,
+            )
+            ?.focus({ preventScroll: true });
+        }}
         onDragEnd={({ active, over }) => {
           setDragged(undefined);
           const target = over?.data.current;

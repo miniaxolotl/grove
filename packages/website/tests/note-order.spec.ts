@@ -64,6 +64,24 @@ test("drag inside one notebook saves once and Undo restores the order", async ({
   await expect(dialog.locator(".order-target.before[data-over]")).toHaveCount(
     1,
   );
+  await page.keyboard.press("Escape");
+  await page.mouse.up();
+  await expect(dialog.locator(".order-preview")).toHaveCount(0);
+  await expect(grip).toBeFocused();
+  expect(writes).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  const arrange = page.getByRole("button", { name: "Arrange notes" });
+  await expect(arrange).toBeFocused();
+  await expect(page).not.toHaveURL(/sort=custom/);
+  await arrange.click();
+  await expect(grip).toBeVisible();
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(end.x + 24, end.y + 8, { steps: 12 });
+  await expect(dialog.locator(".order-target.before[data-over]")).toHaveCount(
+    1,
+  );
   expect(writes).toBe(0);
   await dialog.screenshot({ path: info.outputPath("arrange-drag.png") });
   await page.mouse.up();
