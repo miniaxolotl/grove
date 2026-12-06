@@ -1965,6 +1965,39 @@ export function createApp(deps: AppDependencies) {
       ),
     }),
   );
+  app.get("/v1/memories/:id/comments", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json({
+      success: true,
+      data: await service.comments(
+        c.get("principal"),
+        uuidSchema.parse(c.req.param("id")),
+      ),
+    });
+  });
+  app.get("/v1/memories/:id/comments/:thread", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json({
+      success: true,
+      data: await service.commentMessages(
+        c.get("principal"),
+        uuidSchema.parse(c.req.param("id")),
+        uuidSchema.parse(c.req.param("thread")),
+        c.req.query(),
+      ),
+    });
+  });
+  app.post("/v1/memories/:id/comments", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json({
+      success: true,
+      data: await service.changeComment(
+        c.get("principal"),
+        uuidSchema.parse(c.req.param("id")),
+        await c.req.json(),
+      ),
+    });
+  });
   app.get("/v1/linked-sections/note/:id/:heading?", async (c) => {
     c.header("Cache-Control", "private, no-store");
     return c.json({

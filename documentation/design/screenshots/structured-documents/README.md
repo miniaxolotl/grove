@@ -1,5 +1,16 @@
 # Structured passage editing and revision review
 
+## Passage comments — 5 December 2026
+
+Synthetic Chromium workspace captures from the editor at `d3257b3`, using the
+production CSS from build `exYSKPwoenAZsLI7i9Fk4`. The desktop note has two discussions at
+the same passage and an unfinished reply. On the phone, the original excerpt
+remains available after a passage changes; resolved discussions can be reopened.
+
+| Review in passage order (1440×880)                                                | Passage changed (390×880)                                         | Resolved discussion (390×880)                               |
+| --------------------------------------------------------------------------------- | ----------------------------------------------------------------- | ----------------------------------------------------------- |
+| ![Fieldwork note with marked passages and an unfinished reply](comments-1440.png) | ![Original map excerpt with Choose new passage](detached-390.png) | ![Resolved survey discussion with Reopen](resolved-390.png) |
+
 ## Live section links — 4 December 2026
 
 The phone picker shows the selected section before insertion. The desktop reader
