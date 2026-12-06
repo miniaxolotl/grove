@@ -104,6 +104,9 @@ const messages: Readonly<Record<string, string>> = {
   inference_budget: "This feature is temporarily unavailable.",
   queue_full: "Wait for current requests to finish.",
   version_conflict: "This item changed. Review the latest version.",
+  comment_limit: "Discussion limit reached.",
+  note_inactive: "Restore the note before commenting.",
+  thread_resolved: "Reopen the discussion before replying.",
   operation_conflict:
     "This action changed. Review its current status before trying again.",
   no_change: "There are no changes to save.",

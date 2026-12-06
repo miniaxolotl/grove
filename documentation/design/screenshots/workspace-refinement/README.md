@@ -1,5 +1,13 @@
 # Workspace refinement
 
+## Settings at phone width
+
+Chromium dashboard fixture with production CSS at `f64a9cc`. The
+[device recovery help](recovery-help-phone.webp) opens over a 320 × 560
+settings page without changing the recovery preference. The [personal dictionary
+detail](dictionary-wrap-phone.webp) shows a long synthetic word wrapping beside
+Remove in a 320 × 850 viewport. Both are fixture captures, not physical device tests.
+
 ## Restored Account cards
 
 Integrated source `2a92678c`, including development `9a474b51` and the PDF/media

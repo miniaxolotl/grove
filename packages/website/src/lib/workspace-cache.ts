@@ -15,6 +15,7 @@ import type {
   NotebookOrganization,
 } from "@lib/shared/notebook-organization";
 import type { AskResult } from "@lib/shared/models";
+import type { SpeechVoiceId } from "@lib/shared/speech-voices";
 import type {
   GroveLinkPreview,
   LinkPreviewRequest,
@@ -89,6 +90,15 @@ function belongs(note: Memory, filters: Filters) {
 
 /** One instance per authenticated account AND session. Never persisted or shared by SSR. */
 export class WorkspaceCache {
+  readonly narrations = new Map<
+    string,
+    {
+      version: number;
+      voices: Partial<Record<SpeechVoiceId, string>>;
+      collapsed: boolean;
+    }
+  >();
+  commentDrafts?: CommentDrafts;
   readonly client: QueryClient;
   private generation = 0;
   private active = true;
@@ -214,6 +224,7 @@ export class WorkspaceCache {
     });
   }
   dispose() {
+    this.commentDrafts?.forget();
     this.active = false;
     this.generation++;
     this.lifetime.abort();
@@ -223,6 +234,7 @@ export class WorkspaceCache {
     this.channel?.close();
     this.publish = undefined;
     this.client.clear();
+    this.narrations.clear();
     this.deleted.clear();
   }
   private assertActive(generation: number, signal?: AbortSignal) {
@@ -245,6 +257,11 @@ export class WorkspaceCache {
       if (error instanceof DashboardApiError) {
         if (error.status === 401) {
           this.endSession();
+        } else if (
+          [403, 404, 410].includes(error.status) &&
+          /^\/memories\/[^/]+\/comments$/.test(path)
+        ) {
+          this.commentDrafts?.forget(path.split("/")[2]);
         } else if (
           [403, 404, 410].includes(error.status) &&
           previewResource(path)
@@ -701,6 +718,7 @@ export class WorkspaceCache {
     void this.client.invalidateQueries({ predicate });
   }
   private forget(id: string) {
+    this.narrations.delete(id);
     this.client.setQueriesData(
       {
         predicate: (query) =>
@@ -1291,6 +1309,7 @@ export class WorkspaceCache {
         this.endSession();
         return result;
       }
+      if (/^\/memories\/[^/]+\/comments$/.test(path)) return result;
       if (/^\/memories\/[^/]+\/organize$/.test(path)) {
         const input = body as { projectId?: string | null };
         const change = {
@@ -1613,3 +1632,4 @@ export class WorkspaceCache {
     this.publish?.(change);
   }
 }
+import type { CommentDrafts } from "./comment-drafts";

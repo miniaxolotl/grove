@@ -478,17 +478,16 @@ test("empty and invalid file filters offer a safe path back to all uploads", asy
     .fill("missing");
   await page.getByRole("button", { name: "Search files", exact: true }).click();
   await expect(
-    page.getByText(
-      "Try another search or clear your filters to find more files.",
-      {
-        exact: true,
-      },
-    ),
+    page.getByText("No files match your search.", {
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: "Open Ask Grove", exact: true }),
   ).toHaveCount(0);
-  await page.getByRole("button", { name: "Reset file search" }).click();
+  await page
+    .getByRole("button", { name: /Search: missing.*Clear search/ })
+    .click();
   await expect(
     page.getByRole("searchbox", { name: "Search files" }),
   ).toHaveValue("");
@@ -564,7 +563,7 @@ test("Ask Grove, imports and settings expose the shared files destination", asyn
 });
 test("file filters, notebook picker and sorting reset pagination without losing a note context", async ({
   page,
-}) => {
+}, info) => {
   const projectId = "00000000-0000-4000-a000-000000000103";
   let last: Record<string, unknown> = {};
   await page.route("**/api/grove/**", async (route) => {
@@ -595,6 +594,10 @@ test("file filters, notebook picker and sorting reset pagination without losing 
   });
   await page.goto(`${base}/app/settings/files?memoryId=${id}`);
   await expect(page.locator(".files-storage")).not.toHaveAttribute("open", "");
+  await expect(
+    page.getByRole("heading", { name: "Files in this note" }),
+  ).toBeVisible();
+  await page.screenshot({ path: info.outputPath("scoped-files.png") });
   await page.getByLabel("Sort by", { exact: true }).selectOption("size");
   await expect.poll(() => last.sort).toBe("size");
   await page.getByRole("button", { name: "Next files", exact: true }).click();
@@ -621,11 +624,24 @@ test("file filters, notebook picker and sorting reset pagination without losing 
   await page
     .getByRole("button", { name: "Clear filters", exact: true })
     .click();
-  await expect.poll(() => last.query).toBe("");
+  await expect.poll(() => last.kind).toBeUndefined();
+  expect(last.query).toBe("Watering");
   expect(last.memoryId).toBe(id);
   expect(last.projectId).toBeUndefined();
   expect(last.kind).toBeUndefined();
-  expect(last.sort).toBe("newest");
+  expect(last.sort).toBe("size");
+  await page.goto(`${base}/app/settings/files?projectId=${projectId}`);
+  await expect(
+    page.getByRole("heading", { name: "Files in Seedling reference" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^Filters/ }).click();
+  await page.getByLabel("File type", { exact: true }).selectOption("image");
+  await expect.poll(() => last.kind).toBe("image");
+  await page
+    .getByRole("button", { name: "Clear filters", exact: true })
+    .click();
+  await expect.poll(() => last.kind).toBeUndefined();
+  expect(last.projectId).toBe(projectId);
 });
 test("an invalid page cursor can recover directly to the first file page", async ({
   page,

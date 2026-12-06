@@ -83,8 +83,13 @@ function fixture(options = {}) {
   const registered = options.names ?? names;
   const history = options.history ?? registered.slice(0, 1);
   const trx = {
-    raw: async (sql) => {
+    client: { query: async () => undefined },
+    raw: async (sql, bindings) => {
       calls.push(sql);
+      if (sql.includes("to_regclass(?)"))
+        return {
+          rows: [{ present: !options.missingTables?.includes(bindings[0]) }],
+        };
       if (sql.startsWith("LOCK TABLE")) {
         const error = options.lockErrors?.shift();
         if (error) throw error;
@@ -139,6 +144,10 @@ function fixture(options = {}) {
             return result;
           } catch (error) {
             calls.push("rollback");
+            // Knex can rethrow the original SQL error when rollback acknowledgement
+            // times out. Model that separately from a confirmed rollback.
+            if (!options.rollbackUnacknowledged)
+              await trx.client.query(null, "ROLLBACK");
             throw error;
           }
         },
@@ -266,6 +275,17 @@ test("only the first reviewed table lock queues under the existing five-second b
   assert(deps.calls.includes("SET LOCAL lock_timeout = '5000ms'"));
 });
 
+test("missing historical lock-hint tables are skipped and the first existing table still queues", async () => {
+  const deps = fixture({ missingTables: ["public.document_import_notes"] });
+  await rolloutMigrations(environment(), deps);
+  assert.deepEqual(
+    deps.calls.filter(
+      (call) => typeof call === "string" && call.startsWith("LOCK TABLE"),
+    ),
+    ["LOCK TABLE public.memories IN ACCESS EXCLUSIVE MODE"],
+  );
+});
+
 test("a competing completed rollout becomes a no-op, while changed history and retained locks still stop retries", async () => {
   const history = names.slice(0, 1);
   const deps = fixture({ history, errors: [pgError("40P01")] });
@@ -335,6 +355,18 @@ test("DDL lock contention retries only after rollback, including migrations with
       (call) => typeof call === "string" && call.startsWith("LOCK TABLE"),
     ),
   );
+});
+
+test("a retryable SQL error does not authorize retry without rollback acknowledgement", async () => {
+  for (const code of ["55P03", "40P01"]) {
+    const deps = fixture({
+      error: pgError(code),
+      rollbackUnacknowledged: true,
+    });
+    await assert.rejects(rolloutMigrations(environment(), deps));
+    assert.equal(deps.calls.filter((call) => call === "begin").length, 1);
+    assert.equal(deps.calls.filter(Array.isArray).length, 0);
+  }
 });
 
 test("permanent errors and uncertain connection outcomes never retry", async () => {

@@ -179,7 +179,7 @@ for (const target of targets)
       if (process.env.EXTENSION_SCREENSHOTS) {
         await mkdir(process.env.EXTENSION_SCREENSHOTS, { recursive: true });
         await localPage
-          .getByRole("button", { name: "only", exact: true })
+          .getByRole("button", { name: "only — replace “onyl”", exact: true })
           .waitFor();
         await localPage.screenshot({
           path: join(
@@ -190,7 +190,7 @@ for (const target of targets)
         });
       }
       await localPage
-        .getByRole("button", { name: "only", exact: true })
+        .getByRole("button", { name: "only — replace “onyl”", exact: true })
         .click();
       assert.equal(
         await localPage.locator("#draft").inputValue(),
@@ -820,7 +820,10 @@ for (const target of targets)
         )
         .click();
       await page
-        .getByRole("button", { name: "sentence", exact: true })
+        .getByRole("button", {
+          name: "sentence — replace “sentnce”",
+          exact: true,
+        })
         .waitFor();
       if (process.env.EXTENSION_SCREENSHOTS) {
         await mkdir(process.env.EXTENSION_SCREENSHOTS, { recursive: true });
@@ -832,7 +835,12 @@ for (const target of targets)
           fullPage: true,
         });
       }
-      await page.getByRole("button", { name: "sentence", exact: true }).click();
+      await page
+        .getByRole("button", {
+          name: "sentence — replace “sentnce”",
+          exact: true,
+        })
+        .click();
       assert.equal(
         await page.evaluate(() => globalThis.lastWritingCopy),
         "sentence",
@@ -939,7 +947,7 @@ for (const target of targets)
       assert.equal(enhancedInput.text, "I hope your well. sentnce");
       await page.locator('.issue-label[data-original="your"]').click();
       await page
-        .getByRole("button", { name: "you're", exact: true })
+        .getByRole("button", { name: "you're — replace “your”", exact: true })
         .first()
         .click();
       await expect(page.locator("#note")).toHaveValue(
@@ -1027,7 +1035,10 @@ for (const target of targets)
         )
         .click();
       await sourcePage
-        .getByRole("button", { name: "sentence", exact: true })
+        .getByRole("button", {
+          name: "sentence — replace “sentnce”",
+          exact: true,
+        })
         .click();
       assert.equal(
         await sourcePage.locator("#body").inputValue(),
@@ -1237,10 +1248,13 @@ for (const target of targets)
         )
         .click();
       await sourcePage
-        .getByRole("button", { name: "sentence", exact: true })
+        .getByRole("button", {
+          name: "sentence — replace “sentnce”",
+          exact: true,
+        })
         .waitFor();
       await sourcePage
-        .getByRole("button", { name: "Ignore", exact: true })
+        .getByRole("button", { name: "Ignore “sentnce”", exact: true })
         .focus();
       assert.equal(
         await sourcePage
@@ -1250,7 +1264,7 @@ for (const target of targets)
         "the keyboard action stays focusable alongside Harper alternatives",
       );
       await sourcePage
-        .getByRole("button", { name: "Ignore", exact: true })
+        .getByRole("button", { name: "Ignore “sentnce”", exact: true })
         .click();
       await sourcePage.locator("#wrapped").press("Alt+Enter");
       await sourcePage
@@ -1330,7 +1344,7 @@ for (const target of targets)
         await sourcePage.setViewportSize({ width: 1280, height: 720 });
       }
       await sourcePage
-        .getByRole("button", { name: "were", exact: true })
+        .getByRole("button", { name: "were — replace “was”", exact: true })
         .click();
       assert.equal(
         await sourcePage.locator("#wrapped").inputValue(),
@@ -1728,36 +1742,28 @@ for (const target of targets)
             const panel = document.querySelector("main");
             panel.scrollTop = panel.scrollHeight;
           });
-          // Viewport resize/scroll events can arrive after two page animation
-          // frames. Wait for the actual viewport-fit contract, not a frame count.
-          const reviewBounds = () =>
-            dialog.evaluate((card) => {
-              const { top, bottom } = card.getBoundingClientRect();
-              return { top, bottom, height: globalThis.innerHeight };
-            });
-          await expect
-            .poll(
-              async () => {
-                const bounds = await reviewBounds();
-                return bounds.top >= 12 && bounds.bottom <= bounds.height - 12;
-              },
-              { message: "AI review fits after the selection scrolls away" },
-            )
-            .toBe(true);
-          const scrolledReview = await reviewBounds();
-          assert.ok(
-            scrolledReview.top >= 12 &&
-              scrolledReview.bottom <= scrolledReview.height - 12,
-            `AI review fits after the selection scrolls away: ${JSON.stringify(scrolledReview)}`,
-          );
+          await expect(dialog).toBeHidden();
           await page.evaluate(() => {
             document.querySelector("#note-details").open = false;
             document.querySelector("main").scrollTop = 0;
           });
           await page.setViewportSize({ width: 390, height: 844 });
           await page.emulateMedia({ colorScheme: "light" });
+          await expect(dialog).toBeHidden();
+          // Only an explicit new tool action requests another set of alternatives.
+          await page.locator("#note").evaluate((element) => {
+            element.focus();
+            element.setSelectionRange(13, 30);
+          });
+          await page
+            .getByRole("button", { name: "Use AI", exact: true })
+            .click();
+          await page
+            .getByRole("menuitem", { name: label, exact: true })
+            .click();
+          await expect(dialog.locator(".alternative")).toHaveCount(3);
           await dialog
-            .getByRole("button", { name: "Copy", exact: true })
+            .getByRole("button", { name: "Copy alternative 1", exact: true })
             .first()
             .click();
           await dialog.getByText("Copied", { exact: true }).waitFor();
@@ -1860,7 +1866,12 @@ for (const target of targets)
           '.issue-label[data-original="sentnce"][data-category="spelling"]',
         )
         .click();
-      await page.getByRole("button", { name: "sentence", exact: true }).click();
+      await page
+        .getByRole("button", {
+          name: "sentence — replace “sentnce”",
+          exact: true,
+        })
+        .click();
       assert.equal(
         await page.locator("#note").inputValue(),
         "This is a sentence.",
@@ -1898,7 +1909,7 @@ for (const target of targets)
         .getByRole("menuitem", { name: "Rewrite", exact: true })
         .click();
       await page
-        .getByText("These alternatives expired. Your text is unchanged.", {
+        .getByText("Alternatives expired.", {
           exact: true,
         })
         .waitFor();

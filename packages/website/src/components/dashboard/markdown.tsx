@@ -274,6 +274,7 @@ const components: Components = {
             noteId={media.noteId}
             mediaId={recording}
             shared={!!shared}
+            mediaVersion={media.version}
             onUse={onUseTranscript}
             speechVersion={media.live ? media.version : undefined}
           />

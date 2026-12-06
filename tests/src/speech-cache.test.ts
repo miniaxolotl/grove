@@ -132,6 +132,8 @@ const object = (principal: Principal, key: string) =>
 test("text A→B→A reuses the original audio without another synthesis", async () => {
   const { principal, note } = await fixture();
   const a = await prepare(principal, note);
+  const { durationMs } = await jobs.get(principal, a.task.id);
+  assert(durationMs && durationMs > 0);
   const b = await edit(principal, note, "A different text.");
   await prepare(principal, b);
   await assert.rejects(jobs.audio(principal, a.task.id));
@@ -144,6 +146,7 @@ test("text A→B→A reuses the original audio without another synthesis", async
     "a text revert must hit the cache",
   );
   assert.equal(reused.audio.key, a.audio.key);
+  assert.equal(reused.task.durationMs, durationMs);
   assert.equal(calls, before);
 });
 

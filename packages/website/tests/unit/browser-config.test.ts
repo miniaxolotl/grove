@@ -50,14 +50,46 @@ test("browser routes use named fixture roles, unique readiness and separate unit
   assert.deepEqual(
     qualification.projects?.map((project) => project.name),
     [
+      "speech",
       "dependency-sanitizer",
       "ask-reuse",
+      "writing",
       "workspace",
       "dashboard",
       "connections",
       "public-sharing",
     ],
   );
+});
+
+test("canonical WebKit runs all speech player journeys only in the speech project", () => {
+  const speech = qualification.projects?.find(
+    (project) => project.name === "speech",
+  );
+  assert.equal(speech?.testMatch, "speech-player.spec.ts");
+  assert.equal(speech.grep, undefined);
+  const dashboard = qualification.projects?.find(
+    (project) => project.name === "dashboard",
+  );
+  assert.ok(Array.isArray(dashboard?.testIgnore));
+  assert.ok(dashboard.testIgnore.includes("**/speech-player.spec.ts"));
+});
+
+test("canonical WebKit covers every writing correction and enhanced journey once", () => {
+  const writing = qualification.projects?.find(
+    (project) => project.name === "writing",
+  );
+  assert.deepEqual(writing?.testMatch, [
+    "writing.spec.ts",
+    "enhanced-writing.spec.ts",
+  ]);
+  assert.equal(writing?.grep, undefined);
+  const dashboard = qualification.projects?.find(
+    (project) => project.name === "dashboard",
+  );
+  assert.ok(Array.isArray(dashboard?.testIgnore));
+  for (const file of writing!.testMatch as string[])
+    assert.ok(dashboard.testIgnore.includes(`**/${file}`));
 });
 
 test("canonical WebKit selects the installed sanitizer regression once without dashboard duplication", () => {

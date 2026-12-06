@@ -1,8 +1,15 @@
 "use client";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { ArrowLeftRight, ChevronRight } from "lucide-react";
+import { ArrowLeft, ArrowLeftRight, ChevronRight } from "lucide-react";
 import type { Memory } from "@lib/shared/contracts";
 import {
   relationshipLabels,
@@ -12,7 +19,8 @@ import {
 } from "@lib/shared/relationships";
 import { errorMessage } from "@/lib/dashboard-api";
 import { useWorkspaceCache, useWorkspaceApi } from "./workspace-cache";
-import { Dialog } from "./dialog";
+import { Dialog, useDialogBusy } from "./dialog";
+import { IconButton } from "./ui/button";
 import { Markdown } from "./markdown";
 
 export function useConnections(
@@ -54,8 +62,10 @@ export function useConnections(
 }
 export function ConnectionStatus({
   state,
+  noteOnly = false,
 }: {
   state: ReturnType<typeof useConnections>;
+  noteOnly?: boolean;
 }) {
   const { page, error, loading, reload } = state;
   if (error)
@@ -76,7 +86,7 @@ export function ConnectionStatus({
   if (page?.status === "pending")
     return (
       <p className="connection-status" role="status">
-        Checking related content…
+        {noteOnly ? "Checking for related notes…" : "Checking related content…"}
       </p>
     );
   if (page?.status === "failed")
@@ -89,7 +99,11 @@ export function ConnectionStatus({
     return <p className="connection-status">Related content is unavailable.</p>;
   if (!page?.items.length)
     return (
-      <p className="connection-status">No related notes or notebooks yet.</p>
+      <p className="connection-status">
+        {noteOnly
+          ? "No related notes found."
+          : "No related notes or notebooks yet."}
+      </p>
     );
   return null;
 }
@@ -156,9 +170,11 @@ export function ConnectionList({
 export function ConnectionPanel({
   level,
   endpointId,
+  onInspect,
 }: {
   level: "note" | "notebook";
   endpointId: string;
+  onInspect?: (item: NoteConnection) => void;
 }) {
   const api = useWorkspaceApi();
   const state = useConnections({ level, endpointId, limit: 5 });
@@ -171,11 +187,11 @@ export function ConnectionPanel({
       data-private
     >
       {level === "notebook" && <h2>Related notebooks</h2>}
-      <ConnectionStatus state={state} />
+      <ConnectionStatus state={state} noteOnly={level === "note"} />
       <ConnectionList
         items={state.page?.items ?? []}
         endpointId={endpointId}
-        onInspect={setSelected}
+        onInspect={onInspect ?? setSelected}
       />
       {state.page?.nextCursor && (
         <button
@@ -211,6 +227,71 @@ export function ConnectionPanel({
     </section>
   );
 }
+export function LinkedNotesDialog({
+  noteId,
+  close,
+}: {
+  noteId: string;
+  close: () => void;
+}) {
+  const [selected, setSelected] = useState<NoteConnection>();
+  const list = useRef<HTMLDivElement>(null);
+  const back = useRef<HTMLButtonElement>(null);
+  const previous = useRef<{ row: HTMLElement; scroll: number } | null>(null);
+  useLayoutEffect(() => {
+    if (selected) back.current?.focus();
+    else if (previous.current && list.current) {
+      const { row, scroll } = previous.current;
+      const target = row.isConnected
+        ? row
+        : (list.current.querySelector<HTMLElement>(".connection-row") ??
+          list.current);
+      target.focus({ preventScroll: true });
+      const dialog = list.current.closest("dialog");
+      if (dialog) dialog.scrollTop = scroll;
+      previous.current = null;
+    }
+  }, [selected]);
+  return (
+    <Dialog
+      title="Linked notes"
+      close={close}
+      header={
+        <div className="linked-notes-heading">
+          {selected && (
+            <IconButton
+              ref={back}
+              label="Back to linked notes"
+              onClick={() => setSelected(undefined)}
+            >
+              <ArrowLeft size={17} />
+            </IconButton>
+          )}
+          <h2>Linked notes</h2>
+        </div>
+      }
+    >
+      <div ref={list} tabIndex={-1} hidden={!!selected}>
+        <ConnectionPanel
+          level="note"
+          endpointId={noteId}
+          onInspect={(item) => {
+            const row = list.current?.querySelector<HTMLElement>(
+              `[data-focus-key="connection-${CSS.escape(item.id)}"]`,
+            );
+            if (row)
+              previous.current = {
+                row,
+                scroll: row.closest("dialog")?.scrollTop ?? 0,
+              };
+            setSelected(item);
+          }}
+        />
+      </div>
+      {selected && <ConnectionDetails connection={selected} />}
+    </Dialog>
+  );
+}
 export function ConnectionInspector({
   connection,
   close,
@@ -218,14 +299,31 @@ export function ConnectionInspector({
   connection: NoteConnection;
   close: () => void;
 }) {
+  return (
+    <Dialog
+      title={
+        connection.level === "note" ? "Related notes" : "Related notebooks"
+      }
+      close={close}
+    >
+      <ConnectionDetails connection={connection} />
+    </Dialog>
+  );
+}
+function ConnectionDetails({ connection }: { connection: NoteConnection }) {
   const api = useWorkspaceApi();
+  const setDialogBusy = useDialogBusy();
   const state = useConnections({
     level: connection.level,
     connectionId: connection.id,
     includeDismissed: true,
   });
-  const current = state.page?.items[0];
+  const current = state.error ? undefined : state.page?.items[0];
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    setDialogBusy(busy);
+    return () => setDialogBusy(false);
+  }, [busy, setDialogBusy]);
   const [error, setError] = useState("");
   const [comparison, setComparison] = useState<Memory[]>();
   const [showEvidence, setShowEvidence] = useState(false);
@@ -299,147 +397,138 @@ export function ConnectionInspector({
     }
   }
   return (
-    <Dialog
-      title={
-        connection.level === "note" ? "Related notes" : "Related notebooks"
-      }
-      close={close}
-      busy={busy}
-    >
-      <div className="connection-inspector" data-private>
-        {error && (
-          <p role="alert" className="app-error">
-            {error}
-          </p>
-        )}
-        {!current ? (
-          <>
-            {state.page && !state.error ? (
-              <p role="status">
-                This connection changed or is no longer available.
-              </p>
-            ) : (
-              <ConnectionStatus state={state} />
-            )}
-          </>
-        ) : (
-          <>
-            <p className="connection-kind">
-              {connectionLabel(current)}
-              {current.level === "notebook" &&
-                (current.coverage.from.examined < current.coverage.from.total ||
-                  current.coverage.to.examined < current.coverage.to.total) &&
-                " · Partial coverage"}
+    <div className="connection-inspector" data-private>
+      {error && (
+        <p role="alert" className="app-error">
+          {error}
+        </p>
+      )}
+      {!current ? (
+        <>
+          {state.page && !state.error ? (
+            <p role="status">
+              This connection changed or is no longer available.
             </p>
-            <div className="connection-endpoints">
-              <Link
-                href={`/app/${current.level === "note" ? "memories" : "projects"}/${current.from.id}`}
-              >
-                {current.from.title}
-              </Link>
-              <ArrowLeftRight size={14} aria-label="and" />
-              <Link
-                href={`/app/${current.level === "note" ? "memories" : "projects"}/${current.to.id}`}
-              >
-                {current.to.title}
-              </Link>
-            </div>
-            <p className="connection-reason">{current.reason}</p>
-            <details
-              className="connection-support"
-              open={showEvidence}
-              onToggle={(event) => setShowEvidence(event.currentTarget.open)}
+          ) : (
+            <ConnectionStatus state={state} />
+          )}
+        </>
+      ) : (
+        <>
+          <p className="connection-kind">
+            {connectionLabel(current)}
+            {current.level === "notebook" &&
+              (current.coverage.from.examined < current.coverage.from.total ||
+                current.coverage.to.examined < current.coverage.to.total) &&
+              " · Partial coverage"}
+          </p>
+          <div className="connection-endpoints">
+            <Link
+              href={`/app/${current.level === "note" ? "memories" : "projects"}/${current.from.id}`}
             >
-              <summary>Supporting notes</summary>
-              <div className="connection-evidence">
-                {(["from", "to"] as const).map((side) => (
-                  <section key={side}>
-                    {current.level === "notebook" && (
-                      <>
-                        <h3>{current[side].title}</h3>
-                        <p className="connection-coverage">
-                          {current.coverage[side].examined} of{" "}
-                          {current.coverage[side].total} notes checked
-                        </p>
-                      </>
-                    )}
-                    {current.evidence
-                      .filter((ref) =>
-                        current.level === "note"
-                          ? ref.id === current[side].id
-                          : ref.projectId === current[side].id,
-                      )
-                      .map((ref) => (
-                        <figure key={`${ref.id}:${ref.start}`}>
-                          <figcaption>
-                            <Link href={`/app/memories/${ref.id}`}>
-                              {ref.title}
-                            </Link>
-                          </figcaption>
-                          <blockquote>{ref.quote}</blockquote>
-                        </figure>
-                      ))}
-                  </section>
-                ))}
-              </div>
-              {current.level === "notebook" && (
-                <p className="connection-coverage">
-                  Directly filed notes only. Sub-notebooks are checked
-                  separately.
-                  {current.basis === "dependency" && (
+              {current.from.title}
+            </Link>
+            <ArrowLeftRight size={14} aria-label="and" />
+            <Link
+              href={`/app/${current.level === "note" ? "memories" : "projects"}/${current.to.id}`}
+            >
+              {current.to.title}
+            </Link>
+          </div>
+          <p className="connection-reason">{current.reason}</p>
+          <details
+            className="connection-support"
+            open={showEvidence}
+            onToggle={(event) => setShowEvidence(event.currentTarget.open)}
+          >
+            <summary>Supporting notes</summary>
+            <div className="connection-evidence">
+              {(["from", "to"] as const).map((side) => (
+                <section key={side}>
+                  {current.level === "notebook" && (
                     <>
-                      {" "}
-                      {current.direction === "left_to_right"
-                        ? `${current.from.title} depends on ${current.to.title}.`
-                        : current.direction === "right_to_left"
-                          ? `${current.to.title} depends on ${current.from.title}.`
-                          : "The notes describe a shared dependency."}
+                      <h3>{current[side].title}</h3>
+                      <p className="connection-coverage">
+                        {current.coverage[side].examined} of{" "}
+                        {current.coverage[side].total} notes checked
+                      </p>
                     </>
                   )}
-                </p>
-              )}
-            </details>
-            <div className="connection-actions connection-review">
-              {current.level === "note" && (
-                <button
-                  className="text-button"
-                  aria-disabled={busy}
-                  onClick={() => void compare()}
-                >
-                  Compare notes
-                </button>
-              )}
-              <button
-                className="text-button"
-                ref={reviewButton}
-                disabled={busy}
-                onClick={() => void review(!current.dismissed)}
-              >
-                {current.dismissed ? "Undo dismissal" : "Dismiss suggestion"}
-              </button>
-              {current.dismissed && <p role="status">Dismissed.</p>}
-            </div>
-          </>
-        )}
-        {comparison && (
-          <Dialog
-            title="Compare notes"
-            close={() => setComparison(undefined)}
-            panel
-          >
-            <div className="connection-comparison">
-              {comparison.map((note) => (
-                <section key={note.id}>
-                  <h3>{note.content.split("\n")[0].replace(/^#+\s*/, "")}</h3>
-                  <Markdown media={{ noteId: note.id, version: note.version }}>
-                    {note.content}
-                  </Markdown>
+                  {current.evidence
+                    .filter((ref) =>
+                      current.level === "note"
+                        ? ref.id === current[side].id
+                        : ref.projectId === current[side].id,
+                    )
+                    .map((ref) => (
+                      <figure key={`${ref.id}:${ref.start}`}>
+                        <figcaption>
+                          <Link href={`/app/memories/${ref.id}`}>
+                            {ref.title}
+                          </Link>
+                        </figcaption>
+                        <blockquote>{ref.quote}</blockquote>
+                      </figure>
+                    ))}
                 </section>
               ))}
             </div>
-          </Dialog>
-        )}
-      </div>
-    </Dialog>
+            {current.level === "notebook" && (
+              <p className="connection-coverage">
+                Directly filed notes only. Sub-notebooks are checked separately.
+                {current.basis === "dependency" && (
+                  <>
+                    {" "}
+                    {current.direction === "left_to_right"
+                      ? `${current.from.title} depends on ${current.to.title}.`
+                      : current.direction === "right_to_left"
+                        ? `${current.to.title} depends on ${current.from.title}.`
+                        : "The notes describe a shared dependency."}
+                  </>
+                )}
+              </p>
+            )}
+          </details>
+          <div className="connection-actions connection-review">
+            {current.level === "note" && (
+              <button
+                className="text-button"
+                aria-disabled={busy}
+                onClick={() => void compare()}
+              >
+                Compare notes
+              </button>
+            )}
+            <button
+              className="text-button"
+              ref={reviewButton}
+              disabled={busy}
+              onClick={() => void review(!current.dismissed)}
+            >
+              {current.dismissed ? "Undo dismissal" : "Dismiss suggestion"}
+            </button>
+            {current.dismissed && <p role="status">Dismissed.</p>}
+          </div>
+        </>
+      )}
+      {current && comparison && (
+        <Dialog
+          title="Compare notes"
+          close={() => setComparison(undefined)}
+          panel
+        >
+          <div className="connection-comparison">
+            {comparison.map((note) => (
+              <section key={note.id}>
+                <h3>{note.content.split("\n")[0].replace(/^#+\s*/, "")}</h3>
+                <Markdown media={{ noteId: note.id, version: note.version }}>
+                  {note.content}
+                </Markdown>
+              </section>
+            ))}
+          </div>
+        </Dialog>
+      )}
+    </div>
   );
 }

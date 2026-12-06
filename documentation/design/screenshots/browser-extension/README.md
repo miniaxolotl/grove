@@ -1,5 +1,62 @@
 # Browser extension evidence
 
+## Review refinement — 5 December 2026
+
+| Dark results, 390px                                                                                    | Short results, 320px                                                                                                  |
+| ------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| ![Alternatives follow Original directly, with feedback below the results](review-rewrite-dark-390.png) | ![The short viewport retains separate Replace and Copy actions with internal scrolling](review-rewrite-short-320.png) |
+
+Source `e4d0d71`, unsigned product `1.12.2`, installed Chromium `156.0.8078.4`.
+Synthetic HTTP/alternatives; viewports are 390 × 844 and 320 × 480. Chrome ZIP
+SHA-256: `f2e0edc9cc8539e9c038b1f8f898c3e8edde0729d67641bd4253175af9d55d68`.
+Compared with the 4 December captures below, reserved feedback now follows the
+results instead of creating a blank strip above them. State messages no longer
+repeat their adjacent action or routine unchanged-text reassurance. Consent,
+original-wording comparison and explicit Replace/Copy remain.
+
+Actual-controller regressions reproduce and check internal-source-scroll dismissal,
+copy-only deletion focus, and hidden-tab expiry before/after the original deadline
+without another generation. These captures do not add physical-device,
+screen-reader, human usability or live-model qualification. Prior dated evidence
+and its limitations below remain unchanged; the PR owns final-source checks.
+
+## Focused writing reviews — 4 December 2026
+
+| Before, dark                                                                          | After, dark                                                                                         | Rewrite, narrow                                                                                              | Rewrite, dark                                                                                |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| ![Earlier compact correction in the installed extension](focused-before-dark-390.png) | ![Grove-aligned dark correction with context, one fix and flat Options](focused-after-dark-390.png) | ![Readable alternatives with separate Replace and Copy actions in a short viewport](focused-rewrite-320.png) | ![Dark rewrite results with Original available for comparison](focused-rewrite-dark-390.png) |
+
+Baseline `7b08936f40c3ba9930653864582a4eec1685c401`; final popup runtime
+`b37e75c`, qualified with browser-test updates committed through `af3adcc`. Unsigned local product
+`1.12.2`, installed in Playwright Chromium `156.0.8078.4` with synthetic identities,
+HTTP and rewrite results. Chrome ZIP SHA-256:
+`7d2bce07e26a526ec6439be2cfbec06fab536b6137b942963ad24e2faa971cdf`.
+Dark correction captures are matched 390 × 844 views; rewrite views are
+320 × 480 and 390 × 844. Baseline capture generation timed out later in the
+journey; its image is a visual baseline, not a passing test run.
+
+The change aligns popup type, surfaces, actions and focus with Grove; it does not
+add a new checking engine or tool. Detail retains the category filter/scroll on
+return to review. Copy-only fixes leave text/counts unchanged, and deletion explains
+manual removal instead of copying an empty value. Opening/resuming checks locally
+only; explicit checking and rewrite generation retain their separate grants.
+Offscreen source closes anchored results; a short card scrolls internally.
+
+Installed journeys exercise Apply/Undo, placement, exclusions, light/dark,
+forced colours, target-aware names and axe checks. Actual-controller regressions
+also cover uncertainty reconciliation without regeneration, alternate tool labels
+and private known/unknown error feedback.
+
+Native Firefox `150.0` exposed unsupported constructed stylesheet adoption through
+its content-script wrapper. The local-style fallback leaves CSP unchanged; the
+native script then passed temporary install, offline correction/Options/native Undo,
+13 regional spelling choices, enhanced consent/bounded manual paragraph and the
+existing sidebar/capture/search smoke. Firefox ZIP SHA-256:
+`4e07d486cb2ce52d8d0b7d9209fcb375b97c61319a688b4ec9e940925b401cac`.
+This does not qualify Firefox rewrites, branded Chrome/Edge, physical keyboards,
+screen readers, live-host/model quality or store distribution. No human usability
+study, provider call, production mutation or deployment is represented.
+
 ## Enhanced checks — 29 November 2026
 
 Unsigned development packages built from the accompanying enhanced-check source

@@ -1,5 +1,8 @@
 # Website product presentation
 
+The root [design system](../DESIGN.md) owns cross-surface visual guidance and
+scoped tokens; this guide owns public-page behavior, rollout and verification.
+
 The public site explains Grove as an AI notebook for study and thoughtful work:
 notes, readings, short recordings and source-linked Ask answers. Agent context is
 optional. Notebook signup is the primary action. Interactive examples demonstrate

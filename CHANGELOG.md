@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.12.3](https://github.com/miniaxolotl/grove/compare/v1.12.2...v1.12.3) (2026-12-06)
+
+
+### Features
+
+* **notes:** add private passage comments ([#412](https://github.com/miniaxolotl/grove/issues/412)) ([e934443](https://github.com/miniaxolotl/grove/commit/e934443ce17a6d97e3e38c1b78834770622a6365))
+* **speech:** make playback the first action for prepared audio ([#413](https://github.com/miniaxolotl/grove/issues/413)) ([2a7471f](https://github.com/miniaxolotl/grove/commit/2a7471fd0cfa599ac6304270446248cde0b1a657))
+* **workspace:** move linked notes to the toolbar and simplify settings ([#415](https://github.com/miniaxolotl/grove/issues/415)) ([c2e42a8](https://github.com/miniaxolotl/grove/commit/c2e42a8afb5b9ee92196ded7dc9303d97d8f1998))
+* **writing:** streamline Grove suggestion reviews ([#409](https://github.com/miniaxolotl/grove/issues/409)) ([b42e46a](https://github.com/miniaxolotl/grove/commit/b42e46aefbec18a3eeba0a6e4d5c50fc1a0758a8))
+
+
+### Bug Fixes
+
+* **release:** guard migration locks and rollback retries ([#408](https://github.com/miniaxolotl/grove/issues/408)) ([3d71f0b](https://github.com/miniaxolotl/grove/commit/3d71f0b530fe2c01960a3953b25a88e871ea3d1e))
+
 ## [1.12.2](https://github.com/miniaxolotl/grove/compare/v1.12.1...v1.12.2) (2026-12-05)
 
 

@@ -3,6 +3,16 @@
 Reviewed captures use the isolated dashboard fixture, production CSS and synthetic
 notes/notebooks. They contain no production account data.
 
+## Note toolbar
+
+Chromium dashboard fixture, production website CSS at `f64a9cc`, synthetic
+notes. The [full-page editor](note-toolbar-page.webp) and [note drawer](note-toolbar-drawer.webp)
+(both 1440 × 900) show **Linked notes** in the note header, separate from
+formatting. The [390 × 844 drawer](note-toolbar-phone.webp) shows the same
+action beside **Device** while reading. The [320 × 900 connection view](linked-detail-phone.webp) shows
+the Back and Close controls with supporting excerpts expanded. The fixture
+checks keyboard focus, comparison and returning to the editor.
+
 ## List / Graph switch
 
 Captured in Chromium from the List / Graph change based on `c8de2701`, using

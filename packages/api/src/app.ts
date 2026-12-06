@@ -1347,6 +1347,27 @@ export function createApp(deps: AppDependencies) {
       .finally(c.get("finish"));
     return c.body(Readable.toWeb(stream) as ReadableStream, range ? 206 : 200);
   };
+  app.get("/v1/memories/:memoryId/recording-lengths", async (c) => {
+    const version = z.coerce
+      .number()
+      .int()
+      .positive()
+      .optional()
+      .parse(c.req.query("version"));
+    const items = await attachments.listForNote(
+      c.get("principal"),
+      uuidSchema.parse(c.req.param("memoryId")),
+      version,
+    );
+    return c.json({
+      success: true,
+      data: Object.fromEntries(
+        items
+          .filter((item) => item.durationMs != null)
+          .map((item) => [item.id, item.durationMs]),
+      ),
+    });
+  });
   app.get("/v1/memories/:memoryId/media/:id", async (c) => {
     const memoryId = uuidSchema.parse(c.req.param("memoryId")),
       id = uuidSchema.parse(c.req.param("id"));
@@ -1965,6 +1986,39 @@ export function createApp(deps: AppDependencies) {
       ),
     }),
   );
+  app.get("/v1/memories/:id/comments", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json({
+      success: true,
+      data: await service.comments(
+        c.get("principal"),
+        uuidSchema.parse(c.req.param("id")),
+      ),
+    });
+  });
+  app.get("/v1/memories/:id/comments/:thread", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json({
+      success: true,
+      data: await service.commentMessages(
+        c.get("principal"),
+        uuidSchema.parse(c.req.param("id")),
+        uuidSchema.parse(c.req.param("thread")),
+        c.req.query(),
+      ),
+    });
+  });
+  app.post("/v1/memories/:id/comments", async (c) => {
+    c.header("Cache-Control", "private, no-store");
+    return c.json({
+      success: true,
+      data: await service.changeComment(
+        c.get("principal"),
+        uuidSchema.parse(c.req.param("id")),
+        await c.req.json(),
+      ),
+    });
+  });
   app.get("/v1/linked-sections/note/:id/:heading?", async (c) => {
     c.header("Cache-Control", "private, no-store");
     return c.json({
