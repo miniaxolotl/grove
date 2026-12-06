@@ -127,6 +127,38 @@ test("writing settings keep language words and opt-outs across tabs", async ({
   await other.close();
 });
 
+test("long dictionary entries leave their actions inside the settings pane", async ({
+  page,
+}, info) => {
+  const base = `http://127.0.0.1:${process.env.DASHBOARD_TEST_PORT || 3101}`;
+  await fixture(page);
+  await page.route("**/api/grove/admin", (route) =>
+    route.fulfill({ json: { success: true, data: { role: "member" } } }),
+  );
+  await page.goto(`${base}/app/settings`);
+  await page.getByText("Personal dictionary", { exact: true }).click();
+  const word = "Interdisciplinary".repeat(3);
+  await page
+    .getByRole("textbox", { name: "Add a word to the dictionary" })
+    .fill(word);
+  await page.getByRole("button", { name: "Add word", exact: true }).click();
+  const row = page.locator(".grove-writing-words li").first();
+  await expect(row).toBeVisible();
+  for (const width of [1440, 748, 390, 320]) {
+    await page.setViewportSize({ width, height: 850 });
+    await row.scrollIntoViewIfNeeded();
+    const fits = await row.evaluate(
+      (element) =>
+        element.querySelector("button")!.getBoundingClientRect().right <=
+        element.closest(".settings-page")!.getBoundingClientRect().right,
+    );
+    expect(fits, `Remove fits at ${width}px`).toBe(true);
+  }
+  await page
+    .locator(".writing-secondary")
+    .screenshot({ path: info.outputPath("dictionary-320.png") });
+});
+
 test("blocked persistence retains the selected language in this tab and says so", async ({
   page,
 }) => {

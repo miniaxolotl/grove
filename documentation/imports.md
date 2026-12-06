@@ -111,9 +111,9 @@ Two save paths stay distinct:
   original-storage write. Review destinations, edits and sharing, then confirm.
 - Ask “Create study notes/a notebook from these documents” for an AI-generated
   preview, not a complete transcription. Existing Manage notes, Apply and Undo
-  protections remain. Supporting document bindings commit with new notes. The
-  note's **Private document sources** disclosure can download originals even after
-  removal of the chat; public links never grant original access.
+  protections remain. Supporting document bindings commit with new notes and survive
+  removal of the chat. Original downloads require private authorization; public
+  links never grant original access.
 
 Ready, readable, unconfirmed direct imports also offer **Ask about these documents**.
 This copies the staged original bytes server-side into an independent chat and

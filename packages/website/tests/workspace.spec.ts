@@ -2192,13 +2192,16 @@ test("one wide note workspace preserves editor history, toggles with shortcuts a
     .click();
   const drawer = page.getByRole("dialog", { name: "Note", exact: true });
   expect((await drawer.boundingBox())!.width).toBeGreaterThan(900);
-  await expect(drawer.locator(".linked-notes")).not.toHaveAttribute("open", "");
+  await expect(page.getByRole("dialog", { name: "Linked notes" })).toHaveCount(
+    0,
+  );
+  await expect(drawer.getByText("Private document sources")).toHaveCount(0);
   await expect(drawer.getByText("Agent details", { exact: true })).toBeHidden();
-  await drawer.locator(".linked-notes summary").click();
+  await drawer.getByRole("button", { name: "Linked notes" }).click();
   await expect(
-    drawer.getByRole("button", { name: "Related notes: Launch checklist" }),
+    page.getByRole("button", { name: "Related notes: Launch checklist" }),
   ).toBeVisible();
-  await drawer.locator(".linked-notes summary").click();
+  await page.keyboard.press("Escape");
   await page.keyboard.press("Control+e");
   const editor = drawer.getByRole("textbox", {
     name: "What should stay with you?",
@@ -2933,7 +2936,9 @@ test("connection evidence compares current notes, preserves the editor, and supp
   ]);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${base}/app/memories/${note.id}`);
-  await page.locator(".linked-notes summary").click();
+  await page.getByRole("button", { name: "Write", exact: true }).click();
+  await page.screenshot({ path: info.outputPath("linked-toolbar-page.png") });
+  await page.getByRole("button", { name: "Linked notes" }).click();
   await expect(page.locator(".connection-row")).toContainText("May conflict");
   await page.screenshot({
     path: info.outputPath("relationship-list-desktop.png"),
@@ -2947,7 +2952,7 @@ test("connection evidence compares current notes, preserves the editor, and supp
   );
   await trigger.click();
   const inspector = page.getByRole("dialog", {
-    name: "Related notes",
+    name: "Linked notes",
     exact: true,
   });
   await expect(inspector.locator("blockquote").first()).toBeHidden();
@@ -2999,8 +3004,12 @@ test("connection evidence compares current notes, preserves the editor, and supp
         .analyze()
     ).violations,
   ).toEqual([]);
-  await page.keyboard.press("Escape");
+  await inspector.getByRole("button", { name: "Back to linked notes" }).click();
   await expect(trigger).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(
+    page.getByRole("button", { name: "Linked notes" }),
+  ).toBeFocused();
   expect(
     state.calls.filter((c) => c.path === "/memories" && c.body),
   ).toHaveLength(0);
@@ -3196,7 +3205,7 @@ test("connections recover from failed processing, paginate, and reject stale rev
     await route.fallback();
   });
   await page.goto(`${base}/app/memories/${note.id}`);
-  await page.locator(".linked-notes summary").click();
+  await page.getByRole("button", { name: "Linked notes" }).click();
   await expect(page.locator(".connection-panel")).toContainText(
     "couldn’t be checked",
   );
@@ -3215,7 +3224,7 @@ test("connections recover from failed processing, paginate, and reject stale rev
     .first()
     .click();
   const inspector = page.getByRole("dialog", {
-    name: "Related notes",
+    name: "Linked notes",
     exact: true,
   });
   await expect(inspector.locator("blockquote")).toHaveCount(2);
@@ -5260,10 +5269,16 @@ for (const width of [1440, 390, 320]) {
           history.getByRole("button", { name: "Close dialog", exact: true }),
         ).toBeInViewport();
         await history
-          .getByRole("button", { name: "Clear search", exact: true })
+          .getByRole("button", {
+            name: "Clear conversation search",
+            exact: true,
+          })
           .scrollIntoViewIfNeeded();
         await expect(
-          history.getByRole("button", { name: "Clear search", exact: true }),
+          history.getByRole("button", {
+            name: "Clear conversation search",
+            exact: true,
+          }),
         ).toBeInViewport();
       }
       expect(

@@ -1,7 +1,9 @@
 # Note and notebook connections
 
-Open **Linked notes** and select a connection, or use **List / Graph** in Notes
-or an open notebook and select an edge. Compact rows show the other note,
+Open **Linked notes** in a saved note’s toolbar and select a connection. Use
+**Back to linked notes** to return to the list, or close the panel to resume
+reading or editing. You can also use **List / Graph** in Notes or an open
+notebook and select an edge. Compact rows show the other note,
 category and a short reason; notebook lists use the same layout. Endpoint lists
 start with five results and offer **More connections**. See the
 [view switch previews](design/screenshots/note-relationships/README.md#list--graph-switch).
