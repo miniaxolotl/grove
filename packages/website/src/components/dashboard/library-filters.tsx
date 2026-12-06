@@ -11,7 +11,7 @@ import {
   type SetStateAction,
   type RefObject,
 } from "react";
-import { SlidersHorizontal, X } from "lucide-react";
+import { Check, SlidersHorizontal, X } from "lucide-react";
 import type { Memory, MemoryList } from "@lib/shared/contracts";
 import type { Project } from "@/lib/dashboard-api";
 import { SearchField } from "./ui/search-field";
@@ -303,63 +303,58 @@ export function LibraryFilterBar({
             onValueChange={(kind) => update({ kind: kind as Memory["kind"] })}
             options={kindOptions}
           />
-          <details className="library-extra-filters">
-            <summary>More filters</summary>
-            <div className="library-extra-fields">
-              <Select
-                label="Keep for"
-                value={value.lifetime}
-                onValueChange={(lifetime) => update({ lifetime })}
-                options={[
-                  { value: "", label: "Any duration" },
-                  { value: "permanent", label: "Until I remove it" },
-                  { value: "ephemeral", label: "A limited time" },
-                ]}
-              />
-              <Select
-                label="Source"
-                value={value.sourceAgent}
-                onValueChange={(sourceAgent) => update({ sourceAgent })}
-                options={sources.map(([value, label]) => ({ value, label }))}
-              />
-              <Select
-                label="Last updated"
-                value={value.period}
-                onValueChange={(period) =>
-                  update({
-                    period,
-                    updatedAfter: period
-                      ? new Date(
-                          Date.now() - Number(period) * 86400000,
-                        ).toISOString()
-                      : "",
-                  })
-                }
-                options={[
-                  { value: "", label: "Any time" },
-                  ...[7, 30, 90].map((days) => ({
-                    value: String(days),
-                    label: `Last ${days} days`,
-                  })),
-                ]}
-              />
-              <label>
-                Topic tag
-                <input
-                  value={tag}
-                  onChange={(e) => setTag(e.target.value)}
-                  maxLength={40}
-                  placeholder="Choose or enter a topic"
-                  list={`${id}-topics`}
-                />
-                <datalist id={`${id}-topics`}>
-                  {suggestions.map((topic) => (
-                    <option key={topic} value={topic} />
-                  ))}
-                </datalist>
-              </label>
-            </div>
-          </details>
+          <Select
+            label="Keep for"
+            value={value.lifetime}
+            onValueChange={(lifetime) => update({ lifetime })}
+            options={[
+              { value: "", label: "Any duration" },
+              { value: "permanent", label: "Until I remove it" },
+              { value: "ephemeral", label: "A limited time" },
+            ]}
+          />
+          <Select
+            label="Source"
+            value={value.sourceAgent}
+            onValueChange={(sourceAgent) => update({ sourceAgent })}
+            options={sources.map(([value, label]) => ({ value, label }))}
+          />
+          <Select
+            label="Last updated"
+            value={value.period}
+            onValueChange={(period) =>
+              update({
+                period,
+                updatedAfter: period
+                  ? new Date(
+                      Date.now() - Number(period) * 86400000,
+                    ).toISOString()
+                  : "",
+              })
+            }
+            options={[
+              { value: "", label: "Any time" },
+              ...[7, 30, 90].map((days) => ({
+                value: String(days),
+                label: `Last ${days} days`,
+              })),
+            ]}
+          />
+          <label className="library-topic-field">
+            Topic tag
+            <input
+              value={tag}
+              onChange={(e) => setTag(e.target.value)}
+              maxLength={40}
+              placeholder="Choose or enter a topic"
+              list={`${id}-topics`}
+            />
+            <datalist id={`${id}-topics`}>
+              {suggestions.map((topic) => (
+                <option key={topic} value={topic} />
+              ))}
+            </datalist>
+          </label>
           {archive && (
             <Select
               label="Archive status"
@@ -477,7 +472,7 @@ export function LibraryFilterBar({
               close();
             }}
           >
-            Done
+            <Check size={16} aria-hidden="true" /> Done
           </button>
         </div>
       </div>

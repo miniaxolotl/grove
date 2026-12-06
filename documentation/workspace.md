@@ -72,7 +72,7 @@ owns connection commands and approval.
   kind, topic, source, date, lifetime and sorting. They apply to the entire matching
   library, not just loaded rows. Queries remain in POST bodies. See
   [search](search.md) for relevance, typo/prefix matching and partial evidence.
-  Open **More filters** to filter by source, date, lifetime or topic. Press Enter
+  All applicable fields are available when **Filters** opens. Press Enter
   in the topic field or choose **Done** to apply it. Active-filter removal names
   include the selected value. **Grove web app** identifies the original source;
   editing an imported or agent-created note on the web preserves its source.

@@ -911,7 +911,6 @@ for (const width of [1440, 390, 320]) {
         name: "Source",
         exact: true,
       });
-      await panel.getByText("More filters", { exact: true }).click();
       await source.click();
       await expect(page.getByRole("listbox")).toBeVisible();
       await page.keyboard.press("Escape");
@@ -3984,7 +3983,6 @@ test("search debounces automatically and source, date, and lifetime refine all r
   ).toHaveLength(count);
   await expect(page.locator(".memory-open")).toHaveCount(1);
   await page.getByRole("button", { name: /^Filters/ }).click();
-  await page.getByText("More filters", { exact: true }).click();
   await chooseOption(
     page.getByRole("combobox", { name: "Source", exact: true }),
     "website",
@@ -7315,7 +7313,6 @@ test("combined project, kind, topic and query filters stay in POST bodies and cl
     page.getByRole("combobox", { name: "Note type" }),
     "handoff",
   );
-  await page.getByText("More filters", { exact: true }).click();
   await page.getByLabel("Topic tag").fill("frontend");
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await page
@@ -8173,7 +8170,6 @@ test("shared dropdowns support keyboard selection, typeahead, modal dismissal an
   await page.goto(`${base}/app`);
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   const source = page.getByRole("combobox", { name: "Source", exact: true });
-  await page.getByText("More filters", { exact: true }).click();
   await source.focus();
   await source.press("Enter");
   await page.keyboard.press("End");

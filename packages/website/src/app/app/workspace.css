@@ -1726,23 +1726,9 @@ html:has(.grove-app) {
 .library-filter-popover .filter-chips {
   margin-top: 16px;
 }
-.library-extra-filters {
+.library-topic-field {
   grid-column: 1 / -1;
-}
-.library-extra-filters summary {
-  width: fit-content;
-  align-content: center;
-  min-height: var(--icon-control-size);
-  cursor: pointer;
-}
-.library-extra-fields {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr));
-  gap: 12px;
-  padding-top: 8px;
-}
-.library-extra-fields > label {
-  grid-column: 1 / -1;
+  min-width: 0;
 }
 .library-filter-footer {
   position: sticky;
