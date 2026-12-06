@@ -18,6 +18,7 @@ import {
   type NoteConnection,
 } from "@lib/shared/relationships";
 import { errorMessage } from "@/lib/dashboard-api";
+import { withoutRepeatedTitle } from "@/lib/shared-note-document";
 import { useWorkspaceCache, useWorkspaceApi } from "./workspace-cache";
 import { Dialog, useDialogBusy } from "./dialog";
 import { IconButton } from "./ui/button";
@@ -404,14 +405,21 @@ function ConnectionDetails({ connection }: { connection: NoteConnection }) {
   }
   const comparedNotes = current && comparison && (
     <section className="connection-comparison" aria-label="Note comparison">
-      {comparison.notes.map((note) => (
-        <section key={note.id}>
-          <h3>{note.content.split("\n")[0].replace(/^#+\s*/, "")}</h3>
-          <Markdown media={{ noteId: note.id, version: note.version }}>
-            {note.content}
-          </Markdown>
-        </section>
-      ))}
+      {comparison.notes.map((note) => {
+        const title =
+          note.id === current.from.id ? current.from.title : current.to.title;
+        return (
+          <section key={note.id}>
+            <h3>{title}</h3>
+            <Markdown
+              headings={[]}
+              media={{ noteId: note.id, version: note.version }}
+            >
+              {withoutRepeatedTitle(note.content, title)}
+            </Markdown>
+          </section>
+        );
+      })}
     </section>
   );
   return (
