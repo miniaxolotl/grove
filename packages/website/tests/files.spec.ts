@@ -623,7 +623,8 @@ test("file filters, notebook picker and sorting reset pagination without losing 
   await expect.poll(() => last.query).toBe("Watering");
   await page
     .getByRole("button", { name: "Clear filters", exact: true })
-    .click();
+    .press("Enter");
+  await expect(page.getByRole("button", { name: /^Filters/ })).toBeFocused();
   await expect.poll(() => last.kind).toBeUndefined();
   expect(last.query).toBe("Watering");
   expect(last.memoryId).toBe(id);
@@ -637,13 +638,18 @@ test("file filters, notebook picker and sorting reset pagination without losing 
   await page.getByRole("button", { name: /^Filters/ }).click();
   await expect(picker).toBeHidden();
   await expect(
+    page.getByRole("status").filter({ hasText: "Page 1" }),
+  ).toHaveText("Page 1 · 1 upload shown");
+  await page.screenshot({
+    path: info.outputPath("notebook-files-filters.png"),
+  });
+  await expect(
     page.getByLabel("Show files").locator('option[value="unfiled"]'),
   ).toHaveJSProperty("disabled", true);
   await page.getByLabel("File type", { exact: true }).selectOption("image");
   await expect.poll(() => last.kind).toBe("image");
-  await page
-    .getByRole("button", { name: "Clear filters", exact: true })
-    .click();
+  await page.getByRole("button", { name: /Clear file type/ }).press("Enter");
+  await expect(page.getByRole("button", { name: /^Filters/ })).toBeFocused();
   await expect.poll(() => last.kind).toBeUndefined();
   expect(last.projectId).toBe(projectId);
   // Client-side navigation keeps the workspace mounted, including its saved views.

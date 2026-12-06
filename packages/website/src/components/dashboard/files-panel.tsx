@@ -304,6 +304,7 @@ function FilesView({ initial }: { initial: FileSearch }) {
   const [filters, setFilters] = useWorkspaceView(`${viewKey}:filters`, initial);
   const notebooks = useNotebooks();
   const searchInput = useRef<HTMLInputElement>(null);
+  const filtersButton = useRef<HTMLButtonElement>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const change = (patch: Partial<FileSearch>) => {
     setCursors([undefined]);
@@ -314,12 +315,9 @@ function FilesView({ initial }: { initial: FileSearch }) {
     change({ query: "" });
     searchInput.current?.focus();
   };
-  const clear = () => {
-    change({
-      kind: undefined,
-      view: "all",
-      projectId: initial.projectId,
-    });
+  const clearFilters = (patch: Partial<FileSearch>) => {
+    change(patch);
+    filtersButton.current?.focus();
   };
   const activeCount =
     Number(!!filters.kind) +
@@ -344,15 +342,15 @@ function FilesView({ initial }: { initial: FileSearch }) {
   });
   const scoped =
     filters.memoryId || filters.projectId || filters.conversationId;
-  const notebookName =
-    notebooks.projects.find((p) => p.id === filters.projectId)?.name ??
-    "Selected notebook";
+  const notebookName = notebooks.projects.find(
+    (p) => p.id === filters.projectId,
+  )?.name;
   const listHeading = filters.memoryId
     ? "Files in this note"
     : filters.conversationId
       ? "Files in this chat"
       : filters.projectId
-        ? `Files in ${notebookName}`
+        ? `Files in ${notebookName ?? "this notebook"}`
         : "Uploaded files";
   const emptyMessage = filters.query
     ? "No files match your search."
@@ -468,6 +466,7 @@ function FilesView({ initial }: { initial: FileSearch }) {
           <div className="files-toolbar">
             <button
               type="button"
+              ref={filtersButton}
               className="files-filter-toggle"
               aria-expanded={filtersOpen}
               aria-controls="files-filter-options"
@@ -551,7 +550,7 @@ function FilesView({ initial }: { initial: FileSearch }) {
                   { value: "", label: "All notebooks" },
                   ...(filters.projectId &&
                   !notebooks.projects.some((p) => p.id === filters.projectId)
-                    ? [{ value: filters.projectId, label: notebookName }]
+                    ? [{ value: filters.projectId, label: "Selected notebook" }]
                     : []),
                 ]}
                 value={filters.projectId ?? ""}
@@ -564,12 +563,9 @@ function FilesView({ initial }: { initial: FileSearch }) {
               />
             </div>
           )}
-          {notebooks.error ? (
+          {!initial.projectId && notebooks.error ? (
             <div className="files-filter-error">
-              <p>
-                Notebook filters are unavailable. Your file list is still
-                available.
-              </p>
+              <p>Couldn’t load notebooks.</p>
               <button
                 type="button"
                 className="text-button"
@@ -593,14 +589,20 @@ function FilesView({ initial }: { initial: FileSearch }) {
               </button>
             ) : null}
             {filters.kind ? (
-              <button type="button" onClick={() => change({ kind: undefined })}>
+              <button
+                type="button"
+                onClick={() => clearFilters({ kind: undefined })}
+              >
                 {typeLabels[filters.kind]}
                 <X size={13} />
                 <span className="sr-only">Clear file type</span>
               </button>
             ) : null}
             {filters.view !== "all" ? (
-              <button type="button" onClick={() => change({ view: "all" })}>
+              <button
+                type="button"
+                onClick={() => clearFilters({ view: "all" })}
+              >
                 {viewLabels[filters.view]}
                 <X size={13} />
                 <span className="sr-only">Clear file view</span>
@@ -609,15 +611,25 @@ function FilesView({ initial }: { initial: FileSearch }) {
             {filters.projectId && filters.projectId !== initial.projectId ? (
               <button
                 type="button"
-                onClick={() => change({ projectId: initial.projectId })}
+                onClick={() => clearFilters({ projectId: initial.projectId })}
               >
-                <span>{notebookName}</span>
+                <span>{notebookName ?? "Selected notebook"}</span>
                 <X size={13} />
                 <span className="sr-only">Clear notebook filter</span>
               </button>
             ) : null}
             {activeCount > 0 && (
-              <button type="button" className="text-button" onClick={clear}>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() =>
+                  clearFilters({
+                    kind: undefined,
+                    view: "all",
+                    projectId: initial.projectId,
+                  })
+                }
+              >
                 Clear filters
               </button>
             )}
@@ -642,7 +654,7 @@ function FilesView({ initial }: { initial: FileSearch }) {
           <>
             <p className="files-page-status" role="status">
               {files.data.items.length
-                ? `Page ${cursors.length} · ${files.data.items.length} uploads shown`
+                ? `Page ${cursors.length} · ${files.data.items.length} ${files.data.items.length === 1 ? "upload" : "uploads"} shown`
                 : emptyMessage}
             </p>
             {files.data.items.length ? (
@@ -651,24 +663,20 @@ function FilesView({ initial }: { initial: FileSearch }) {
                   <FileRow key={`${file.source}:${file.id}`} file={file} />
                 ))}
               </ul>
-            ) : (
+            ) : !filters.query && !activeCount && !scoped ? (
               <div className="files-empty">
-                {!filters.query && !activeCount && !scoped && (
-                  <>
-                    <p>
-                      Upload a document in Ask Grove or Import notes, or add an
-                      image or recording to a note.
-                    </p>
-                    <Link className="text-button" href="/app/ask">
-                      Open Ask Grove
-                    </Link>
-                    <Link className="text-button" href="/app/settings/data">
-                      Import notes
-                    </Link>
-                  </>
-                )}
+                <p>
+                  Upload a document in Ask Grove or Import notes, or add an
+                  image or recording to a note.
+                </p>
+                <Link className="text-button" href="/app/ask">
+                  Open Ask Grove
+                </Link>
+                <Link className="text-button" href="/app/settings/data">
+                  Import notes
+                </Link>
               </div>
-            )}
+            ) : null}
             {(cursors.length > 1 || files.data.nextCursor) && (
               <div className="files-paging">
                 <button
