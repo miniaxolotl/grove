@@ -1324,11 +1324,8 @@
 .connection-comparison section {
   min-width: 0;
 }
-.connection-review > .connection-comparison {
-  flex-basis: 100%;
-  color: var(--color-forest);
+.connection-inspector > .connection-comparison {
   padding-block: 12px;
-  overflow-wrap: anywhere;
 }
 @media (max-width: 767px) {
   .app-dialog:has(.linked-notes-heading) {

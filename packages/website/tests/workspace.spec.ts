@@ -3005,10 +3005,17 @@ test("connection evidence compares current notes, preserves the editor, and supp
   await inspector.getByRole("button", { name: "Compare notes" }).click();
   const inline = inspector.getByRole("region", { name: "Note comparison" });
   await expect(inline).toContainText("November 2");
+  const dismiss = inspector.getByRole("button", { name: "Dismiss suggestion" });
+  expect((await dismiss.boundingBox())!.y).toBeLessThan(
+    (await inline.boundingBox())!.y,
+  );
   await expect(
     inline.getByRole("heading", { name: "Launch checklist" }),
   ).toHaveCount(1);
   await expect(page.locator("dialog[open]")).toHaveCount(1);
+  await page.screenshot({
+    path: info.outputPath("comparison-actions-phone.png"),
+  });
   await inspector.getByRole("button", { name: "Hide comparison" }).click();
   await expect(inline).toHaveCount(0);
   expect(

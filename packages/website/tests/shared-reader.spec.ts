@@ -280,7 +280,7 @@ test("landscape notebook navigation reveals the note and Back restores contents"
 test("shared search keeps the field in place as touch results arrive", async ({
   browser,
   baseURL,
-}) => {
+}, info) => {
   const context = await browser.newContext({
     baseURL,
     isMobile: true,
@@ -300,6 +300,39 @@ test("shared search keeps the field in place as touch results arrive", async ({
     const result = dialog.getByRole("option", { name: /Another shared note/ });
     await expect(result).toBeInViewport({ ratio: 1 });
     expect((await field.boundingBox())!.y).toBeCloseTo(top, 0);
+    await page.route("**/read", async (route) => {
+      if (route.request().postDataJSON().kind !== "search")
+        return route.continue();
+      await route.fulfill({
+        json: {
+          folder: null,
+          previous: null,
+          next: null,
+          nextCursor: null,
+          results: Array.from({ length: 20 }, (_, index) => ({
+            id:
+              index === 19
+                ? two
+                : `00000000-0000-4000-a000-${String(index + 100).padStart(12, "0")}`,
+            title:
+              index === 19
+                ? "Another shared note"
+                : `Reading note ${index + 1}`,
+            updatedAt: "2026-10-21T12:00:00.000Z",
+            notebookName: "Reading list",
+          })),
+        },
+      });
+    });
+    await field.fill("note");
+    await expect(dialog.getByRole("option")).toHaveCount(20);
+    for (let index = 1; index < 20; index++) await field.press("ArrowDown");
+    await expect(result).toHaveAttribute("aria-selected", "true");
+    await expect(result).toBeInViewport({ ratio: 1 });
+    await expect(field).toBeFocused();
+    await page.screenshot({
+      path: info.outputPath("reader-active-result-phone.png"),
+    });
     await result.tap();
     await expect(page.locator("article h1")).toHaveText("Another shared note");
   } finally {

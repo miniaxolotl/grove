@@ -34,7 +34,7 @@ look up missing directors, brands or ingredients or fill them from model knowled
 Ingredient roles, negation, uncertainty and explicit supersession matter.
 
 On phones, **Linked notes** opens a bottom panel. **Compare notes** expands
-the two read-only notes in place on narrow screens.
+the two read-only notes below the review actions on narrow screens.
 **Hide comparison** returns to the connection, and **Back to linked notes**
 returns to the list. On wide screens, comparison opens in its own panel over
 the retained editor.

@@ -111,7 +111,8 @@ outline or section action.
 When notebook contents sits above the article, choosing a note collapses
 contents so the new title is visible. Browser Back restores the previous list
 and scroll position. On compact touch screens, **Find a note** opens at the
-search field and grows with the results.
+search field and grows with the results. Arrow keys keep the selected result
+in view while focus stays in the search field.
 
 Grove's normal shortcuts apply: **Ctrl/Cmd+K** finds a note,
 **Ctrl/Cmd+Shift+P** opens Commands, **Ctrl/Cmd+Alt+O** opens the outline and

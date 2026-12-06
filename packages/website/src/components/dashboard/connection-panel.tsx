@@ -517,21 +517,18 @@ function ConnectionDetails({ connection }: { connection: NoteConnection }) {
           </details>
           <div className="connection-actions connection-review">
             {current.level === "note" && (
-              <>
-                <button
-                  className="text-button"
-                  aria-disabled={busy}
-                  aria-expanded={!!comparison}
-                  onClick={() => {
-                    if (busy) return;
-                    if (comparison?.inline) setComparison(undefined);
-                    else void compare();
-                  }}
-                >
-                  {comparison?.inline ? "Hide comparison" : "Compare notes"}
-                </button>
-                {comparison?.inline && comparedNotes}
-              </>
+              <button
+                className="text-button"
+                aria-disabled={busy}
+                aria-expanded={!!comparison}
+                onClick={() => {
+                  if (busy) return;
+                  if (comparison?.inline) setComparison(undefined);
+                  else void compare();
+                }}
+              >
+                {comparison?.inline ? "Hide comparison" : "Compare notes"}
+              </button>
             )}
             <button
               className="text-button"
@@ -543,6 +540,7 @@ function ConnectionDetails({ connection }: { connection: NoteConnection }) {
             </button>
             {current.dismissed && <p role="status">Dismissed.</p>}
           </div>
+          {comparison?.inline && comparedNotes}
         </>
       )}
       {comparedNotes && !comparison?.inline && (
