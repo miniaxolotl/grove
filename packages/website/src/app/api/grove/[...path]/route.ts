@@ -98,6 +98,9 @@ async function forward(
     /^(?:memories\/[0-9a-f-]+\/speech|speech\/[0-9a-f-]+(?:\/cancel)?)$/.test(
       path,
     );
+  const recordingLengths =
+    request.method === "GET" &&
+    /^memories\/[0-9a-f-]+\/recording-lengths$/.test(path);
   if (
     !media &&
     !importFile &&
@@ -113,6 +116,7 @@ async function forward(
     !linkPreview &&
     !commentRoute &&
     !speech &&
+    !recordingLengths &&
     !allowed.test(path) &&
     !(
       ["GET", "POST"].includes(request.method) &&
@@ -175,7 +179,10 @@ async function forward(
       for (const key of ["status", "limit", "cursor"])
         if (request.nextUrl.searchParams.has(key))
           target.searchParams.set(key, request.nextUrl.searchParams.get(key)!);
-    if (media && request.nextUrl.searchParams.has("version"))
+    if (
+      (media || recordingLengths) &&
+      request.nextUrl.searchParams.has("version")
+    )
       target.searchParams.set(
         "version",
         request.nextUrl.searchParams.get("version")!,

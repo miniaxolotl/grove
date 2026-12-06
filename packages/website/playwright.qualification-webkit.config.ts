@@ -31,6 +31,7 @@ export default defineConfig({
     fixtureServers.dashboard,
   ],
   projects: [
+    { name: "speech", testMatch: "speech-player.spec.ts" },
     {
       name: "dependency-sanitizer",
       testMatch: "dependency-sanitizer.spec.ts",
@@ -52,6 +53,7 @@ export default defineConfig({
       name: "dashboard",
       testIgnore: [
         "**/unit/**",
+        "**/speech-player.spec.ts",
         "**/workspace.spec.ts",
         "**/connect.spec.ts",
         "**/hosted-chat.spec.ts",

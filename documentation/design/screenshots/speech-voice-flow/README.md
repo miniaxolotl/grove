@@ -1,4 +1,26 @@
-# On-demand voice selection
+# Read-aloud player and voice selection
+
+## Full-width playback and transcript review
+
+Captured on 5 December 2026 from the player changes through `bd73141`, using
+the dashboard fixture with compiled Next.js CSS. The note, speech receipts and
+21-second pre-play length are synthetic. Play and Replay use the bundled Willow
+MP3 to exercise real browser playback, not a live synthesis service.
+
+| Chromium · 1440px                                                               | iPhone/WebKit · 320px                                                       |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| ![Full-width timeline with time, speed and voice controls](full-width-1440.png) | ![Narrow player with the timeline above the controls](touch-player-320.png) |
+
+| Speed menu · 320px                                          | Transcription in progress · Chromium                                                       |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| ![Speed menu showing 1.5× selected](playback-speed-320.png) | ![Original audio above a queued transcription and an editable draft](transcript-draft.png) |
+
+`packages/website/tests/speech-player.spec.ts` checks shared speed, replay,
+read-only restoration, and replacement Undo. The player cases run at 1440, 390
+and 320 CSS pixels. WebKit uses an emulated iPhone; these checks do not establish
+physical-device behavior or voice quality.
+
+## October 2026: on-demand voice selection
 
 Captured and visually reviewed on 24 October 2026 from source `1506a85`, using
 production CSS build `rIyJK3KJf2fQ6BtlkOapi`. The actual dashboard components run
