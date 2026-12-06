@@ -2,10 +2,13 @@
 
 ## Shared discussions — 6 December 2026
 
-Chromium, reader `145520c`, Next build `YoWuUglyE3lk96apNxH9z`. Both captures use
+Chromium, source `32165ad`, Next build `AQXDLF8r5h8Cu2Pd3BUGR`. Both captures use
 the same synthetic note. The desktop reader opened a marked passage. The phone
 reader retried a reply after a lost response: the confirmed reply appears once
 and the unsent follow-up remains in the composer.
+The conversation scrolls between the header and the posting action. The
+browser test also checks the full button bounds at 320×440 and wrapping for a
+4,000-character message without spaces.
 
 | Passage discussion (1440×900)                                        | Reply recovery (390×700)                                          |
 | -------------------------------------------------------------------- | ----------------------------------------------------------------- |

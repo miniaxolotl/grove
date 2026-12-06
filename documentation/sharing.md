@@ -25,6 +25,9 @@ An independent notebook link can therefore show comments started from a direct
 note link, and vice versa. Replacing or revoking a link ends access through its
 old URL; a new discussion-enabled link to the same note sees the retained
 conversation. Disabling comments on a link does not delete messages.
+If a link changes to **Read only** while the panel is open, the reader rechecks
+the note and closes its comments. If the link itself is revoked, the note is
+unavailable.
 
 Authors can edit or remove their own messages using a posting-enabled link.
 Removing a message leaves its replies in place. Owners can remove messages,
