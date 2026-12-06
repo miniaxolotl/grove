@@ -120,7 +120,8 @@ export function PublicReader({
     () => sharedNoteDocument(data.note?.content ?? "", data.note?.title ?? ""),
     [data.note?.content, data.note?.title],
   );
-  const headings = noteDocument.targets;
+  const headings = noteDocument.headings;
+  const showOutline = headings.length > 0 && !pending && !failure;
   const visibleHeadings = useMemo(() => {
     const hasSections = headings.some((item) => !item.point);
     return filterOutline(
@@ -287,7 +288,11 @@ export function PublicReader({
       setCopyStatus("");
       setManualLink("");
       setOutlineQuery("");
-      if (notebookPanel.current && matchMedia("(max-width: 800px)").matches)
+      if (
+        !history &&
+        notebookPanel.current &&
+        !matchMedia("(min-width: 1100px)").matches
+      )
         notebookPanel.current.open = false;
       requestAnimationFrame(() => {
         // A newer outline/section action owns focus and scroll, even if this
@@ -461,9 +466,11 @@ export function PublicReader({
     focusSequence.current++;
     if (outlinePanel.current) {
       outlinePanel.current.open = true;
-      outlinePanel.current
-        .querySelector<HTMLElement>("a,button,input")
-        ?.focus();
+      const panel = outlinePanel.current;
+      (
+        panel.querySelector<HTMLElement>(".app-search input") ??
+        panel.querySelector<HTMLElement>("a[href]")
+      )?.focus();
     }
   }
   const copy = useCallback(
@@ -515,7 +522,7 @@ export function PublicReader({
     if (mode) {
       event.preventDefault();
       setPalette(mode);
-    } else if (matchesShortcut(event, shortcuts.outline) && headings.length) {
+    } else if (matchesShortcut(event, shortcuts.outline) && showOutline) {
       event.preventDefault();
       openOutline();
     }
@@ -636,9 +643,7 @@ export function PublicReader({
           !!data.note) ||
         undefined
       }
-      data-outline={
-        (failure !== "unavailable" && headings.length > 0) || undefined
-      }
+      data-outline={showOutline || undefined}
       data-shared-content
       data-private
       ref={host}
@@ -836,42 +841,44 @@ export function PublicReader({
           </>
         )}
       </article>
-      {!!headings.length && failure !== "unavailable" && (
+      {showOutline && (
         <details className="shared-outline" ref={outlinePanel}>
           <summary>
             On this page <ChevronDown size={16} aria-hidden="true" />
           </summary>
           <nav
             aria-label="Sections in this note"
-            inert={pending || !!failure}
             onKeyDown={(event) => arrows(event, true)}
           >
-            <SearchField
-              label="Find a heading"
-              placeholder="Find a heading…"
-              value={outlineQuery}
-              onChange={setOutlineQuery}
-              onKeyDown={(event) => {
-                if (
-                  event.key === "Enter" &&
-                  !event.nativeEvent.isComposing &&
-                  visibleHeadings[0]
-                ) {
-                  event.preventDefault();
-                  jump(visibleHeadings[0]);
-                }
-              }}
-            />
-            {headings.some((h) => h.point) && (
-              <label className="shared-points">
-                <input
-                  type="checkbox"
-                  checked={listPoints}
-                  onChange={(event) => setListPoints(event.target.checked)}
-                />
-                List points
-              </label>
+            {headings.length > 4 && (
+              <SearchField
+                label="Find a heading"
+                placeholder="Find a heading…"
+                value={outlineQuery}
+                onChange={setOutlineQuery}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === "Enter" &&
+                    !event.nativeEvent.isComposing &&
+                    visibleHeadings[0]
+                  ) {
+                    event.preventDefault();
+                    jump(visibleHeadings[0]);
+                  }
+                }}
+              />
             )}
+            {headings.some((h) => h.point) &&
+              headings.some((h) => !h.point) && (
+                <label className="shared-points">
+                  <input
+                    type="checkbox"
+                    checked={listPoints}
+                    onChange={(event) => setListPoints(event.target.checked)}
+                  />
+                  List points
+                </label>
+              )}
             <OutlineItems
               headings={visibleHeadings}
               active={active}
@@ -917,7 +924,7 @@ export function PublicReader({
           mode={palette}
           root={root}
           notebook={data.kind === "notebook" && !failure}
-          hasOutline={headings.length > 0}
+          hasOutline={showOutline}
           unavailable={() => {
             candidate.current = null;
             positions.current.clear();

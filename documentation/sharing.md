@@ -20,7 +20,7 @@ and the notebook manager.
   **Copy link**; **Done** closes the dialog. Copy confirmation stays on the button.
 - Notebook scope defaults to **This notebook only**. **Include sub-notebooks** adds
   current and future descendants. New or moved-in saved notes become visible.
-- Copy/Open reuse the same URL. Replace invalidates the previous URL immediately.
+- Copy/Open reuse the same URL. **Manage link → Replace link** invalidates the previous URL immediately.
   Select Restricted and **Turn off direct link** to revoke. Re-enabling makes a new URL.
 - **Link expires** offers **1 hour**, **4 hours**, **1 day**, **1 week**, **2 weeks**
   and **1 month** (30 days), alongside **No expiry**. Existing links keep no expiry.
@@ -40,7 +40,9 @@ and the notebook manager.
   one direct link does not remove access through another covering notebook link.
 - New notes must finish their first save. Pending saves/conflicts prevent enabling
   or replacing links; owners can still revoke during editing. Failed writes retain
-  retry IDs; conflicts reload current settings. State reloads on every dialog open.
+  retry IDs. An uncertain write or conflict reloads current settings; if the
+  read fails, **Check link status** verifies access before showing a URL or
+  claiming the link is off. State reloads on every dialog open.
 
 A direct note link exposes only that note and follows it when moved. Notebook
 links follow current membership: moving a note/sub-notebook out removes that
@@ -95,7 +97,11 @@ space and remain visible on touch or keyboard focus. Notebook indexes group fold
 and notes separately with aligned title/date rows, and **Find a note** beside the
 notebook title. Folder and note rows use the same quiet hover/focus treatment.
 
-**On this page** finds headings and optionally list points. Section links preserve
+**On this page** omits the repeated note title. Short outlines show their
+destinations directly; longer ones offer search. With no section or list point
+the outline disappears, preserving the notebook article’s leading edge. A
+folded notebook list closes after forward navigation and restores on Back.
+Section links preserve
 existing heading fragments; copy a heading link from its link icon or the outline.
 A missing section keeps the note readable and offers the outline. The footer opens
 the next sibling in the public list's order, not the owner's custom arrangement.

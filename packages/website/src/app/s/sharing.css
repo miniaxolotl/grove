@@ -442,7 +442,7 @@ body:has(.shared-page) {
   flex: none;
 }
 @media (min-width: 1180px) {
-  .shared-workspace[data-notebook][data-outline] {
+  .shared-workspace[data-notebook] {
     grid-template-columns: 208px minmax(0, 740px) 232px;
   }
   .shared-workspace[data-notebook] .shared-reader {
