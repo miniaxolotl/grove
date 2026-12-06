@@ -7,7 +7,7 @@ touch emulation.
 
 | Filters, 390px | Parent picker, 1440px | Linked notes after retry, 320px |
 | --- | --- | --- |
-| ![Common fields and a single More filters disclosure](filters-390.png) | ![Parent picker with one search outline and a selected top-level option](picker-1440.png) | ![A recovered result with a title, relationship and explanation](ready-320.png) |
+| ![All seven library filter fields in one menu](filters-390.png) | ![Parent picker with one search outline and a selected top-level option](picker-1440.png) | ![A recovered result with a title, relationship and explanation](ready-320.png) |
 
 The walkthrough covered typing and applying a topic, an unmatched parent search,
 returning to the draft, and opening Linked notes through a delayed read and a
@@ -20,6 +20,12 @@ physical-device, live-account, or production acceptance.
 In the 390px touch fixture, tapping the handle opened the placement menu.
 Panning from the title scrolled without an order write. Holding the handle
 and dropping before the first note submitted a single scoped move.
+The held row stays highlighted while the insertion line marks the destination.
+
+![A long notebook name wraps above icon-labeled placement actions at 320px](note-placement-320.png)
+
+At 320px the arrangement dialog fits without horizontal scrolling. Scrolling a
+row entirely out of the list dismisses its placement menu.
 
 | Organize notebooks, 390px | No matching notebooks, 320px |
 | --- | --- |
