@@ -104,10 +104,11 @@ organization operation or an Undo rebase. Other refresh errors remain visible.
 ## Custom note order
 
 Notes have independent owner-only arrangements for **All notes**, **Unfiled** and
-each notebook. Select **Custom order** in Filters, then **Arrange notes**. The
+each notebook. Open **Arrange notes** beside the count; in All notes, first
+select **Custom order** in Filters. The
 dialog reads the complete scope progressively, without applying library search,
-kind or tag refinements. Use up/down beside a note, or its placement menu for the
-start/end; load another page before moving across an unloaded adjacent position.
+kind or tag refinements. Drag a handle to the indicated position, or tap it for up,
+down, start and end. Load another page before moving across an unloaded adjacent position.
 Display date/title sorts never rewrite these arrangements.
 
 New notes append. Moving a note appends it in its new container and preserves its

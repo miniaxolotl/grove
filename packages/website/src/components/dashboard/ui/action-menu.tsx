@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type DOMAttributes,
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
@@ -17,6 +18,7 @@ export function ActionMenu({
   label,
   visibleLabel,
   triggerRef,
+  dragListeners,
   children,
   icon = <MoreHorizontal size={18} />,
   open: controlledOpen,
@@ -29,6 +31,10 @@ export function ActionMenu({
   label: string;
   visibleLabel?: string;
   triggerRef?: RefObject<HTMLButtonElement | null>;
+  dragListeners?: Pick<
+    DOMAttributes<HTMLButtonElement>,
+    "onMouseDown" | "onTouchStart" | "onPointerDown"
+  >;
   children: ReactNode;
   icon?: ReactNode;
   open?: boolean;
@@ -165,6 +171,7 @@ export function ActionMenu({
   );
   const trigger = (
     <button
+      {...dragListeners}
       ref={anchor}
       type="button"
       className={visibleLabel ? "app-button secondary" : "app-icon"}
