@@ -36,6 +36,7 @@ import { uuidSchema } from "@lib/shared/contracts";
 import { OutlineItems } from "../dashboard/ui/outline-items";
 import { SearchField } from "../dashboard/ui/search-field";
 import { SharedNote } from "./shared-note";
+import { CommentsButton, ReaderDiscussionScope } from "./reader-discussions";
 import { ReaderPalette } from "./reader-palette";
 
 const dateFormat = new Intl.DateTimeFormat("en", {
@@ -776,7 +777,17 @@ export function PublicReader({
             <div />
           </div>
         ) : (
-          <>
+          <ReaderDiscussionScope
+            key={`${data.note?.id}:${data.note?.updatedAt}`}
+            note={data.note}
+            token={token}
+            accessChanged={() => {
+              candidate.current = null;
+              positions.current.clear();
+              retryHref.current = location.href;
+              setFailure("failed");
+            }}
+          >
             {data.note && navigation?.folder && (
               <a
                 className="shared-back"
@@ -801,6 +812,7 @@ export function PublicReader({
                   <time dateTime={data.note.updatedAt}>
                     Updated {dateFormat.format(new Date(data.note.updatedAt))}
                   </time>
+                  <CommentsButton />
                 </div>
               ) : data.kind === "notebook" ? (
                 findButton
@@ -838,7 +850,7 @@ export function PublicReader({
                 <ArrowRight size={18} aria-hidden="true" />
               </a>
             )}
-          </>
+          </ReaderDiscussionScope>
         )}
       </article>
       {showOutline && (

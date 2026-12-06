@@ -4,7 +4,11 @@ import { fixtureServers } from "./playwright.fixtures";
 
 export default defineConfig({
   ...config,
-  testMatch: ["shared-reader.spec.ts", "sharing.spec.ts"],
+  testMatch: [
+    "shared-reader.spec.ts",
+    "sharing.spec.ts",
+    "shared-discussions.spec.ts",
+  ],
   outputDir: "test-results/shared-reader",
   use: {
     ...config.use,

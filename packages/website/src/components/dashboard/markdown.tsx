@@ -5,6 +5,7 @@ import {
   useMemo,
   type ComponentProps,
   type DragEvent,
+  type ReactNode,
 } from "react";
 import { noteHeadings, type NoteHeading } from "@/lib/note-headings";
 import ReactMarkdown, {
@@ -25,7 +26,10 @@ import {
   parseSectionHref,
   type LinkedSection,
 } from "@lib/shared/linked-sections";
-import { parseNoteMarkdown } from "@lib/shared/markdown";
+import {
+  parseNoteMarkdown,
+  type MarkdownNode as SourceNode,
+} from "@lib/shared/markdown";
 import { NOTE_CONTENT_MAX } from "@lib/shared/limits";
 import { useWorkspaceCache } from "./workspace-cache";
 
@@ -41,6 +45,7 @@ type MarkdownOptions = {
   media?: { noteId: string; version?: number; live?: boolean };
   source: string;
   shared?: SharedLinks;
+  passageText?: (value: string, start: number, linked: boolean) => ReactNode;
   onToggleTask?: (offset: number, checked: boolean) => void;
   disabled?: boolean;
   headings?: NoteHeading[];
@@ -224,7 +229,47 @@ function SectionQuote({
 }
 
 // Stable renderer identities preserve the focused task control during autosave.
+function annotatePassages() {
+  function visit(node: SourceNode, linked: boolean): void {
+    if (node.type === "text" && node.position) {
+      node.data = {
+        ...node.data,
+        hName: "span",
+        hProperties: {
+          "data-text-start": node.position.start.offset,
+          "data-text-end": node.position.end.offset,
+          "data-linked": linked,
+        },
+      };
+    } else if ("children" in node) {
+      for (const child of node.children)
+        visit(
+          child,
+          linked || node.type === "link" || node.type === "linkReference",
+        );
+    }
+  }
+  return (tree: SourceNode) => visit(tree, false);
+}
 const components: Components = {
+  span: function Passage({ node, children }) {
+    const { source, passageText } = useContext(MarkdownContext);
+    const start = node?.properties["data-text-start"],
+      end = node?.properties["data-text-end"];
+    if (
+      passageText &&
+      typeof start === "number" &&
+      typeof end === "number" &&
+      typeof children === "string" &&
+      source.slice(start, end) === children
+    )
+      return passageText(
+        children,
+        start,
+        node?.properties["data-linked"] === true,
+      );
+    return <span>{children}</span>;
+  },
   p: function Paragraph({ node, children }) {
     const { sections, quoted } = useContext(MarkdownContext);
     const section = sections?.get(node?.position?.start.offset ?? -1);
@@ -447,7 +492,9 @@ export function Markdown({
     >
       <div className="memory-markdown">
         <ReactMarkdown
-          remarkPlugins={[remarkGfm]}
+          remarkPlugins={
+            options.passageText ? [remarkGfm, annotatePassages] : [remarkGfm]
+          }
           skipHtml
           urlTransform={(url) =>
             mediaReferenceId(url) ? url : defaultUrlTransform(url)

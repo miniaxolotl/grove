@@ -115,6 +115,7 @@ async function forward(
     !proofing &&
     !linkPreview &&
     !commentRoute &&
+    !(path === "shared-discussions" && request.method === "POST") &&
     !speech &&
     !recordingLengths &&
     !allowed.test(path) &&

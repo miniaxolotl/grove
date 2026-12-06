@@ -6,7 +6,6 @@ import {
   ChevronRight,
   Copy,
   ExternalLink,
-  Eye,
   FileText,
   Folder,
   Link2,
@@ -15,6 +14,7 @@ import {
 import { shareDurations } from "@lib/shared/share-durations";
 import type {
   ShareDuration,
+  DiscussionPermission,
   ShareState,
   ShareTarget,
 } from "@lib/shared/sharing";
@@ -41,6 +41,7 @@ export default function ShareSettings({
   const [access, setAccess] = useState("restricted");
   const [descendants, setDescendants] = useState(false);
   const [duration, setDuration] = useState<ShareDuration | null>(null);
+  const [permission, setPermission] = useState<DiscussionPermission>("view");
   const [now, setNow] = useState(Date.now);
   const [action, setAction] = useState<"save" | "rotate" | null>(null);
   const [error, setError] = useState("");
@@ -108,6 +109,9 @@ export default function ShareSettings({
     setAccess(value.direct?.active ? "anyone" : "restricted");
     setDescendants(value.direct?.includeDescendants ?? false);
     setDuration(value.direct?.duration ?? null);
+    setPermission(
+      value.direct?.active ? (value.direct.permission ?? "view") : "view",
+    );
     setNow(Date.now());
     setCopiedUrl(null);
     setFeedback("");
@@ -179,11 +183,15 @@ export default function ShareSettings({
         ? {
             expectedTargetVersion: state.target.version,
             includeDescendants: descendants,
+            permission,
             duration,
           }
         : {}),
       ...(method === "PATCH"
         ? {
+            ...(permission !== (direct?.permission ?? "view")
+              ? { permission }
+              : {}),
             ...(target.kind === "notebook"
               ? { includeDescendants: descendants }
               : {}),
@@ -276,6 +284,7 @@ export default function ShareSettings({
     (active &&
       access === "anyone" &&
       (descendants !== state.direct?.includeDescendants ||
+        permission !== (state.direct?.permission ?? "view") ||
         duration !== (state.direct?.duration ?? null)));
   const cannotPublish = blocked || !state.available || !state.canShare;
   const url = state.direct?.url;
@@ -339,9 +348,6 @@ export default function ShareSettings({
           <div className="share-field">
             <div className="share-label">
               <label htmlFor={accessId}>General access</label>
-              <span className="share-permission">
-                <Eye size={14} aria-hidden="true" /> Can view
-              </span>
             </div>
             <Select
               id={accessId}
@@ -369,6 +375,30 @@ export default function ShareSettings({
                 : "Anyone with this link can read, without signing in."}
             </p>
           </div>
+          {access === "anyone" && (
+            <div className="share-field">
+              <Select
+                label="Link permission"
+                value={permission}
+                onValueChange={(value) =>
+                  setPermission(value as DiscussionPermission)
+                }
+                disabled={busy || cannotPublish}
+                options={[
+                  { value: "view", label: "Read only" },
+                  { value: "discuss", label: "Read shared comments" },
+                  { value: "comment", label: "Add comments and replies" },
+                ]}
+              />
+              {permission !== "view" && (
+                <p className="share-help">
+                  Shared comments follow the note across links that allow
+                  discussions.
+                  {permission === "comment" && " Sign-in is required to post."}
+                </p>
+              )}
+            </div>
+          )}
           {target.kind === "notebook" && access === "anyone" && (
             <div className="share-field">
               <Select

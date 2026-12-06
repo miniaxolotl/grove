@@ -27,7 +27,7 @@ createServer(async (req, res) => {
     return send(res, 200, { success: true });
   }
   const match = url.pathname.match(
-    /^\/public\/shares\/(gsh_[A-Za-z0-9_-]{43})(?:\/(notes|notebooks|navigation|reader)(?:\/([0-9a-f-]+))?)?$/,
+    /^\/public\/shares\/(gsh_[A-Za-z0-9_-]{43})(?:\/(notes|notebooks|navigation|reader)(?:\/([0-9a-f-]+)(\/discussions)?)?)?$/,
   );
   if (!match) return send(res, 404, { success: false });
   const [, token, kind, id] = match;
@@ -37,6 +37,10 @@ createServer(async (req, res) => {
   if (state.revoked || token === `gsh_${"Z".repeat(43)}` || id === ids.private)
     return send(res, 404, { success: false });
   if (state.failed) return send(res, 503, { success: false });
+  if (match[4])
+    return state.publicDiscussion && id === ids.one && kind === "notes"
+      ? send(res, 200, { success: true, data: state.publicDiscussion })
+      : send(res, 404, { success: false });
   if (state.malformed)
     return res
       .writeHead(200, { "Content-Type": "application/json" })
@@ -135,6 +139,7 @@ createServer(async (req, res) => {
   if (!book && (kind === "notebooks" || (id && id !== ids.one)))
     return send(res, 404, { success: false });
   const note = {
+    ...(state.discussion ? { discussion: state.discussion } : {}),
     id: id || ids.one,
     title:
       id === ids.two ? "Another shared note" : state.title || "A shared idea",

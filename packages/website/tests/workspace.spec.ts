@@ -27,6 +27,7 @@ import {
 } from "@lib/shared/conversations";
 import {
   shareEnableSchema,
+  discussionPermission,
   shareDurationSchema,
   shareScopeSchema,
   shareMutationSchema,
@@ -4337,6 +4338,10 @@ async function shareFixture(page: Page) {
       };
       state.direct = {
         id: state.direct?.id ?? crypto.randomUUID(),
+        permission:
+          "permission" in input
+            ? discussionPermission.parse(input.permission)
+            : (state.direct?.permission ?? "view"),
         version,
         active: request.method() !== "DELETE",
         duration,
@@ -4469,6 +4474,8 @@ test("timed sharing offers six durations, stages expiry edits and preserves retr
     "anyone",
   );
   const expiry = dialog.getByRole("combobox", { name: "Link expires" });
+  const permission = dialog.getByRole("combobox", { name: "Link permission" });
+  await chooseOption(permission, "comment");
   await expiry.click();
   for (const label of [
     "No expiry",
@@ -4497,6 +4504,7 @@ test("timed sharing offers six durations, stages expiry edits and preserves retr
   sharing.controls.loseResponse = true;
   await dialog.getByRole("button", { name: "Create link" }).click();
   await expect(dialog.getByLabel("Current link")).toBeVisible();
+  await expect(permission).toContainText("Add comments and replies");
   const deadline = sharing.get(note.id).direct!.expiresAt!;
   await expect(dialog.locator("time")).toHaveAttribute("datetime", deadline);
   const link = await dialog.getByLabel("Current link").inputValue();
