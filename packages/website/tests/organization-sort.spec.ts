@@ -75,13 +75,15 @@ for (const width of [1440, 390, 320]) {
       ).toBeFocused();
       await page.keyboard.press("Tab");
       await expect(dialog.getByRole("textbox")).toBeFocused();
-      const choice = dialog.getByRole("button", {
-        name: names[1],
-        exact: true,
-      });
+      const choice = dialog
+        .locator(".notebook-organizer-choice")
+        .filter({ hasText: names[1] });
+      await expect(choice).toHaveAccessibleName(
+        `Placement for ${names[0]} / ${names[1]}`,
+      );
       if (width < 600) {
         const leaf = dialog.getByRole("button", {
-          name: "References",
+          name: "Placement for References",
           exact: true,
         });
         expect((await leaf.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -102,9 +104,9 @@ for (const width of [1440, 390, 320]) {
         chooser.getByRole("heading", { name: "Move notebook" }),
       ).toBeFocused();
       await page.keyboard.press("Escape");
-      await expect(move).toBeFocused();
-      await expect(choice).toHaveAttribute("aria-pressed", "true");
+      await expect(choice).toBeFocused();
       await page.keyboard.press("Enter");
+      await move.click();
       await chooser.getByRole("radio", { name: "Top level" }).check();
       await chooseOption(
         chooser.getByRole("combobox", { name: "Position" }),
@@ -113,9 +115,9 @@ for (const width of [1440, 390, 320]) {
       await chooser
         .getByRole("button", { name: "Move notebook", exact: true })
         .click();
-      await expect(choice).toHaveAttribute("aria-pressed", "true");
-      await expect(move).toBeFocused();
+      await expect(choice).toBeFocused();
       await dialog.getByRole("button", { name: "Undo", exact: true }).click();
+      await choice.click();
       await expect(
         dialog.getByRole("button", { name: "Move out", exact: true }),
       ).toBeEnabled();
@@ -123,10 +125,61 @@ for (const width of [1440, 390, 320]) {
         state.projects[1].id,
       );
       await page.keyboard.press("Escape");
+      await page.keyboard.press("Escape");
       await expect(entry).toBeFocused();
     });
   });
 }
+
+test("filtering out a notebook hides its actions and clearing search keeps focus", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  const state = await fixture(page);
+  const east = { ...project, id: crypto.randomUUID(), name: "East garden" };
+  const west = { ...east, id: crypto.randomUUID(), name: "West garden" };
+  state.projects.push(
+    east,
+    west,
+    ...[east, west].map((parent) => ({
+      ...project,
+      parentId: parent.id,
+      id: crypto.randomUUID(),
+      name: "Observations",
+    })),
+  );
+  await page.goto(`${base}/app`);
+  await openWorkspaceNavigation(page);
+  await page
+    .locator(".notebook-explorer")
+    .getByRole("button", { name: "Organize", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Organize notebooks" });
+  const search = dialog.getByRole("textbox");
+  const row = dialog.getByRole("button", {
+    name: "Placement for West garden / Observations",
+  });
+  await search.fill("Observations");
+  await row.click();
+  await expect(dialog.getByRole("button", { name: "Move out" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await search.fill("no such notebook");
+  await expect(dialog.getByRole("status")).toHaveText(
+    "No notebooks match your search.",
+  );
+  await expect(
+    dialog.getByRole("button", { name: /Move to|Move out/ }),
+  ).toHaveCount(0);
+  await dialog.screenshot({ path: info.outputPath("organizer-empty-320.png") });
+  await dialog
+    .getByRole("button", { name: "Clear notebook search" })
+    .press("Enter");
+  await expect(search).toBeFocused();
+  await expect(row).toBeVisible();
+  expect(state.calls.filter((call) => call.path.endsWith("/organize"))).toEqual(
+    [],
+  );
+});
 
 test("explicit note order searches and pages the complete notebook", async ({
   page,
@@ -152,8 +205,8 @@ test("explicit note order searches and pages the complete notebook", async ({
   await expect(
     page
       .getByRole("dialog")
-      .getByRole("button", { name: project.name, exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
+      .locator("[data-current] .notebook-organizer-choice"),
+  ).toHaveText(project.name);
   await page.keyboard.press("Escape");
   await expect(page.locator(".memory-row .memory-notebook")).toHaveCount(0);
   await page.getByRole("button", { name: /^Filters/ }).click();

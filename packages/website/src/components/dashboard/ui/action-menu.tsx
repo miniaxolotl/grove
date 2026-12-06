@@ -17,6 +17,8 @@ import { overlayViewport } from "./overlay-focus";
 export function ActionMenu({
   label,
   visibleLabel,
+  triggerClassName,
+  description,
   triggerRef,
   dragListeners,
   children,
@@ -29,7 +31,9 @@ export function ActionMenu({
   align = "end",
 }: {
   label: string;
-  visibleLabel?: string;
+  visibleLabel?: ReactNode;
+  triggerClassName?: string;
+  description?: string;
   triggerRef?: RefObject<HTMLButtonElement | null>;
   dragListeners?: Pick<
     DOMAttributes<HTMLButtonElement>,
@@ -174,8 +178,11 @@ export function ActionMenu({
       {...dragListeners}
       ref={anchor}
       type="button"
-      className={visibleLabel ? "app-button secondary" : "app-icon"}
+      className={
+        triggerClassName ?? (visibleLabel ? "app-button secondary" : "app-icon")
+      }
       aria-label={label}
+      aria-describedby={description ? `${id}-description` : undefined}
       title={label}
       aria-expanded={open}
       popoverTarget={id}
@@ -193,6 +200,11 @@ export function ActionMenu({
   return (
     <>
       {portal ? <span ref={attachPortal}>{trigger}</span> : trigger}
+      {description && (
+        <span hidden id={`${id}-description`}>
+          {description}
+        </span>
+      )}
       {portal ? host && createPortal(panel, host) : panel}
     </>
   );
