@@ -15,10 +15,9 @@ for (const width of [1440, 320]) {
     await page.goto(`${base}/app`);
     await page.getByRole("button", { name: "Filters", exact: true }).click();
     const panel = page.getByRole("dialog", { name: "Filter notes" });
+    await panel.getByText("More filters", { exact: true }).click();
     await panel.getByLabel("Topic tag").fill(topic);
-    await panel
-      .getByRole("button", { name: "Filter by tag", exact: true })
-      .click();
+    await panel.getByLabel("Topic tag").press("Enter");
     await expect
       .poll(
         () =>
@@ -78,6 +77,7 @@ test("source filtering describes origin and web edits keep imported and agent or
   await page.getByRole("button", { name: "Filters", exact: true }).click();
   const panel = page.getByRole("dialog", { name: "Filter notes" });
   const source = panel.getByRole("combobox", { name: "Source", exact: true });
+  await panel.getByText("More filters", { exact: true }).click();
   await source.click();
   await expect(
     page.getByRole("option", { name: "Grove web app", exact: true }),
