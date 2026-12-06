@@ -24,10 +24,6 @@
   flex: 1;
   min-width: 0;
 }
-.notebook-picker-back {
-  min-height: var(--icon-control-size);
-  padding-inline: 8px;
-}
 .notebook-picker .app-search input {
   flex: 1;
   padding: 0;

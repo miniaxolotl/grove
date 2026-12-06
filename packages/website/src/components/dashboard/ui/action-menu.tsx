@@ -106,6 +106,14 @@ export function ActionMenu({
     const observer = new ResizeObserver(schedule);
     observer.observe(element);
     observer.observe(trigger);
+    // A native popover stays in the top layer even when its row scrolls away.
+    const visibility =
+      typeof IntersectionObserver === "undefined"
+        ? null
+        : new IntersectionObserver(([entry]) => {
+            if (!entry.isIntersecting) element.hidePopover();
+          });
+    visibility?.observe(trigger);
     // Capture scrolls from nested readers and notebook explorers too.
     document.addEventListener("scroll", place, true);
     window.addEventListener("resize", place);
@@ -113,6 +121,7 @@ export function ActionMenu({
     viewport?.addEventListener("scroll", place);
     return () => {
       observer.disconnect();
+      visibility?.disconnect();
       cancelAnimationFrame(frame);
       document.removeEventListener("scroll", place, true);
       window.removeEventListener("resize", place);

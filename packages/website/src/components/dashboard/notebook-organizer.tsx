@@ -1,6 +1,12 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { MoreHorizontal } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  CornerUpLeft,
+  FolderInput,
+  MoreHorizontal,
+} from "lucide-react";
 import type { Project } from "@/lib/dashboard-api";
 import { useNotebooks, type Placement } from "./notebooks-provider";
 import { Dialog } from "./dialog";
@@ -133,6 +139,7 @@ function OrganizerContent() {
                   const next = siblings[index + 1];
                   return (
                     <ActionMenu
+                      className="placement-menu"
                       label={`Placement for ${path.map((part) => part.name).join(" / ")}`}
                       description={
                         !term ? `${index + 1} of ${siblings.length}` : undefined
@@ -153,7 +160,7 @@ function OrganizerContent() {
                         disabled={locked}
                         onClick={() => notebooks.openOrganizer(p.id, true)}
                       >
-                        Move to…
+                        <FolderInput size={16} aria-hidden="true" /> Move to…
                       </button>
                       {!term && previous && (
                         <button
@@ -166,7 +173,7 @@ function OrganizerContent() {
                             })
                           }
                         >
-                          Move up
+                          <ArrowUp size={16} aria-hidden="true" /> Move up
                         </button>
                       )}
                       {!term && next && (
@@ -180,7 +187,7 @@ function OrganizerContent() {
                             })
                           }
                         >
-                          Move down
+                          <ArrowDown size={16} aria-hidden="true" /> Move down
                         </button>
                       )}
                       {parent && (
@@ -194,7 +201,7 @@ function OrganizerContent() {
                             })
                           }
                         >
-                          Move out
+                          <CornerUpLeft size={16} aria-hidden="true" /> Move out
                         </button>
                       )}
                     </ActionMenu>

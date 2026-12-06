@@ -5,6 +5,60 @@ import type { Memory } from "@lib/shared/contracts";
 
 const base = `http://127.0.0.1:${process.env.DASHBOARD_TEST_PORT || 3101}`;
 
+test("long notebook names wrap and scrolling away dismisses placement", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const notes = Array.from({ length: 24 }, (_, i) => ({
+    ...note,
+    id: crypto.randomUUID(),
+    projectId: project.id,
+    enrichment: undefined,
+    content: `# Field observations ${i + 1}`,
+  }));
+  const state = await fixture(page, notes);
+  state.projects[0].name =
+    "LaboratoryInstrumentationCalibrationCertificates2026";
+  await page.route("**/memories/search", (route) =>
+    route.request().postDataJSON().sort === "custom"
+      ? route.fulfill({
+          json: {
+            success: true,
+            data: {
+              items: notes,
+              nextCursor: null,
+              orderState: "0".repeat(64),
+            },
+          },
+        })
+      : route.fallback(),
+  );
+  await page.goto(`${base}/app?notebook=${project.id}`);
+  await page.getByRole("button", { name: "Arrange notes" }).click();
+  const dialog = page.getByRole("dialog", { name: "Arrange notes" });
+  await expect(dialog).toContainText(state.projects[0].name);
+  await dialog
+    .getByRole("button", {
+      name: "Placement for Field observations 1",
+      exact: true,
+    })
+    .click();
+  const menu = dialog.getByRole("group", {
+    name: "Placement for Field observations 1",
+    exact: true,
+  });
+  await expect(menu).toBeVisible();
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+  await dialog.screenshot({ path: info.outputPath("note-placement-320.png") });
+  await dialog.getByRole("list").evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await expect(menu).toBeHidden();
+  expect(state.calls.some((c) => c.path.endsWith("/organize"))).toBe(false);
+});
+
 test("drag inside one notebook saves once and Undo restores the order", async ({
   page,
 }, info) => {
@@ -66,7 +120,7 @@ test("drag inside one notebook saves once and Undo restores the order", async ({
   );
   await page.keyboard.press("Escape");
   await page.mouse.up();
-  await expect(dialog.locator(".order-preview")).toHaveCount(0);
+  await expect(dialog.locator("[data-dragging]")).toHaveCount(0);
   await expect(grip).toBeFocused();
   expect(writes).toBe(0);
   await page.keyboard.press("Escape");

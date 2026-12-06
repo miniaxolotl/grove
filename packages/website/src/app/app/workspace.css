@@ -1893,6 +1893,9 @@ html:has(.grove-app) {
 .action-menu > :is(a, button):hover:not(:disabled) {
   background: var(--color-sage);
 }
+.placement-menu > button:disabled {
+  opacity: 0.5;
+}
 .action-menu > :is(a, button):focus-visible {
   outline: 2px solid var(--color-leaf);
   outline-offset: -2px;

@@ -2,10 +2,18 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { GripVertical } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowDownToLine,
+  ArrowUp,
+  ArrowUpToLine,
+  GripVertical,
+  RefreshCw,
+  RotateCcw,
+  Undo2,
+} from "lucide-react";
 import {
   DndContext,
-  DragOverlay,
   MouseSensor,
   TouchSensor,
   pointerWithin,
@@ -13,7 +21,6 @@ import {
   useDroppable,
   useSensor,
   useSensors,
-  type Modifier,
 } from "@dnd-kit/core";
 import { PenSensor } from "./memory-drag";
 import type { Memory } from "@lib/shared/contracts";
@@ -32,7 +39,6 @@ import { ActionMenu } from "./ui/action-menu";
 import "./note-organizer.css";
 
 type Move = { id: string; input: OrganizeNote; undo: boolean };
-const verticalOnly: Modifier = ({ transform }) => ({ ...transform, x: 0 });
 function PlacementTarget({
   id,
   edge,
@@ -86,6 +92,7 @@ function OrderRow({
       <div className="note-order-actions">
         <ActionMenu
           label={`Placement for ${title}`}
+          className="placement-menu"
           dragListeners={listeners}
           icon={<GripVertical size={18} />}
         >
@@ -243,10 +250,12 @@ export function NoteOrganizer({
           (query.error ? errorMessage(query.error) : notice) ||
           (query.isPending
             ? "Loading note order…"
-            : "Drag a handle or tap it for placement options.")}
+            : notes.length
+              ? "Drag a handle or tap it for placement options."
+              : "No active notes to arrange here.")}
         {pending && !busy ? (
           <Button variant="secondary" onClick={() => void send(pending)}>
-            Retry same move
+            <RotateCcw size={16} aria-hidden="true" /> Retry same move
           </Button>
         ) : null}
         {!pending &&
@@ -256,7 +265,7 @@ export function NoteOrganizer({
             disabled={busy || query.isFetching}
             onClick={() => void refresh()}
           >
-            Review current order
+            <RefreshCw size={16} aria-hidden="true" /> Review current order
           </Button>
         ) : null}
         {undo && !pending && !review ? (
@@ -277,7 +286,7 @@ export function NoteOrganizer({
               })
             }
           >
-            Undo order
+            <Undo2 size={16} aria-hidden="true" /> Undo order
           </Button>
         ) : null}
       </div>
@@ -355,7 +364,7 @@ export function NoteOrganizer({
                   disabled={locked || index === 0}
                   onClick={() => place(note, { beforeId: notes[index - 1].id })}
                 >
-                  Move up
+                  <ArrowUp size={16} aria-hidden="true" /> Move up
                 </button>
                 <button
                   type="button"
@@ -363,14 +372,14 @@ export function NoteOrganizer({
                   disabled={locked || index === notes.length - 1}
                   onClick={() => place(note, { afterId: notes[index + 1].id })}
                 >
-                  Move down
+                  <ArrowDown size={16} aria-hidden="true" /> Move down
                 </button>
                 <button
                   type="button"
                   disabled={locked || index === 0}
                   onClick={() => place(note, { beforeId: notes[0].id })}
                 >
-                  Move to start
+                  <ArrowUpToLine size={16} aria-hidden="true" /> Move to start
                 </button>
                 <button
                   type="button"
@@ -379,21 +388,13 @@ export function NoteOrganizer({
                   }
                   onClick={() => place(note, {})}
                 >
-                  Move to end
+                  <ArrowDownToLine size={16} aria-hidden="true" /> Move to end
                 </button>
               </OrderRow>
             );
           })}
         </ol>
-        <DragOverlay dropAnimation={null} modifiers={[verticalOnly]}>
-          {dragged && (
-            <div className="order-preview">{memoryTitle(dragged)}</div>
-          )}
-        </DragOverlay>
       </DndContext>
-      {!query.isPending && !query.error && !notes.length ? (
-        <p>No active notes to arrange here.</p>
-      ) : null}
       {query.hasNextPage ? (
         <Button
           variant="secondary"
