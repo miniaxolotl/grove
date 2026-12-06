@@ -1,6 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readServerEnvironment } from "@lib/environment";
+import {
+  readWritingWork,
+  selectWritingSentence,
+  isWholeWritingWord,
+} from "@lib/shared/writing-assistance";
 
 const path = new URL(
   "../../lib/shared/src/writing-assistance.ts",
@@ -91,6 +96,62 @@ test("selection tools have explicit identities and return multiple reviewed alte
       }),
     );
   }
+});
+
+test("only complete words can be replaced as synonyms or opposites", () => {
+  for (const [source, original, whole] of [
+    ["‘bright’ light", "bright", true],
+    ["bright", "rig", false],
+    ["day2", "day", false],
+    ["𠮷day", "day", false],
+    ["day_off", "day", false],
+    ["isn’t", "isn", false],
+    ["well-known", "known", false],
+    ["well-known", "well-known", true],
+  ] as const) {
+    const from = source.indexOf(original);
+    const selection = selectWritingSentence(
+      source,
+      from,
+      from + original.length,
+    )!;
+    assert.equal(isWholeWritingWord(source, selection), whole, source);
+  }
+});
+
+test("a writing reply belongs to the same request, tool and selection", () => {
+  const expected = {
+    id: "00000000-0000-4000-a000-000000000003",
+    tool: "synonyms" as const,
+  };
+  const result = {
+    tool: expected.tool,
+    language: "en",
+    original: "bright",
+    alternatives: ["radiant", "luminous"],
+  };
+  const completed = {
+    ...expected,
+    status: "completed",
+    expiresAt: "2026-12-05T12:00:00Z",
+    result,
+  };
+  assert.deepEqual(readWritingWork(completed, expected, "bright"), completed);
+  for (const invalid of [
+    { ...completed, id: "00000000-0000-4000-a000-000000000004" },
+    { ...completed, tool: "antonyms" },
+    { ...completed, result: { ...result, original: "clear" } },
+    { ...completed, result: { ...result, tool: "antonyms" } },
+    { ...completed, result: { ...result, alternatives: null } },
+    {
+      ...completed,
+      result: { ...result, alternatives: ["x".repeat(81), "clear"] },
+    },
+    { ...completed, result: null },
+    { ...completed, status: "cancelled" },
+    { ...completed, expiresAt: "invalid" },
+  ])
+    assert.throws(() => readWritingWork(invalid, expected, "bright"));
 });
 
 test("writing configuration is optional, paired and isolated from other service keys", () => {

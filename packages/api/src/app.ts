@@ -221,6 +221,12 @@ export function createApp(deps: AppDependencies) {
     deps.writingStagingKey,
     deps.writingProviderNotice,
   );
+  const webWords = new WritingTools(
+    deps.memories,
+    deps.writingStagingKey,
+    deps.writingProviderNotice,
+    "web-word-choices",
+  );
   const speech = new SpeechJobs(
     deps.memories,
     deps.speech ?? {},
@@ -250,6 +256,7 @@ export function createApp(deps: AppDependencies) {
     if (
       requestCollectionAllowed(c.req.raw.headers) &&
       !c.req.path.startsWith("/v1/proofing/") &&
+      !c.req.path.startsWith("/v1/word-choices/") &&
       !c.req.path.startsWith("/v1/browser/proofing/") &&
       !c.req.path.startsWith("/health/")
     )
@@ -531,7 +538,10 @@ export function createApp(deps: AppDependencies) {
       // No model refresh, telemetry identity or request collection on this path.
       return next();
     }
-    if (c.req.path.startsWith("/v1/proofing/")) {
+    if (
+      c.req.path.startsWith("/v1/proofing/") ||
+      c.req.path.startsWith("/v1/word-choices/")
+    ) {
       if (origin !== deps.siteUrl)
         throw new GroveError("forbidden", "Editor origin is required", 403);
       if (principal.type !== "session" || !principal.sessionId)
@@ -727,7 +737,11 @@ export function createApp(deps: AppDependencies) {
       .parse(c.req.header("x-grove-proofing-mode") ?? "manual");
     const generation = await proofing.grant(principal, mode);
     liveSession(principal);
-    const result = await checkParagraph(input, c.get("signal"));
+    const result = await checkParagraph(
+      input,
+      c.get("signal"),
+      c.req.query("explanations") === "1",
+    );
     await proofing.grant(principal, mode, generation);
     liveSession(principal);
     return c.json(result);
@@ -758,7 +772,11 @@ export function createApp(deps: AppDependencies) {
     const { site, mode, ...input } = await body(c, browserProofingCheckSchema);
     const principal = c.get("principal");
     const generation = await proofing.browserGrant(principal, site, mode);
-    const result = await checkParagraph(input, c.get("signal"));
+    const result = await checkParagraph(
+      input,
+      c.get("signal"),
+      c.req.query("explanations") === "1",
+    );
     // Opaque OAuth revocation/expiry is authoritative at the issuer, not cached
     // in connection metadata. Reverify after remote I/O, outside a SQL transaction.
     const current = await deps.auth.principal(c.req.raw);
@@ -1642,54 +1660,65 @@ export function createApp(deps: AppDependencies) {
       ),
     }),
   );
-  app.post("/v1/browser/writing/consent", async (c) =>
+  app.get("/v1/word-choices/consent", async (c) =>
     c.json({
       success: true,
-      data: await writing.consent(
-        c.get("principal"),
-        await body(
-          c,
-          z
-            .object({
-              policy: z.string().min(1).max(100),
-              accepted: z.boolean(),
-            })
-            .strict(),
-        ),
-      ),
+      data: await webWords.describe(c.get("principal")),
     }),
   );
-  app.post("/v1/browser/writing/requests", async (c) =>
-    c.json(
-      {
+  for (const [prefix, tools] of [
+    ["/v1/browser/writing", writing],
+    ["/v1/word-choices", webWords],
+  ] as const) {
+    app.post(`${prefix}/consent`, async (c) =>
+      c.json({
         success: true,
-        data: await writing.request(
+        data: await tools.consent(
           c.get("principal"),
-          await body(c, writingRequestSchema),
+          await body(
+            c,
+            z
+              .object({
+                policy: z.string().min(1).max(100),
+                accepted: z.boolean(),
+              })
+              .strict(),
+          ),
         ),
-      },
-      202,
-    ),
-  );
-  app.get("/v1/browser/writing/requests/:id", async (c) =>
-    c.json({
-      success: true,
-      data: await writing.get(
-        c.get("principal"),
-        uuidSchema.parse(c.req.param("id")),
+      }),
+    );
+    app.post(`${prefix}/requests`, async (c) =>
+      c.json(
+        {
+          success: true,
+          data: await tools.request(
+            c.get("principal"),
+            await body(c, writingRequestSchema),
+          ),
+        },
+        202,
       ),
-    }),
-  );
-  app.post("/v1/browser/writing/requests/:id/cancel", async (c) => {
-    await body(c, z.object({}).strict());
-    return c.json({
-      success: true,
-      data: await writing.cancel(
-        c.get("principal"),
-        uuidSchema.parse(c.req.param("id")),
-      ),
+    );
+    app.get(`${prefix}/requests/:id`, async (c) =>
+      c.json({
+        success: true,
+        data: await tools.get(
+          c.get("principal"),
+          uuidSchema.parse(c.req.param("id")),
+        ),
+      }),
+    );
+    app.post(`${prefix}/requests/:id/cancel`, async (c) => {
+      await body(c, z.object({}).strict());
+      return c.json({
+        success: true,
+        data: await tools.cancel(
+          c.get("principal"),
+          uuidSchema.parse(c.req.param("id")),
+        ),
+      });
     });
-  });
+  }
   app.get("/v1/browser/captures/:id", async (c) =>
     c.json({
       success: true,

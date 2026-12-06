@@ -1,5 +1,17 @@
 # Browser extension evidence
 
+## Selected word — 5 December 2026
+
+| Explicit writing tools                                            | Double-click                                                                               |
+| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| ![Writing tools for a selected word](redesign-word-tools-390.png) | ![Double-clicking “bright” offers Synonyms and Opposite words](compact-word-tools-390.png) |
+
+The installed Chrome package at `ad6be40` shows just the two word tools after
+a double-click. Both captures use the 390px fixture. The full selection menu
+remains available through **Use AI**. The host test verifies no generation on
+open, a selection-only request after choosing a tool, and native Undo after
+replacement. Responses and authentication are synthetic.
+
 ## Review refinement — 5 December 2026
 
 | Dark results, 390px                                                                                    | Short results, 320px                                                                                                  |

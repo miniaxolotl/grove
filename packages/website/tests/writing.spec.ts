@@ -92,6 +92,285 @@ async function openDraft(page: Page, content = draft.content) {
   await expect(page.locator("html[data-grove-native-writing]")).toHaveCount(1);
 }
 
+test("a grammar double-click explains the repair; clicking the following space preserves the caret", async ({
+  page,
+}, info) => {
+  await openDraft(page, "Despite of the rain, we left.");
+  const mark = page
+    .locator('[data-grove-writing="grammar"]')
+    .filter({ hasText: "Despite of" })
+    .first();
+  await expect(mark).toBeVisible({ timeout: 30000 });
+  const bounds = (await mark.boundingBox())!;
+  await page.mouse.dblclick(bounds.x + 6, bounds.y + bounds.height / 2);
+  const card = page.getByRole("dialog", {
+    name: "Writing suggestion: Grammar",
+  });
+  await expect(
+    card.getByText("Use “despite” without “of”, or use “in spite of”."),
+  ).toBeVisible();
+  await expect(
+    card.getByRole("button", {
+      name: "Replace “Despite of” with “In spite of”",
+    }),
+  ).toBeVisible();
+  await card.screenshot({ path: info.outputPath("compact-grammar-card.png") });
+  await page.mouse.click(
+    bounds.x + bounds.width + 1,
+    bounds.y + bounds.height / 2,
+  );
+  await expect(card).toHaveCount(0);
+  await page.keyboard.type("!");
+  await expect(page.locator(".cm-content")).toHaveText(
+    "Despite of! the rain, we left.",
+  );
+});
+
+test("triple-click and drag preserve native text selection without a correction card", async ({
+  page,
+}) => {
+  const sentence = "Despite of the rain, we left.";
+  await openDraft(page, sentence);
+  const mark = page
+    .locator("[data-writing-id]")
+    .filter({ hasText: "Despite of" })
+    .first();
+  await expect(mark).toBeVisible({ timeout: 30000 });
+  const box = (await mark.boundingBox())!;
+  const y = box.y + box.height / 2;
+  await page.mouse.click(box.x + 8, y, { clickCount: 3 });
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect
+    .poll(() => page.evaluate(() => getSelection()?.toString().trim()))
+    .toBe(sentence);
+  await page.keyboard.press("ArrowRight");
+  await page.mouse.move(box.x + 2, y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width + 17, y, { steps: 8 });
+  await page.mouse.up();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(await page.evaluate(() => getSelection()?.toString())).toContain(
+    "Despite of",
+  );
+});
+
+test("a clean-word double-click sends only the chosen word after consent and replaces its occurrence", async ({
+  page,
+}, info) => {
+  const availability = {
+    available: true,
+    authorized: true,
+    consented: false,
+    provider: "Fixture provider",
+    policy: "fixture",
+  };
+  const sent: unknown[] = [];
+  let id = "";
+  let reads = 0;
+  await openDraft(page, "Bright days and bright evenings.");
+  await page.route("**/api/grove/word-choices/**", async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (path.endsWith("/consent")) {
+      if (req.method() === "POST")
+        availability.consented = req.postDataJSON().accepted;
+      return route.fulfill({ json: { data: availability } });
+    }
+    if (path.endsWith("/cancel"))
+      return route.fulfill({ json: { data: { id, status: "cancelled" } } });
+    if (req.method() === "POST") {
+      sent.push(req.postDataJSON());
+      id = req.postDataJSON().id;
+      // The server accepted the operation, but the response didn't reach the editor.
+      return route.abort("failed");
+    }
+    expect(path).toBe(`/api/grove/word-choices/requests/${id}`);
+    reads++;
+    if (reads === 1)
+      return route.fulfill({
+        json: {
+          data: {
+            id,
+            tool: "synonyms",
+            status: "uncertain",
+            result: null,
+            expiresAt: new Date(Date.now() + 60000).toISOString(),
+          },
+        },
+      });
+    return route.fulfill({
+      json: {
+        data: {
+          id,
+          tool: "synonyms",
+          status: "completed",
+          expiresAt: new Date(Date.now() + 60000).toISOString(),
+          result: {
+            tool: "synonyms",
+            language: "en",
+            original: "bright",
+            alternatives: reads === 2 ? null : ["radiant", "luminous"],
+          },
+        },
+      },
+    });
+  });
+  const line = page.locator(".cm-line").first();
+  const position = await line.evaluate((el) => {
+    const range = document.createRange();
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    let node;
+    while ((node = walker.nextNode())) {
+      const at = node.textContent!.indexOf("bright");
+      if (at < 0) continue;
+      range.setStart(node, at);
+      range.setEnd(node, at + 6);
+      const r = range.getBoundingClientRect();
+      return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+    }
+    throw new Error("Selected occurrence missing");
+  });
+  await page.mouse.dblclick(position.x, position.y);
+  const card = page.getByRole("dialog", { name: "Word choices for bright" });
+  await card.getByRole("button", { name: "Synonyms", exact: true }).click();
+  expect(sent).toEqual([]);
+  await card.getByRole("button", { name: "Generate alternatives" }).click();
+  await card.getByRole("button", { name: "Check status" }).click();
+  await expect(card.getByRole("status")).toHaveText("Result not confirmed.");
+  await card.getByRole("button", { name: "Check status" }).click();
+  await expect(card.getByRole("status")).toHaveText("Request not confirmed.");
+  await expect(line).toHaveText("Bright days and bright evenings.");
+  await card.getByRole("button", { name: "Check status" }).click();
+  await expect(
+    card.getByRole("button", { name: "Replace “bright” with “radiant”" }),
+  ).toBeVisible();
+  await card.screenshot({ path: info.outputPath("compact-word-choices.png") });
+  await card
+    .getByRole("button", { name: "Replace “bright” with “radiant”" })
+    .click();
+  await expect(line).toHaveText("Bright days and radiant evenings.");
+  expect(sent).toEqual([
+    {
+      id: expect.any(String),
+      sessionId: expect.any(String),
+      tool: "synonyms",
+      language: "en",
+      sentence: "bright",
+    },
+  ]);
+  await page.locator(".cm-content").press(await writingHistoryKey(page));
+  await expect(line).toHaveText("Bright days and bright evenings.");
+});
+
+test("keyboard word choices exclude Markdown code and discard results revoked before Apply", async ({
+  page,
+}) => {
+  const text = "Keep `bright` and bright.";
+  await openDraft(page, text);
+  const content = page.locator(".cm-content");
+  let id = "";
+  const calls: string[] = [];
+  await page.route("**/api/grove/word-choices/**", async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    calls.push(`${req.method()} ${path}`);
+    if (path.endsWith("/consent"))
+      return route.fulfill({
+        json: {
+          data: {
+            available: true,
+            authorized: true,
+            consented: true,
+            provider: "Fixture",
+            policy: "fixture",
+          },
+        },
+      });
+    if (path.endsWith("/cancel"))
+      return route.fulfill({ json: { data: { id, status: "cancelled" } } });
+    const submit = req.method() === "POST";
+    if (submit) id = req.postDataJSON().id;
+    return route.fulfill({
+      json: {
+        data: {
+          id,
+          tool: "antonyms",
+          status: submit ? "completed" : "cancelled",
+          expiresAt: new Date(Date.now() + 60000).toISOString(),
+          result: submit
+            ? {
+                language: "en",
+                tool: "antonyms",
+                original: "bright",
+                alternatives: ["dim", "dull"],
+              }
+            : null,
+        },
+      },
+    });
+  });
+  // Use source mode so the key movements include the literal backticks.
+  await page
+    .getByRole("group", { name: "Editor mode" })
+    .getByRole("button", { name: "Markdown", exact: true })
+    .click();
+  await content.focus();
+  async function select(from: number, length = 6) {
+    await content.press("Home");
+    for (let index = 0; index < from; index++)
+      await content.press("ArrowRight");
+    for (let index = 0; index < length; index++)
+      await content.press("Shift+ArrowRight");
+    await content.press("Alt+Enter");
+  }
+  await select(text.lastIndexOf("bright") + 1, 3);
+  await expect(
+    page.getByRole("dialog", { name: "Writing suggestions", exact: true }),
+  ).toBeVisible();
+  expect(calls).toEqual([]);
+  await page.keyboard.press("Escape");
+  await select(text.indexOf("bright"));
+  await expect(
+    page.getByRole("dialog", { name: "Word choices for bright" }),
+  ).toHaveCount(0);
+  expect(calls).toEqual([]);
+  await page.keyboard.press("Escape");
+  await select(text.lastIndexOf("bright"));
+  const card = page.getByRole("dialog", { name: "Word choices for bright" });
+  await card.getByRole("button", { name: "Opposite words" }).click();
+  await card
+    .getByRole("button", { name: "Replace “bright” with “dim”" })
+    .click();
+  await expect(card.getByRole("status")).toHaveText(
+    "Couldn’t confirm this word choice.",
+  );
+  await expect(content).toHaveText(text);
+  expect(
+    calls.filter((call) => call === "POST /api/grove/word-choices/requests"),
+  ).toHaveLength(1);
+});
+
+test("Preview offers a compact return to Write without changing the draft", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const text = "Keep this draft as written.";
+  await openDraft(page, text);
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Spelling and grammar", exact: true })
+    .click();
+  const review = page.getByRole("dialog", { name: "Writing suggestions" });
+  await expect(review.getByText("You’re in Preview.")).toBeVisible();
+  expect((await review.boundingBox())!.height).toBeLessThan(250);
+  await review.screenshot({
+    path: info.outputPath("compact-preview-review.png"),
+  });
+  await review.getByRole("button", { name: "Switch to Write" }).click();
+  await expect(review).toHaveCount(0);
+  await expect(page.locator(".cm-content")).toHaveText(text);
+});
+
 for (const width of [1440, 390, 320]) {
   test.describe(`toolbar writing review at ${width}px`, () => {
     test.use({
@@ -308,7 +587,7 @@ test("toolbar review explains paused checks without enabling checks or sending p
     exact: true,
   });
   await expect(
-    list.getByText("Writing checks paused", { exact: true }),
+    list.getByText("Writing checks are off.", { exact: true }),
   ).toBeVisible();
   await expect(
     list.getByRole("link", { name: "Writing settings" }),

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   writingIssueText,
+  visibleCorrectionCount,
   writingReplacementText,
 } from "@lib/shared/writing-ui";
 import {
@@ -68,7 +69,7 @@ export const reviewStyle = `
 .issue-kind{display:block;color:var(--grammar);font-size:12px;margin-top:2px;line-height:18px}.spelling .issue-kind{color:var(--spell)}
 .issue-detail{padding:4px 0 8px}
 .issue-explanation{font-size:13px;line-height:20px;margin:8px 0;color:var(--quiet)}
-.issue-choices{display:grid;gap:4px}
+.issue-choices{display:flex;flex-wrap:wrap;gap:4px}
 .review[data-detail=true] .issue-kind{display:none}
 .review[data-detail=true] .issue-row{padding:0;margin:0}.review[data-detail=true] .issue-detail{padding:0}.review[data-detail=true] .issue-label{min-height:0;padding:0 0 8px}
 .review .replacement{background:var(--action);border-radius:5px;min-height:40px;padding:8px 10px;font-weight:500;white-space:pre-wrap;unicode-bidi:isolate}
@@ -426,7 +427,11 @@ export class WritingReview {
         button.dataset.actionKey = `replace:${issue.id}:${replacement}`;
         return button;
       };
-      for (const replacement of issue.replacements.slice(0, 1)) {
+      const visibleChoices = visibleCorrectionCount(
+        issue.rule,
+        issue.replacements,
+      );
+      for (const replacement of issue.replacements.slice(0, visibleChoices)) {
         choices.append(replacementButton(replacement));
       }
       const explanation = document.createElement("p");
@@ -456,7 +461,7 @@ export class WritingReview {
         }),
       );
       if (
-        issue.replacements.length > 1 ||
+        issue.replacements.length > visibleChoices ||
         issue.rule === "spelling" ||
         this.options.sidebar ||
         this.options.settings
@@ -467,7 +472,7 @@ export class WritingReview {
         more.open = optionsOpen;
         summary.textContent = "Options";
         more.append(summary);
-        for (const replacement of issue.replacements.slice(1))
+        for (const replacement of issue.replacements.slice(visibleChoices))
           more.append(replacementButton(replacement));
         if (issue.rule === "spelling") {
           const word = this.button("Add to dictionary", () =>
@@ -483,8 +488,9 @@ export class WritingReview {
           more.append(this.button("Writing settings", this.options.settings));
         actions.append(more);
       }
+      if (issue.rule !== "spelling" && issue.message !== "confusion")
+        detail.append(explanation);
       detail.append(choices);
-      if (issue.rule !== "spelling") detail.append(explanation);
       detail.append(actions);
       row.append(detail);
     }

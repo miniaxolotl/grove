@@ -110,7 +110,9 @@ export function mergeEnhanced(local: WritingIssue[], hosted: WritingIssue[]) {
       hit &&
       hit.from === issue.from &&
       hit.to === issue.to &&
-      hit.original === issue.original
+      hit.original === issue.original &&
+      (hit.message === issue.message ||
+        (hit.message === hit.rule && issue.message === issue.rule))
     )
       hit.replacements = [
         ...new Set([

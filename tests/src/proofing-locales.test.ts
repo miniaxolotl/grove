@@ -76,6 +76,16 @@ test("private requests enable and accept only the selected locale's reviewed rul
         result.issues.map((issue) => issue.rule),
         ["spelling", "agreement"],
       );
+      assert.equal(result.issues[1].message, "agreement");
+      const explained = await languageTool("http://localhost")(
+        { text: "typo", revision: 1, locale, rules },
+        new AbortController().signal,
+        true,
+      );
+      assert.equal(
+        explained.issues[1].message,
+        language === "en" ? "objectPronoun" : "agreement",
+      );
     }
   } finally {
     globalThis.fetch = original;

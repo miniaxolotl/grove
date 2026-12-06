@@ -145,6 +145,41 @@ test("writing tools require separate permission and durable encrypted single-sen
   const policy = (await api.describe(await makeClient())).policy;
   try {
     await t.test(
+      "web word choices require their own consent and session-owned work",
+      async () => {
+        const web = new writing.WritingTools(
+          service,
+          key,
+          notice,
+          "web-word-choices",
+        );
+        const session = {
+          ...owner,
+          sessionId: "word-choice-fixture",
+          sessionExpiresAt: Date.now() + 60_000,
+        };
+        const otherSession = { ...session, sessionId: "other-fixture" };
+        const client = await makeClient();
+        const input = { ...request("synonyms"), sentence: "bright" };
+        await api.consent(client, { policy, accepted: true });
+        assert.equal((await web.describe(session)).consented, false);
+        await assert.rejects(() => web.request(session, input), /consent/i);
+        await web.consent(session, { policy, accepted: true });
+        await assert.rejects(() => web.request(client, input));
+        await assert.rejects(() => web.request(session, request("rewrite")));
+        const queued = await web.request(session, input);
+        assert.equal(queued.status, "queued");
+        assert.equal((await web.request(session, input)).id, queued.id);
+        await assert.rejects(() => api.get(client, queued.id));
+        await assert.rejects(() => web.get(otherSession, queued.id));
+        await assert.rejects(() => web.cancel(otherSession, queued.id));
+        await web.consent(otherSession, { policy, accepted: false });
+        assert.equal((await web.get(session, queued.id)).status, "cancelled");
+        assert.equal((await api.describe(client)).consented, true);
+        assert.equal(calls, 0);
+      },
+    );
+    await t.test(
       "cancellation before a delayed POST creates a tombstone rather than allowing late acceptance",
       async () => {
         const client = await makeClient();
@@ -463,7 +498,11 @@ test("writing tools require separate permission and durable encrypted single-sen
           auth: {
             async principal(request) {
               return request.headers.get("Authorization") === "Bearer owner"
-                ? owner
+                ? {
+                    ...owner,
+                    sessionId: "http-word-choices",
+                    sessionExpiresAt: Date.now() + 60_000,
+                  }
                 : client;
             },
           },
@@ -522,6 +561,47 @@ test("writing tools require separate permission and durable encrypted single-sen
         assert.equal(
           (await call(`/v1/browser/writing/requests/${input.id}/cancel`, {}))
             .status,
+          200,
+        );
+        assert.equal((await call("/v1/word-choices/consent")).status, 403);
+        assert.equal(
+          (await call("/v1/word-choices/consent", undefined, "owner")).status,
+          200,
+        );
+        assert.equal(
+          (
+            await call(
+              "/v1/word-choices/consent",
+              { policy, accepted: true },
+              "owner",
+            )
+          ).status,
+          200,
+        );
+        const word = { ...request("synonyms"), sentence: "bright" };
+        assert.equal(
+          (await call("/v1/word-choices/requests", word, "owner")).status,
+          202,
+        );
+        await runTask(worker, handlers, { id: word.id });
+        const ready = await call(
+          `/v1/word-choices/requests/${word.id}`,
+          undefined,
+          "owner",
+        );
+        assert.equal((await ready.json()).data.result.original, "bright");
+        assert.equal(
+          (await call(`/v1/browser/writing/requests/${word.id}`)).status,
+          404,
+        );
+        assert.equal(
+          (
+            await call(
+              `/v1/word-choices/requests/${word.id}/cancel`,
+              {},
+              "owner",
+            )
+          ).status,
           200,
         );
       },

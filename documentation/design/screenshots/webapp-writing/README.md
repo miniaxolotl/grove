@@ -1,5 +1,19 @@
 # Webapp writing checks
 
+## Word choices and compact review — 5 December 2026
+
+| Grammar                                                                                 | Word choices                                                                                          | Preview                                                                                 |
+| --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| ![Both repairs for “Despite of” appear below the explanation](compact-grammar-card.png) | ![The selected word and its two alternatives with independent Copy actions](compact-word-choices.png) | ![Preview status and Switch to Write in the compact review](compact-preview-review.png) |
+
+Playwright Chromium, actual dashboard components at `ad6be40` with local writing
+checks and synthetic word-choice responses. The first two are card crops at the
+default desktop viewport (1280 × 720); Preview is a dialog crop at 390 × 844.
+The browser checks that an adjacent-space click keeps the caret where it lands,
+an unconfirmed generation is recovered by request ID, and one Undo restores the
+selected occurrence. The earlier card is shown below. These captures use no
+live provider or production notes.
+
 ## Focused corrections — 4 December 2026
 
 | Before, 390px                                                                                      | After, 390px                                                                                        | Short, 320px                                                                                              | Desktop, 1440px                                                                                       |

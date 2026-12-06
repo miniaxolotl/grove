@@ -80,6 +80,8 @@ import {
   WritingStatusButton,
 } from "./note-writing";
 import { WritingSuggestions } from "./writing-suggestions";
+import dynamic from "next/dynamic";
+const WordChoices = dynamic(() => import("./word-choices"), { ssr: false });
 import { findGroveLinks } from "@lib/shared/internal-link-source";
 import { parseSectionHref } from "@lib/shared/linked-sections";
 import { LinkEditor, type LinkDraft } from "./link-editor";
@@ -864,15 +866,19 @@ export function MarkdownEditor({
           aria-haspopup="dialog"
           aria-expanded={proofing.listOpen}
           aria-description={
-            proofing.status === "off"
-              ? "Writing checks paused"
-              : proofing.status === "checking"
-                ? "Checking spelling and grammar"
-                : proofing.status === "unavailable"
-                  ? "Writing checks unavailable"
-                  : proofing.status === "idle"
-                    ? "Ready to check"
-                    : `${proofing.issues.length} suggestions found`
+            disabled
+              ? "This note is read-only."
+              : preview
+                ? "You’re in Preview."
+                : proofing.status === "off"
+                  ? "Writing checks are off."
+                  : proofing.status === "checking"
+                    ? "Checking spelling and grammar"
+                    : proofing.status === "unavailable"
+                      ? "Writing checks unavailable"
+                      : proofing.status === "idle"
+                        ? "Ready to check"
+                        : `${proofing.issues.length} suggestions found`
           }
           onClick={() => {
             proofing.selectIssue(null);
@@ -1211,11 +1217,31 @@ export function MarkdownEditor({
           }}
         />
       )}
+      {proofing.word && !proofing.selected && !proofing.listOpen && (
+        <WordChoices
+          key={`${proofing.word.sessionId}:${proofing.word.from}:${proofing.word.to}`}
+          word={proofing.word}
+          onClose={(restore) => {
+            proofing.clearWord();
+            if (restore) proofingView?.focus();
+          }}
+        />
+      )}
       {proofing.listOpen && (
         <WritingSuggestions
           proofing={proofing}
           view={proofingView}
-          readOnly={preview || disabled}
+          readOnly={disabled}
+          preview={preview}
+          switchToWrite={
+            onPreviewChange && !disabled
+              ? () => {
+                  setWritingMode("live");
+                  onPreviewChange(false);
+                  proofing.setListOpen(false);
+                }
+              : undefined
+          }
         />
       )}
       {limit && (

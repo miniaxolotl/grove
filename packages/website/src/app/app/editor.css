@@ -905,11 +905,11 @@ button.grove-writing-status:hover {
   visibility: hidden;
   position: fixed;
   z-index: 60;
-  width: min(340px, calc(100vw - 24px));
+  width: min(310px, calc(100vw - 24px));
   max-height: min(420px, calc(100dvh - 24px));
   overflow: auto;
   overscroll-behavior: contain;
-  padding: 14px;
+  padding: 10px 12px;
   border: 1px solid var(--color-line);
   border-radius: 8px;
   color: var(--color-forest);
@@ -924,6 +924,8 @@ button.grove-writing-status:hover {
   outline-offset: 2px;
 }
 .grove-writing-card header strong {
+  min-width: 0;
+  overflow-wrap: anywhere;
   font-size: 13px;
   font-weight: 600;
 }
@@ -940,7 +942,7 @@ button.grove-writing-status:hover {
   gap: 12px;
 }
 .grove-writing-card p {
-  margin: 8px 0 12px;
+  margin: 4px 0 8px;
 }
 .grove-writing-replacements {
   display: flex;
@@ -957,9 +959,6 @@ button.grove-writing-status:hover {
   min-height: 40px;
   cursor: pointer;
   overflow-wrap: anywhere;
-}
-.grove-writing-card .grove-writing-replacements {
-  display: grid;
 }
 .grove-writing-card .grove-writing-replacement {
   text-align: start;
@@ -1147,10 +1146,26 @@ button.grove-writing-status:hover {
 .editor-heading .editor-proofing-toggle {
   flex: none;
   position: relative;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  justify-content: center;
+}
+.app-dialog.inspector-dialog:has(.grove-writing-review-controls) {
+  height: auto;
+  max-height: min(620px, calc(var(--overlay-viewport-height, 100dvh) - 24px));
+}
+@media (pointer: fine) {
+  .inspector-dialog:has(.grove-writing-review-controls)
+    > .dialog-heading
+    .app-icon {
+    width: 32px;
+    height: 32px;
+  }
 }
 .editor-proofing-count {
   position: absolute;
-  inset: 0 0 auto auto;
+  inset: -3px -3px auto auto;
   min-width: 16px;
   padding-inline: 2px;
   border-radius: 4px;

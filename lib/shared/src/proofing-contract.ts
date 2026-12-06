@@ -68,7 +68,10 @@ export const proofingResultSchema = z.strictObject({
       z.strictObject({
         id: z.string().max(80),
         rule,
-        message: rule,
+        message: z.union([
+          rule,
+          z.enum(["objectPronoun", "itsContraction", "countableFewer"]),
+        ]),
         from: z.int().nonnegative(),
         to: z.int().max(1500),
         original: z.string().max(160),

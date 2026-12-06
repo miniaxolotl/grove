@@ -71,6 +71,20 @@ export type WritingSelection = {
   to: number;
   original: string;
 };
+/** Check both edges in the editor snapshot before offering a word replacement. */
+export function isWholeWritingWord(
+  source: string,
+  selection: WritingSelection,
+) {
+  if (!isWritingWord(selection.original)) return false;
+  // Three UTF-16 units cover a neighboring code point and an optional joiner.
+  const before = source.slice(Math.max(0, selection.from - 3), selection.from);
+  const after = source.slice(selection.to, selection.to + 3);
+  return (
+    !/[\p{L}\p{M}\p{N}_]['’-]?$/u.test(before) &&
+    !/^['’-]?[\p{L}\p{M}\p{N}_]/u.test(after)
+  );
+}
 const segmenter = new Intl.Segmenter("en", { granularity: "sentence" });
 
 /** Call only after metadata eligibility. Never inspect excluded fields for selection. */
@@ -280,22 +294,54 @@ export function validateWritingAlternatives(
   };
 }
 
-export type WritingWork = {
-  id: string;
-  tool: WritingTool;
-  status:
-    | "queued"
-    | "processing"
-    | "backoff"
-    | "recovering"
-    | "uncertain"
-    | "completed"
-    | "failed"
-    | "cancelled"
-    | "expired";
-  result: WritingAlternatives | null;
-  expiresAt: string;
-};
+const writingWorkSchema = z.object({
+  id: z.uuid(),
+  tool: writingToolSchema,
+  status: z.enum([
+    "queued",
+    "processing",
+    "backoff",
+    "recovering",
+    "uncertain",
+    "completed",
+    "failed",
+    "cancelled",
+    "expired",
+  ]),
+  result: writingAlternativesSchema
+    .extend({
+      language: z.literal("en"),
+      tool: writingToolSchema,
+      original: z.string().min(1).max(writingLimits.sentence),
+    })
+    .nullable(),
+  expiresAt: z.iso.datetime(),
+});
+export type WritingWork = z.infer<typeof writingWorkSchema>;
+/** A status read can only supply choices for the operation the editor opened. */
+export function readWritingWork(
+  data: unknown,
+  expected: Pick<WritingRequest, "id" | "tool">,
+  original: string,
+): WritingWork {
+  const work = writingWorkSchema.parse(data);
+  if (work.id !== expected.id || work.tool !== expected.tool)
+    throw new Error("Writing operation changed");
+  if (work.status === "completed") {
+    if (
+      !work.result ||
+      work.result.original !== original ||
+      work.result.tool !== expected.tool
+    )
+      throw new Error("Writing result changed");
+    if (
+      (work.tool === "synonyms" || work.tool === "antonyms") &&
+      work.result.alternatives.some((text) => text.length > 80)
+    )
+      throw new Error("Word alternative too long");
+  } else if (work.result !== null) throw new Error("Unexpected writing result");
+  return work;
+}
 export type WritingAvailability = {
   available: boolean;
   authorized: boolean;
