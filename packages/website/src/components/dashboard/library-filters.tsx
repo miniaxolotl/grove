@@ -11,10 +11,9 @@ import {
   type SetStateAction,
   type RefObject,
 } from "react";
-import { SlidersHorizontal, X } from "lucide-react";
+import { Check, FunnelX, SlidersHorizontal, X } from "lucide-react";
 import type { Memory, MemoryList } from "@lib/shared/contracts";
 import type { Project } from "@/lib/dashboard-api";
-import { Button } from "./ui/button";
 import { SearchField } from "./ui/search-field";
 import { FilterChip } from "./ui/filter-chip";
 
@@ -113,10 +112,18 @@ export function LibraryFilterBar({
       const above = anchor.top - topEdge - 6;
       const openBelow =
         below >= Math.min(320, (bottomEdge - topEdge) / 2) || below >= above;
-      element.style.maxHeight = `${Math.max(0, openBelow ? below : above)}px`;
+      const viewportHeight = bottomEdge - topEdge;
+      const sideHeight = openBelow ? below : above;
+      // A short window or software keyboard can leave only enough room for
+      // the sticky controls. Let the fields use the whole viewport then.
+      const useViewport = sideHeight < Math.min(240, viewportHeight);
+      element.style.maxHeight = `${useViewport ? viewportHeight : Math.min(sideHeight, viewportHeight)}px`;
       element.style.maxWidth = `${rightEdge - leftEdge}px`;
       element.style.left = `${Math.max(leftEdge, Math.min(anchor.right - element.offsetWidth, rightEdge - element.offsetWidth))}px`;
-      element.style.top = `${Math.max(topEdge, openBelow ? anchor.bottom + 6 : anchor.top - element.offsetHeight - 6)}px`;
+      const anchoredTop = openBelow
+        ? anchor.bottom + 6
+        : anchor.top - element.offsetHeight - 6;
+      element.style.top = `${useViewport ? topEdge : Math.max(topEdge, Math.min(anchoredTop, bottomEdge - element.offsetHeight))}px`;
     };
     const schedule = () => {
       cancelAnimationFrame(frame);
@@ -217,13 +224,11 @@ export function LibraryFilterBar({
         >
           <SlidersHorizontal size={16} />
           <span className="filter-trigger-label">Filters</span>
-          <span
-            className="filter-count"
-            style={{ visibility: active > 0 ? "visible" : "hidden" }}
-            aria-hidden="true"
-          >
-            {active}
-          </span>
+          {active > 0 && (
+            <span className="filter-count" aria-hidden="true">
+              {active}
+            </span>
+          )}
           <span className="sr-only" id={`${id}-active-count`}>
             {active} active filters
           </span>
@@ -343,7 +348,7 @@ export function LibraryFilterBar({
               })),
             ]}
           />
-          <label>
+          <label className="library-topic-field">
             Topic tag
             <input
               value={tag}
@@ -358,14 +363,6 @@ export function LibraryFilterBar({
               ))}
             </datalist>
           </label>
-          <Button
-            type="submit"
-            variant="secondary"
-            className="apply-tag"
-            disabled={tag.trim() === value.tag}
-          >
-            Filter by tag
-          </Button>
           {archive && (
             <Select
               label="Archive status"
@@ -376,24 +373,6 @@ export function LibraryFilterBar({
                 { value: "expired", label: "Expired notes" },
               ]}
             />
-          )}
-          {suggestions.length > 0 && (
-            <div className="topic-suggestions">
-              <span>Suggested topics</span>
-              {suggestions.slice(0, 8).map((topic) => (
-                <button
-                  type="button"
-                  key={topic}
-                  aria-pressed={value.tag === topic}
-                  onClick={() => {
-                    setTag(topic);
-                    update({ tag: topic });
-                  }}
-                >
-                  {topic}
-                </button>
-              ))}
-            </div>
           )}
         </form>
         {active > 0 && (
@@ -478,7 +457,7 @@ export function LibraryFilterBar({
         <div className="library-filter-footer">
           <button
             type="button"
-            className="text-button"
+            className="app-button secondary"
             disabled={!active}
             onClick={() => {
               done.current?.focus({ preventScroll: true });
@@ -490,15 +469,18 @@ export function LibraryFilterBar({
               }));
             }}
           >
-            Clear filters
+            <FunnelX size={16} aria-hidden="true" /> Clear filters
           </button>
           <button
             type="button"
             className="app-button secondary"
             ref={done}
-            onClick={close}
+            onClick={() => {
+              if (tag.trim() !== value.tag) update({ tag: tag.trim() });
+              close();
+            }}
           >
-            Done
+            <Check size={16} aria-hidden="true" /> Done
           </button>
         </div>
       </div>

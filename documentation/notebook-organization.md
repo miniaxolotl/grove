@@ -28,7 +28,9 @@ open. See the [Ask Grove example](design/screenshots/dropdown-contrast/ask-noteb
   **Organize** button and a row’s **Rearrange notebook** action also open it.
   Focus starts on the dialog title, so typing is optional. Close or Escape
   returns to the opener. Changes save immediately.
-- The selection shows its location and, when it has siblings, its position.
+- Tap a notebook’s row or press Enter to open its placement menu. Keyboard users
+  can also press Down Arrow to focus the first action. The button’s accessible
+  name includes its path; an unfiltered row also describes its sibling position.
   **Move up** and **Move down** appear only in available directions. **Move out**
   places a nested notebook after its former parent. **Move to…** opens the
   destination and exact position chooser.
@@ -38,7 +40,8 @@ open. See the [Ask Grove example](design/screenshots/dropdown-contrast/ask-noteb
   offered as destinations. Search matches full ancestor paths, displayed below
   destination names. A preview retains the chosen destination and position even
   when search hides its row. From Organize, Cancel, Close or Escape in the chooser
-  returns focus to **Move to…** with the same notebook selected and search intact.
+  returns focus to the notebook row with the search intact, or to search if the
+  row is no longer visible.
 - Filtered Organize lists omit adjacent Move up/down until the search is cleared;
   a filtered list is not the complete sibling group. Archived notebooks remain in
   their separate list with Restore/Delete, not ordering controls.
@@ -71,10 +74,10 @@ may omit it; undated notebooks sort last in either direction. There is no notebo
 edit timestamp, so Grove does not offer an invented edited-date sort or infer one
 from child notes.
 
-The organizer keeps the tree above the selection’s actions at both sizes.
-Move keeps its action
-footer reachable while destinations and supporting information scroll. Empty
-searches offer Clear search; reopening Organize starts with an unfiltered list.
+Only visible rows offer placement actions. If no notebooks match, clear the
+search using the button in the search field; focus returns to the field.
+Reopening Organize starts with an unfiltered list. The destination chooser keeps
+its action footer reachable while destinations and supporting information scroll.
 
 Every owner tree uses a complete catalog scan before presenting destinations.
 Partial scans never replace the last complete snapshot. A changed scan restarts
@@ -104,10 +107,13 @@ organization operation or an Undo rebase. Other refresh errors remain visible.
 ## Custom note order
 
 Notes have independent owner-only arrangements for **All notes**, **Unfiled** and
-each notebook. Select **Custom order** in Filters, then **Arrange notes**. The
+each notebook. Open **Arrange notes** beside the count; in All notes, first
+select **Custom order** in Filters. The
 dialog reads the complete scope progressively, without applying library search,
-kind or tag refinements. Use up/down beside a note, or its placement menu for the
-start/end; load another page before moving across an unloaded adjacent position.
+kind or tag refinements. Drag a handle to the indicated position, or tap it for up,
+down, start and end. During a drag, Escape cancels the move; press Escape again
+to close Arrange. After a move, focus follows the note to its new position if
+it is on a loaded page. Load another page before moving across an unloaded adjacent position.
 Display date/title sorts never rewrite these arrangements.
 
 New notes append. Moving a note appends it in its new container and preserves its

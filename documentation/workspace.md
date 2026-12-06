@@ -72,7 +72,10 @@ owns connection commands and approval.
   kind, topic, source, date, lifetime and sorting. They apply to the entire matching
   library, not just loaded rows. Queries remain in POST bodies. See
   [search](search.md) for relevance, typo/prefix matching and partial evidence.
-  **Filter by tag** changes the list, not note tags. Active-filter removal names
+  All applicable fields are available when **Filters** opens. On short screens
+  the menu uses the available height so fields can scroll between its header
+  and actions. Press Enter
+  in the topic field or choose **Done** to apply it. Active-filter removal names
   include the selected value. **Grove web app** identifies the original source;
   editing an imported or agent-created note on the web preserves its source.
 - Quick-open note selection has a `?note=<id>` location. Browser Back closes it
@@ -98,16 +101,17 @@ owns connection commands and approval.
   remembered per account
   in this browser without storing note text, names, queries or drafts.
 - Create with the sidebar **+**; **Manage notebooks** browses the catalog. Use
-  **Organize** for sibling order and **Move notebook** for a searchable destination
-  and explicit placement. Notebook grips drag with mouse/pen or a deliberate touch
+  **Organize** and open a notebook’s row for placement actions. **Move to…** lets
+  you search destinations and choose an exact position. Notebook grips drag with mouse/pen or a deliberate touch
   hold; tapping or clicking a grip opens Organize for exact placement. The
   [organization guide](notebook-organization.md) owns full move/retry/Undo behavior
   and device qualification limits. Parent access never grants child access.
-- Choose **Custom order** in Filters, then **Arrange notes** beside the list count.
+- In a notebook, choose **Arrange notes** beside the list count. In All notes,
+  choose **Custom order** in Filters first.
   All notes, each notebook and Unfiled keep independent saved arrangements. The
   arrangement dialog is not limited by the library’s search or other refinements.
-  Arrow buttons and the placement menu work without dragging; they never edit note
-  text or spend AI actions. [Ordering and recovery](notebook-organization.md#custom-note-order)
+  Drag a handle, or open it for placement actions. The first confirmed move
+  switches the list to Custom order. [Ordering and recovery](notebook-organization.md#custom-note-order)
   describes concurrent changes, retries and exports.
 - Select up to 50 loaded notes for batch move/archive/restore/**Delete**.
   Delete hides the note and retained history; there is no in-app restore. The
@@ -276,6 +280,8 @@ edits. [API contracts](server.md#memory-and-notebook-tools) define exact semanti
 
 Open **Linked notes** from a saved note’s toolbar to see related notes and why
 they’re connected. Closing the panel returns to the note without changing the draft.
+If some links couldn’t be checked, the available results remain usable during a retry.
+See [workspace control examples](design/screenshots/workspace-refinement/2026-12-06/README.md).
 Use the editor’s link control to insert a link or a live section quote.
 
 Use **List / Graph** beside **More** in Notes, or beside the note count in an

@@ -80,7 +80,7 @@ export function ConnectionStatus({
   if (!page && loading)
     return (
       <p className="connection-status" role="status">
-        Loading related content…
+        {noteOnly ? "Loading linked notes…" : "Loading related content…"}
       </p>
     );
   if (page?.status === "pending")
@@ -92,7 +92,9 @@ export function ConnectionStatus({
   if (page?.status === "failed")
     return (
       <p className="connection-status" role="status">
-        Some related content couldn’t be checked.
+        {noteOnly
+          ? "Some linked notes couldn’t be checked."
+          : "Some related content couldn’t be checked."}
       </p>
     );
   if (page?.status === "disabled")
@@ -124,6 +126,7 @@ export function ConnectionList({
   onInspect: (item: NoteConnection) => void;
 }) {
   const listId = useId();
+  if (!items.length) return null;
   return (
     <ul className="connection-list">
       {items.map((item) => {
@@ -180,14 +183,45 @@ export function ConnectionPanel({
   const state = useConnections({ level, endpointId, limit: 5 });
   const [selected, setSelected] = useState<NoteConnection>();
   const [retryError, setRetryError] = useState("");
+  const [retrying, setRetrying] = useState(false);
+  const panel = useRef<HTMLElement>(null);
   return (
     <section
+      ref={panel}
+      tabIndex={-1}
       className="connection-panel"
       aria-label={level === "note" ? "Note connections" : "Connected notebooks"}
       data-private
     >
       {level === "notebook" && <h2>Related notebooks</h2>}
-      <ConnectionStatus state={state} noteOnly={level === "note"} />
+      {retryError && !state.error && state.page?.status === "failed" ? (
+        <p className="connection-status" role="alert">
+          {retryError}
+        </p>
+      ) : (
+        <ConnectionStatus state={state} noteOnly={level === "note"} />
+      )}
+      {!state.error && state.page?.status === "failed" && (
+        <button
+          className="text-button"
+          disabled={retrying || state.loading}
+          onClick={async () => {
+            // The retry button can disappear as soon as refreshed rows arrive.
+            panel.current?.focus({ preventScroll: true });
+            setRetrying(true);
+            setRetryError("");
+            try {
+              await api(`/relationships/${level}/${endpointId}/retry`, {});
+            } catch (e) {
+              setRetryError(errorMessage(e));
+            } finally {
+              setRetrying(false);
+            }
+          }}
+        >
+          {retrying ? "Retrying…" : "Retry connections"}
+        </button>
+      )}
       <ConnectionList
         items={state.page?.items ?? []}
         endpointId={endpointId}
@@ -202,22 +236,6 @@ export function ConnectionPanel({
           More connections
         </button>
       )}
-      {state.page?.status === "failed" && (
-        <button
-          className="text-button"
-          onClick={async () => {
-            try {
-              await api(`/relationships/${level}/${endpointId}/retry`, {});
-              setRetryError("");
-            } catch (e) {
-              setRetryError(errorMessage(e));
-            }
-          }}
-        >
-          Retry connections
-        </button>
-      )}
-      {retryError && <p role="alert">{retryError}</p>}
       {selected && (
         <ConnectionInspector
           connection={selected}

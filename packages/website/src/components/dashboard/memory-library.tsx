@@ -293,6 +293,13 @@ export function MemoryLibrary({
     pending.has(memory.id),
   );
 
+  function changeSort(sort: LibraryFilters["sort"]) {
+    setFilters((current) => ({ ...current, sort }));
+    const next = new URLSearchParams(params);
+    if (sort === "auto") next.delete("sort");
+    else next.set("sort", sort);
+    router.push(`${path}${next.size ? `?${next}` : ""}`, { scroll: false });
+  }
   function reload(message?: string) {
     setSelected(null);
     if (message) setNotice(message);
@@ -565,15 +572,7 @@ export function MemoryLibrary({
             input={searchInput}
             value={{ ...filters, project, sort: preferredSort }}
             onChange={setFilters}
-            onSortChange={(sort) => {
-              setFilters((current) => ({ ...current, sort }));
-              const next = new URLSearchParams(params);
-              if (sort === "auto") next.delete("sort");
-              else next.set("sort", sort);
-              router.push(`${path}${next.size ? `?${next}` : ""}`, {
-                scroll: false,
-              });
-            }}
+            onSortChange={changeSort}
             onScopeChange={(project) => {
               const next = new URLSearchParams(params);
               if (project === "all") next.delete("notebook");
@@ -619,7 +618,8 @@ export function MemoryLibrary({
                   </span>
                 )}
               </span>
-              {sort === "custom" && !archive ? (
+              {(sort === "custom" || scopedProject !== undefined) &&
+              !archive ? (
                 <button
                   type="button"
                   className="text-button whitespace-nowrap"
@@ -972,6 +972,10 @@ export function MemoryLibrary({
       )}
       {arranging && (
         <NoteOrganizer
+          key={scopedProject ?? (scopedProject === null ? "unfiled" : "all")}
+          onSaved={() => {
+            if (preferredSort !== "custom") changeSort("custom");
+          }}
           projectId={scopedProject}
           name={
             scopedProject === undefined
