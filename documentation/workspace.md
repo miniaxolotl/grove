@@ -293,8 +293,8 @@ note changes. [Ask tools](ask-tools.md) owns tools/history/composer behavior;
 [document imports](imports.md) owns attachments/full-text review. Uploading or asking
 does not implicitly create a library note. Drafts remain private session memory.
 
-**Settings** keeps section links visible while the selected page scrolls. On narrow
-screens the links wrap instead of scrolling sideways. Writing checks apply immediately
+**Settings** keeps section navigation visible while the selected page scrolls. On narrow
+screens use the section picker beside the title. Writing checks apply immediately
 on this device. Account preference drafts survive section changes; Save submits changed
 controls and retains newer typing, and Discard restores saved values. Availability is
 separate from preferences and provider health. See

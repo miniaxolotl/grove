@@ -1324,6 +1324,41 @@
 .connection-comparison section {
   min-width: 0;
 }
+.connection-review > .connection-comparison {
+  flex-basis: 100%;
+  color: var(--color-forest);
+  padding-block: 12px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 767px) {
+  .app-dialog:has(.linked-notes-heading) {
+    margin: auto 0 0;
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - max(24px, env(safe-area-inset-top)));
+    border-radius: 12px 12px 0 0;
+    padding: 0 max(16px, env(safe-area-inset-right))
+      max(16px, env(safe-area-inset-bottom))
+      max(16px, env(safe-area-inset-left));
+  }
+  .app-dialog:has(.linked-notes-heading) > .dialog-heading {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    padding-block: 8px;
+    background: var(--color-paper);
+  }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  .app-dialog[open]:has(.linked-notes-heading) {
+    animation: linked-panel-enter 160ms ease-out;
+  }
+  @keyframes linked-panel-enter {
+    from {
+      transform: translateY(16px);
+    }
+  }
+}
 .connection-comparison h3 {
   font-size: 1.125rem;
   margin-bottom: 1.25rem;

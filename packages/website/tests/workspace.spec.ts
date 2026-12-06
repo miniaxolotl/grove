@@ -1993,6 +1993,11 @@ test("mobile note controls leave room to read and retain selection for touch for
     expect(
       (await drawer.locator(".writing-layout").boundingBox())!.y,
     ).toBeLessThanOrEqual(176);
+    for (const crumb of await drawer.locator(".notebook-breadcrumbs a").all()) {
+      const bounds = (await crumb.boundingBox())!;
+      expect(bounds.height).toBeGreaterThanOrEqual(24);
+      expect(bounds.width).toBeGreaterThanOrEqual(24);
+    }
     expect(
       await page.evaluate(
         () => (document.activeElement as HTMLElement)?.isContentEditable,
@@ -2997,6 +3002,12 @@ test("connection evidence compares current notes, preserves the editor, and supp
       path: info.outputPath(`relationship-evidence-${width}.png`),
     });
   }
+  await inspector.getByRole("button", { name: "Compare notes" }).click();
+  const inline = inspector.getByRole("region", { name: "Note comparison" });
+  await expect(inline).toContainText("November 2");
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
+  await inspector.getByRole("button", { name: "Hide comparison" }).click();
+  await expect(inline).toHaveCount(0);
   expect(
     (
       await new AxeBuilder({ page })
