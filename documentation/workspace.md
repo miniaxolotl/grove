@@ -72,7 +72,9 @@ owns connection commands and approval.
   kind, topic, source, date, lifetime and sorting. They apply to the entire matching
   library, not just loaded rows. Queries remain in POST bodies. See
   [search](search.md) for relevance, typo/prefix matching and partial evidence.
-  All applicable fields are available when **Filters** opens. Press Enter
+  All applicable fields are available when **Filters** opens. On short screens
+  the menu uses the available height so fields can scroll between its header
+  and actions. Press Enter
   in the topic field or choose **Done** to apply it. Active-filter removal names
   include the selected value. **Grove web app** identifies the original source;
   editing an imported or agent-created note on the web preserves its source.

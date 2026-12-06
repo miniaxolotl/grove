@@ -1738,9 +1738,6 @@ html:has(.grove-app) {
   border-top: 1px solid var(--color-line);
   background: #fff;
 }
-.library-filter-footer > .text-button {
-  min-height: 36px;
-}
 .filter-chips {
   gap: 4px;
   margin-top: 6px;
@@ -1841,7 +1838,7 @@ html:has(.grove-app) {
     min-height: 44px;
   }
   .library-filter-popover .filter-chips button,
-  .library-filter-footer > .text-button {
+  .library-filter-footer > .app-button {
     min-height: 44px;
   }
 }
