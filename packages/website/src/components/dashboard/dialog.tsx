@@ -28,7 +28,7 @@ export function Dialog({
   close: () => void;
   panel?: boolean;
   busy?: boolean;
-  variant?: "default" | "palette" | "inspector";
+  variant?: "default" | "palette" | "inspector" | "sharing";
   header?: React.ReactNode;
   onDismissed?: () => void;
 }) {

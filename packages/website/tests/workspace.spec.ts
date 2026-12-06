@@ -4256,7 +4256,7 @@ async function shareFixture(page: Page) {
   const states = new Map<string, ShareState>();
   const calls: { path: string; body: Record<string, unknown> }[] = [];
   const receipts = new Map<string, ShareState>();
-  const controls = { loseResponse: false };
+  const controls = { loseResponse: false, failWrite: false, failRead: false };
   const get = (id: string): ShareState => {
     if (!states.has(id))
       states.set(id, {
@@ -4296,6 +4296,11 @@ async function shareFixture(page: Page) {
             (value) => value.direct?.id === path.split("/")[2],
           )!
         : get(path.split("/")[2]);
+      if (request.method() === "GET" && controls.failRead) return route.abort();
+      if (request.method() !== "GET" && controls.failWrite) {
+        controls.failWrite = false;
+        return route.abort();
+      }
       if (request.method() === "GET")
         return route.fulfill({ json: { success: true, data: state } });
       const input = (
@@ -4406,15 +4411,13 @@ test("sharing controls keep stable links, retry uncertain writes and show inheri
   await page.keyboard.press("Enter");
   await expect(dialog.getByLabel("Current link")).toHaveValue(first);
   sharing.controls.loseResponse = true;
-  await dialog.getByRole("button", { name: "Replace link" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("Change not confirmed");
+  await dialog.getByText("Manage link", { exact: true }).click();
   await dialog.getByRole("button", { name: "Replace link" }).click();
   await expect(dialog.getByLabel("Current link")).not.toHaveValue(first);
   const rotations = sharing.calls.filter((call) =>
     call.path.endsWith("/rotate"),
   );
-  expect(rotations).toHaveLength(2);
-  expect(rotations[0].body.operationId).toBe(rotations[1].body.operationId);
+  expect(rotations).toHaveLength(1);
   await chooseOption(
     dialog.getByRole("combobox", { name: "General access" }),
     "restricted",
@@ -4431,6 +4434,9 @@ test("sharing controls keep stable links, retry uncertain writes and show inheri
     page.getByRole("dialog", { name: "Share notebook" }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Back to note", exact: true }).click();
+  await expect(
+    dialog.getByRole("button", { name: `${project.name} sharing settings` }),
+  ).toBeFocused();
   for (const width of [1440, 390, 320]) {
     await page.setViewportSize({ width, height: 900 });
     expect(
@@ -4478,11 +4484,20 @@ test("timed sharing offers six durations, stages expiry edits and preserves retr
     ).toBeVisible();
   await page.keyboard.press("Escape");
   await chooseOption(expiry, "1h");
+  sharing.controls.failWrite = true;
+  sharing.controls.failRead = true;
+  await dialog.getByRole("button", { name: "Create link" }).click();
+  await expect(dialog.getByRole("alert")).toContainText(
+    "couldn’t be confirmed",
+  );
+  await expect(dialog.getByRole("button", { name: "Cancel" })).toHaveCount(0);
+  sharing.controls.failRead = false;
+  await dialog.getByRole("button", { name: "Check link status" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("Change not confirmed");
   sharing.controls.loseResponse = true;
   await dialog.getByRole("button", { name: "Create link" }).click();
-  await expect(dialog.getByRole("alert")).toContainText("Change not confirmed");
+  await expect(dialog.getByLabel("Current link")).toBeVisible();
   const deadline = sharing.get(note.id).direct!.expiresAt!;
-  await dialog.getByRole("button", { name: "Create link" }).click();
   await expect(dialog.locator("time")).toHaveAttribute("datetime", deadline);
   const link = await dialog.getByLabel("Current link").inputValue();
   const creates = sharing.calls.filter((call) => call.body?.duration === "1h");
@@ -4501,6 +4516,7 @@ test("timed sharing offers six durations, stages expiry edits and preserves retr
   await expect(dialog.getByLabel("Current link")).toHaveValue(link);
   const saved = sharing.get(note.id).direct!.expiresAt!;
   expect(Date.parse(saved)).toBeGreaterThan(Date.parse(deadline));
+  await dialog.getByText("Manage link", { exact: true }).click();
   await dialog.getByRole("button", { name: "Replace link" }).click();
   await expect(dialog.getByLabel("Current link")).not.toHaveValue(link);
   await expect(dialog.locator("time")).toHaveAttribute("datetime", saved);
@@ -4572,7 +4588,7 @@ test("notebook sharing entry points preserve scope and refresh conflicting setti
   const dialog = page.getByRole("dialog", { name: "Share notebook" });
   await expect(
     dialog.getByRole("combobox", { name: "Notebook scope" }),
-  ).toContainText("This notebook only");
+  ).toHaveCount(0);
   await chooseOption(
     dialog.getByRole("combobox", { name: "General access" }),
     "anyone",
@@ -4711,6 +4727,14 @@ test("staged sharing changes keep the published link clear and recover from bloc
   await expect(link).toHaveValue(original);
   await expect(dialog.getByRole("status")).toHaveText("Changes saved");
 
+  await page.evaluate(() =>
+    Object.defineProperty(navigator.clipboard, "writeText", {
+      configurable: true,
+      value: async () => {},
+    }),
+  );
+  await copy.click();
+  await expect(copy).toHaveText("Copied");
   await page.evaluate(() => {
     Object.defineProperty(navigator.clipboard, "writeText", {
       configurable: true,
@@ -4722,6 +4746,8 @@ test("staged sharing changes keep the published link clear and recover from bloc
   });
   await copy.click();
   await expect(dialog.getByRole("alert")).toContainText("copy it manually");
+  await expect(copy).toHaveText("Copy link");
+  await expect(dialog.getByRole("status")).toBeEmpty();
   await expect(link).toBeFocused();
   expect(
     await link.evaluate((element: HTMLInputElement) =>
@@ -4779,6 +4805,7 @@ test("sharing an editing note permits revocation while retaining the pending dra
   await started.promise;
   await openNoteAction(drawer, "Share note");
   const dialog = page.getByRole("dialog", { name: "Share note", exact: true });
+  await dialog.getByText("Manage link", { exact: true }).click();
   await expect(
     dialog.getByRole("button", { name: "Replace link" }),
   ).toBeDisabled();
