@@ -33,7 +33,11 @@ conflicting. Attributes must be recorded in the original notes: Grove does not
 look up missing directors, brands or ingredients or fill them from model knowledge.
 Ingredient roles, negation, uncertainty and explicit supersession matter.
 
-**Compare notes** opens a read-only comparison over the retained editor.
+On phones, **Linked notes** opens a bottom panel. **Compare notes** expands
+the two read-only notes below the review actions on narrow screens.
+**Hide comparison** returns to the connection, and **Back to linked notes**
+returns to the list. On wide screens, comparison opens in its own panel over
+the retained editor.
 **Dismiss suggestion** removes the connection from both views. **Undo dismissal**
 checks the assessment revision and review version; it cannot overwrite a newer
 review or changed sources. Ask Grove's explicit preview/apply/undo flow remains

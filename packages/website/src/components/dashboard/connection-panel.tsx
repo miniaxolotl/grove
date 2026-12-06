@@ -18,6 +18,7 @@ import {
   type NoteConnection,
 } from "@lib/shared/relationships";
 import { errorMessage } from "@/lib/dashboard-api";
+import { withoutRepeatedTitle } from "@/lib/shared-note-document";
 import { useWorkspaceCache, useWorkspaceApi } from "./workspace-cache";
 import { Dialog, useDialogBusy } from "./dialog";
 import { IconButton } from "./ui/button";
@@ -344,7 +345,10 @@ function ConnectionDetails({ connection }: { connection: NoteConnection }) {
     return () => setDialogBusy(false);
   }, [busy, setDialogBusy]);
   const [error, setError] = useState("");
-  const [comparison, setComparison] = useState<Memory[]>();
+  const [comparison, setComparison] = useState<{
+    notes: Memory[];
+    inline: boolean;
+  }>();
   const [showEvidence, setShowEvidence] = useState(false);
   const operations = useRef(new Map<string, string>());
   const reviewButton = useRef<HTMLButtonElement>(null);
@@ -408,13 +412,35 @@ function ConnectionDetails({ connection }: { connection: NoteConnection }) {
         );
         return;
       }
-      setComparison(notes);
+      setComparison({
+        notes,
+        inline: window.matchMedia("(width < 1100px)").matches,
+      });
     } catch (e) {
       setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
   }
+  const comparedNotes = current && comparison && (
+    <section className="connection-comparison" aria-label="Note comparison">
+      {comparison.notes.map((note) => {
+        const title =
+          note.id === current.from.id ? current.from.title : current.to.title;
+        return (
+          <section key={note.id}>
+            <h3>{title}</h3>
+            <Markdown
+              headings={[]}
+              media={{ noteId: note.id, version: note.version }}
+            >
+              {withoutRepeatedTitle(note.content, title)}
+            </Markdown>
+          </section>
+        );
+      })}
+    </section>
+  );
   return (
     <div className="connection-inspector" data-private>
       {error && (
@@ -513,9 +539,14 @@ function ConnectionDetails({ connection }: { connection: NoteConnection }) {
               <button
                 className="text-button"
                 aria-disabled={busy}
-                onClick={() => void compare()}
+                aria-expanded={!!comparison}
+                onClick={() => {
+                  if (busy) return;
+                  if (comparison?.inline) setComparison(undefined);
+                  else void compare();
+                }}
               >
-                Compare notes
+                {comparison?.inline ? "Hide comparison" : "Compare notes"}
               </button>
             )}
             <button
@@ -528,24 +559,16 @@ function ConnectionDetails({ connection }: { connection: NoteConnection }) {
             </button>
             {current.dismissed && <p role="status">Dismissed.</p>}
           </div>
+          {comparison?.inline && comparedNotes}
         </>
       )}
-      {current && comparison && (
+      {comparedNotes && !comparison?.inline && (
         <Dialog
           title="Compare notes"
           close={() => setComparison(undefined)}
           panel
         >
-          <div className="connection-comparison">
-            {comparison.map((note) => (
-              <section key={note.id}>
-                <h3>{note.content.split("\n")[0].replace(/^#+\s*/, "")}</h3>
-                <Markdown media={{ noteId: note.id, version: note.version }}>
-                  {note.content}
-                </Markdown>
-              </section>
-            ))}
-          </div>
+          {comparedNotes}
         </Dialog>
       )}
     </div>

@@ -1993,6 +1993,11 @@ test("mobile note controls leave room to read and retain selection for touch for
     expect(
       (await drawer.locator(".writing-layout").boundingBox())!.y,
     ).toBeLessThanOrEqual(176);
+    for (const crumb of await drawer.locator(".notebook-breadcrumbs a").all()) {
+      const bounds = (await crumb.boundingBox())!;
+      expect(bounds.height).toBeGreaterThanOrEqual(24);
+      expect(bounds.width).toBeGreaterThanOrEqual(24);
+    }
     expect(
       await page.evaluate(
         () => (document.activeElement as HTMLElement)?.isContentEditable,
@@ -2197,11 +2202,27 @@ test("one wide note workspace preserves editor history, toggles with shortcuts a
   );
   await expect(drawer.getByText("Private document sources")).toHaveCount(0);
   await expect(drawer.getByText("Agent details", { exact: true })).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const drawerBefore = await drawer.boundingBox();
   await drawer.getByRole("button", { name: "Linked notes" }).click();
   await expect(
     page.getByRole("button", { name: "Related notes: Launch checklist" }),
   ).toBeVisible();
+  expect(await page.locator('dialog[aria-label="Note"]').boundingBox()).toEqual(
+    drawerBefore,
+  );
+  const sheet = page.getByRole("dialog", { name: "Linked notes", exact: true });
+  await expect
+    .poll(async () => {
+      const bounds = (await sheet.boundingBox())!;
+      return Math.round(bounds.y + bounds.height);
+    })
+    .toBe(844);
   await page.keyboard.press("Escape");
+  await expect(
+    drawer.getByRole("button", { name: "Linked notes" }),
+  ).toBeFocused();
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.keyboard.press("Control+e");
   const editor = drawer.getByRole("textbox", {
     name: "What should stay with you?",
@@ -3009,6 +3030,22 @@ test("connection evidence compares current notes, preserves the editor, and supp
       path: info.outputPath(`relationship-evidence-${width}.png`),
     });
   }
+  await inspector.getByRole("button", { name: "Compare notes" }).click();
+  const inline = inspector.getByRole("region", { name: "Note comparison" });
+  await expect(inline).toContainText("November 2");
+  const dismiss = inspector.getByRole("button", { name: "Dismiss suggestion" });
+  expect((await dismiss.boundingBox())!.y).toBeLessThan(
+    (await inline.boundingBox())!.y,
+  );
+  await expect(
+    inline.getByRole("heading", { name: "Launch checklist" }),
+  ).toHaveCount(1);
+  await expect(page.locator("dialog[open]")).toHaveCount(1);
+  await page.screenshot({
+    path: info.outputPath("comparison-actions-phone.png"),
+  });
+  await inspector.getByRole("button", { name: "Hide comparison" }).click();
+  await expect(inline).toHaveCount(0);
   expect(
     (
       await new AxeBuilder({ page })
