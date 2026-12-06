@@ -635,12 +635,30 @@ test("file filters, notebook picker and sorting reset pagination without losing 
     page.getByRole("heading", { name: "Files in Seedling reference" }),
   ).toBeVisible();
   await page.getByRole("button", { name: /^Filters/ }).click();
+  await expect(picker).toBeHidden();
+  await expect(
+    page.getByLabel("Show files").locator('option[value="unfiled"]'),
+  ).toHaveJSProperty("disabled", true);
   await page.getByLabel("File type", { exact: true }).selectOption("image");
   await expect.poll(() => last.kind).toBe("image");
   await page
     .getByRole("button", { name: "Clear filters", exact: true })
     .click();
   await expect.poll(() => last.kind).toBeUndefined();
+  expect(last.projectId).toBe(projectId);
+  // Client-side navigation keeps the workspace mounted, including its saved views.
+  await page.evaluate(() => {
+    history.pushState(
+      {},
+      "",
+      `${location.pathname}${location.search}&query=Budget`,
+    );
+    dispatchEvent(new PopStateEvent("popstate"));
+  });
+  await expect(
+    page.getByRole("searchbox", { name: "Search files" }),
+  ).toHaveValue("Budget");
+  await expect.poll(() => last.query).toBe("Budget");
   expect(last.projectId).toBe(projectId);
 });
 test("an invalid page cursor can recover directly to the first file page", async ({

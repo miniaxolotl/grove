@@ -295,15 +295,13 @@ function FileRow({ file }: { file: UploadedFile }) {
   );
 }
 function FilesView({ initial }: { initial: FileSearch }) {
-  const cache = useWorkspaceCache(),
-    [queryText, setQueryText] = useWorkspaceView(
-      `files:${initial.memoryId ?? initial.conversationId ?? initial.projectId ?? "all"}:query`,
-      initial.query,
-    ),
-    [filters, setFilters] = useWorkspaceView(
-      `files:${initial.memoryId ?? initial.conversationId ?? initial.projectId ?? "all"}:filters`,
-      initial,
-    );
+  const cache = useWorkspaceCache();
+  const viewKey = `files:${JSON.stringify(initial)}`;
+  const [queryText, setQueryText] = useWorkspaceView(
+    `${viewKey}:query`,
+    initial.query,
+  );
+  const [filters, setFilters] = useWorkspaceView(`${viewKey}:filters`, initial);
   const notebooks = useNotebooks();
   const searchInput = useRef<HTMLInputElement>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -328,7 +326,7 @@ function FilesView({ initial }: { initial: FileSearch }) {
     Number(filters.view !== "all") +
     Number(filters.projectId !== initial.projectId);
   const [cursors, setCursors] = useWorkspaceView<(string | undefined)[]>(
-    `files:${initial.memoryId ?? initial.conversationId ?? initial.projectId ?? "all"}:cursors`,
+    `${viewKey}:cursors`,
     [undefined],
   );
   const storage = useQuery({
@@ -526,40 +524,46 @@ function FilesView({ initial }: { initial: FileSearch }) {
               onChange={(event) =>
                 change({
                   view: event.target.value as FileSearch["view"],
-                  ...(event.target.value === "unfiled"
+                  ...(event.target.value === "unfiled" && !initial.projectId
                     ? { projectId: undefined }
                     : {}),
                 })
               }
             >
               {Object.entries(viewLabels).map(([value, label]) => (
-                <option key={value} value={value}>
+                <option
+                  key={value}
+                  value={value}
+                  disabled={!!initial.projectId && value === "unfiled"}
+                >
                   {label}
                 </option>
               ))}
             </select>
           </label>
-          <div className="files-notebook-filter">
-            <span>Notebook</span>
-            <NotebookSelect
-              aria-label="Filter by notebook"
-              projects={notebooks.projects}
-              leading={[
-                { value: "", label: "All notebooks" },
-                ...(filters.projectId &&
-                !notebooks.projects.some((p) => p.id === filters.projectId)
-                  ? [{ value: filters.projectId, label: notebookName }]
-                  : []),
-              ]}
-              value={filters.projectId ?? ""}
-              onValueChange={(projectId) =>
-                change({
-                  projectId: projectId || undefined,
-                  view: filters.view === "unfiled" ? "all" : filters.view,
-                })
-              }
-            />
-          </div>
+          {!initial.projectId && (
+            <div className="files-notebook-filter">
+              <span>Notebook</span>
+              <NotebookSelect
+                aria-label="Filter by notebook"
+                projects={notebooks.projects}
+                leading={[
+                  { value: "", label: "All notebooks" },
+                  ...(filters.projectId &&
+                  !notebooks.projects.some((p) => p.id === filters.projectId)
+                    ? [{ value: filters.projectId, label: notebookName }]
+                    : []),
+                ]}
+                value={filters.projectId ?? ""}
+                onValueChange={(projectId) =>
+                  change({
+                    projectId: projectId || undefined,
+                    view: filters.view === "unfiled" ? "all" : filters.view,
+                  })
+                }
+              />
+            </div>
+          )}
           {notebooks.error ? (
             <div className="files-filter-error">
               <p>
