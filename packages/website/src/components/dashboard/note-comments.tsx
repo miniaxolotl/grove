@@ -13,7 +13,15 @@ import {
   WidgetType,
   type DecorationSet,
 } from "@codemirror/view";
-import { MessageSquare } from "lucide-react";
+import {
+  Check,
+  MessageSquare,
+  Pencil,
+  RotateCcw,
+  Send,
+  TextSelect,
+  Trash2,
+} from "lucide-react";
 import {
   captureCommentSelection,
   type PassageRange,
@@ -533,6 +541,7 @@ export function NoteComments({
                       }
                       onClick={() => void attach()}
                     >
+                      <Send size={15} aria-hidden="true" />
                       Add comment
                     </Button>
                   </>
@@ -606,6 +615,7 @@ export function NoteComments({
                                 }
                               }}
                             >
+                              <TextSelect size={15} aria-hidden="true" />
                               {preview ? "Open in editor" : "Go to passage"}
                             </button>
                           ) : (
@@ -658,6 +668,7 @@ export function NoteComments({
                                       });
                                     }}
                                   >
+                                    <Pencil size={15} aria-hidden="true" />
                                     Edit
                                   </button>
                                   {!m.root && (
@@ -672,6 +683,7 @@ export function NoteComments({
                                         })
                                       }
                                     >
+                                      <Trash2 size={15} aria-hidden="true" />
                                       Delete reply
                                     </button>
                                   )}
@@ -742,6 +754,11 @@ export function NoteComments({
                                 )
                               }
                             >
+                              {editing ? (
+                                <Check size={15} aria-hidden="true" />
+                              ) : (
+                                <Send size={15} aria-hidden="true" />
+                              )}
                               {busy && pending?.action === "reply"
                                 ? "Posting…"
                                 : editing
@@ -774,6 +791,11 @@ export function NoteComments({
                               })
                             }
                           >
+                            {resolved ? (
+                              <RotateCcw size={15} aria-hidden="true" />
+                            ) : (
+                              <Check size={15} aria-hidden="true" />
+                            )}
                             {resolved ? "Reopen" : "Resolve"}
                           </button>
                           <button
@@ -787,6 +809,7 @@ export function NoteComments({
                               })
                             }
                           >
+                            <Trash2 size={15} aria-hidden="true" />
                             Delete discussion
                           </button>
                         </nav>

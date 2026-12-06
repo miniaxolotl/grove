@@ -1216,6 +1216,7 @@ button.grove-writing-status:hover {
 }
 .note-comment-panel {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
   overflow-wrap: anywhere;
 }
@@ -1256,6 +1257,9 @@ button.grove-writing-status:hover {
   white-space: pre-wrap;
 }
 .note-comment-panel button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   justify-self: start;
 }
 .note-comment-panel .segmented-control {

@@ -9,6 +9,7 @@ import {
   FileText,
   Folder,
   Link2,
+  Unlink,
   RefreshCw,
 } from "lucide-react";
 import { shareDurations } from "@lib/shared/share-durations";
@@ -251,6 +252,7 @@ export default function ShareSettings({
       <div>
         <p role="alert">Current link access couldn’t be confirmed.</p>
         <button className="app-button" onClick={() => void checkLink()}>
+          <RefreshCw size={16} aria-hidden="true" />
           Check link status
         </button>
       </div>
@@ -595,6 +597,14 @@ export default function ShareSettings({
             else close();
           }}
         >
+          {changed &&
+            (access === "restricted" && active ? (
+              <Unlink size={16} aria-hidden="true" />
+            ) : active ? (
+              <Check size={16} aria-hidden="true" />
+            ) : (
+              <Link2 size={16} aria-hidden="true" />
+            ))}
           {canCopy &&
             (copied ? (
               <Check size={16} aria-hidden="true" />
