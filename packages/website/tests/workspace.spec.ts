@@ -2202,11 +2202,27 @@ test("one wide note workspace preserves editor history, toggles with shortcuts a
   );
   await expect(drawer.getByText("Private document sources")).toHaveCount(0);
   await expect(drawer.getByText("Agent details", { exact: true })).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  const drawerBefore = await drawer.boundingBox();
   await drawer.getByRole("button", { name: "Linked notes" }).click();
   await expect(
     page.getByRole("button", { name: "Related notes: Launch checklist" }),
   ).toBeVisible();
+  expect(await page.locator('dialog[aria-label="Note"]').boundingBox()).toEqual(
+    drawerBefore,
+  );
+  const sheet = page.getByRole("dialog", { name: "Linked notes", exact: true });
+  await expect
+    .poll(async () => {
+      const bounds = (await sheet.boundingBox())!;
+      return Math.round(bounds.y + bounds.height);
+    })
+    .toBe(844);
   await page.keyboard.press("Escape");
+  await expect(
+    drawer.getByRole("button", { name: "Linked notes" }),
+  ).toBeFocused();
+  await page.setViewportSize({ width: 1440, height: 1000 });
   await page.keyboard.press("Control+e");
   const editor = drawer.getByRole("textbox", {
     name: "What should stay with you?",

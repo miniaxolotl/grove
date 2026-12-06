@@ -443,9 +443,11 @@ html:has(.grove-app) {
   gap: 8px;
   font-weight: 600;
 }
-.app-dialog:has(.linked-notes-heading) {
-  margin-block: clamp(12px, 8dvh, 64px) auto;
-  max-height: calc(100dvh - clamp(12px, 8dvh, 64px) - 16px);
+@media (min-width: 768px) {
+  .app-dialog:has(> .dialog-heading > .linked-notes-heading) {
+    margin-block: clamp(12px, 8dvh, 64px) auto;
+    max-height: calc(100dvh - clamp(12px, 8dvh, 64px) - 16px);
+  }
 }
 .note-editor-bar .note-linked-trigger {
   width: auto;
