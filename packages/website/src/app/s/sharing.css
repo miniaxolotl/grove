@@ -368,6 +368,27 @@ body:has(.shared-page) {
   width: 100%;
   text-align: left;
 }
+@media (max-width: 1099px) and (pointer: coarse) {
+  .shared-workspace
+    .palette-dialog:has(.shared-reader-results[data-mode="search"]) {
+    height: auto;
+  }
+  .shared-workspace
+    .palette-body:has(.shared-reader-results[data-mode="search"]),
+  .shared-reader-results[data-mode="search"] {
+    flex: 0 1 auto;
+  }
+  .shared-reader-results[data-mode="search"]:empty,
+  .shared-search-status:empty {
+    padding: 0;
+    min-height: 0;
+  }
+  .shared-workspace
+    .palette-dialog:has(.shared-reader-results[data-mode="search"])
+    .palette-footer {
+    display: none;
+  }
+}
 .shared-workspace .app-search input:focus-visible {
   outline: none;
 }

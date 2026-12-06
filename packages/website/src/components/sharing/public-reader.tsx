@@ -287,7 +287,7 @@ export function PublicReader({
       setCopyStatus("");
       setManualLink("");
       setOutlineQuery("");
-      if (notebookPanel.current && matchMedia("(max-width: 800px)").matches)
+      if (notebookPanel.current && matchMedia("(width < 1100px)").matches)
         notebookPanel.current.open = false;
       requestAnimationFrame(() => {
         // A newer outline/section action owns focus and scroll, even if this

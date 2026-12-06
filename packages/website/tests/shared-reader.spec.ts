@@ -260,6 +260,53 @@ test("reader states fit desktop, tablet and narrow phone widths", async ({
   }
 });
 
+test("landscape notebook navigation reveals the note and Back restores contents", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto(`${root}/notes/${one}`);
+  const contents = page.locator(".shared-navigation");
+  await contents.locator("summary").click();
+  await contents.getByRole("link", { name: "More notes" }).click();
+  await contents.getByRole("link", { name: "Another shared note" }).click();
+  await expect(page.locator("article h1")).toHaveText("Another shared note");
+  await expect(contents).not.toHaveAttribute("open", "");
+  await expect(page.locator("article h1")).toBeInViewport();
+  await page.goBack();
+  await expect(page.locator("article h1")).toHaveText("A shared idea");
+  await expect(contents).toHaveAttribute("open", "");
+});
+
+test("shared search keeps the field in place as touch results arrive", async ({
+  browser,
+  baseURL,
+}) => {
+  const context = await browser.newContext({
+    baseURL,
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 320, height: 568 },
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto(`${root}/notes/${one}`);
+    await page.getByRole("button", { name: "Find a note" }).tap();
+    const dialog = page.getByRole("dialog", { name: "Find a note" });
+    const field = dialog.getByRole("combobox");
+    await expect(field).toBeFocused();
+    expect((await dialog.boundingBox())!.height).toBeLessThan(120);
+    const top = (await field.boundingBox())!.y;
+    await field.fill("Another");
+    const result = dialog.getByRole("option", { name: /Another shared note/ });
+    await expect(result).toBeInViewport({ ratio: 1 });
+    expect((await field.boundingBox())!.y).toBeCloseTo(top, 0);
+    await result.tap();
+    await expect(page.locator("article h1")).toHaveText("Another shared note");
+  } finally {
+    await context.close();
+  }
+});
+
 test("slow navigation keeps the shell stable and an obsolete response cannot replace the selection", async ({
   page,
 }) => {

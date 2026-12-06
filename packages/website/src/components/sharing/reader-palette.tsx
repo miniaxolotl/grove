@@ -218,6 +218,7 @@ export function ReaderPalette({
     >
       <div
         className="shared-reader-results"
+        data-mode={mode}
         role="listbox"
         id={id}
         aria-label={mode === "search" ? "Notes" : "Commands"}
