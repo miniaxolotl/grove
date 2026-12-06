@@ -583,6 +583,17 @@ html:has(.grove-app) {
   min-height: 15rem;
   overscroll-behavior-y: auto;
 }
+@media (max-width: 1023px) and (max-height: 740px) {
+  .app-content > .ask-console .ask-conversation:has(> .ask-question-ideas) {
+    flex: 0 0 auto;
+    height: auto;
+    min-height: 0;
+    padding-block: 0;
+  }
+  .app-content > .ask-console .ask-question-ideas {
+    margin-block: 4px;
+  }
+}
 .ask-reading-controls {
   display: flex;
   justify-content: flex-end;
