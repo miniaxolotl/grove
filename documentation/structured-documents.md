@@ -52,6 +52,7 @@ can no longer be identified, **Passage changed** retains the original excerpt an
 discussion. Use **Choose new passage**, select the replacement in the editor,
 then confirm **Attach here**. Comment changes do not edit Markdown, create note
 revisions, or appear in shared links. Only the owner can read or change them.
+Readers use separate [shared discussions](sharing.md#shared-discussions) when the link allows them.
 
 Unsent replies stay with their thread while navigating within the same signed-in
 tab. Reloading, signing out, or losing access clears them. A reply whose save

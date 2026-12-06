@@ -1,5 +1,19 @@
 # Shared readers
 
+## Shared discussions — 6 December 2026
+
+Chromium, reader `145520c`, Next build `YoWuUglyE3lk96apNxH9z`. Both captures use
+the same synthetic note. The desktop reader opened a marked passage. The phone
+reader retried a reply after a lost response: the confirmed reply appears once
+and the unsent follow-up remains in the composer.
+
+| Passage discussion (1440×900)                                        | Reply recovery (390×700)                                          |
+| -------------------------------------------------------------------- | ----------------------------------------------------------------- |
+| ![Passage discussion beside the note](shared-discussion-desktop.png) | ![Posted reply and unsent follow-up](shared-discussion-phone.png) |
+
+Related workspace fixtures show the [owner's link permission and copy action](../public-sharing/discussion-permission-390.png)
+and the separate [private passage picker and reply](../structured-documents/discussion-review-1440.png).
+
 ## Borderless reading lists — 30 November 2026
 
 Source `2ac21714867197812fa1021c8820310e896c90e6`, production build
