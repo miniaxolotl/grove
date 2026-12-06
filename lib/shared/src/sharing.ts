@@ -4,6 +4,8 @@ import { noteTitle } from "./search.ts";
 import { SHARE_CURSOR_MAX } from "./limits.ts";
 
 export const shareTokenSchema = z.string().regex(/^gsh_[A-Za-z0-9_-]{43}$/);
+export const discussionPermission = z.enum(["view", "discuss", "comment"]);
+export type DiscussionPermission = z.infer<typeof discussionPermission>;
 export const shareDurationSchema = z.enum([
   "1h",
   "4h",
@@ -25,15 +27,19 @@ export const shareEnableSchema = shareMutationSchema.extend({
   expectedTargetVersion: z.number().int().positive(),
   includeDescendants: z.boolean().default(false),
   duration: shareDurationSchema.nullable().optional(),
+  permission: discussionPermission.optional(),
 });
 export const shareScopeSchema = shareMutationSchema
   .extend({
     includeDescendants: z.boolean().optional(),
     duration: shareDurationSchema.nullable().optional(),
+    permission: discussionPermission.optional(),
   })
   .refine(
     (value) =>
-      value.includeDescendants !== undefined || value.duration !== undefined,
+      value.includeDescendants !== undefined ||
+      value.duration !== undefined ||
+      value.permission !== undefined,
     "Choose a sharing setting to change",
   );
 export const publicShareQuerySchema = z
@@ -52,6 +58,7 @@ export type ShareState = {
     id: string;
     version: number;
     active: boolean;
+    permission?: DiscussionPermission;
     includeDescendants: boolean;
     duration: ShareDuration | null;
     expiresAt: string | null;
@@ -70,6 +77,12 @@ export const publicNoteSchema = z
     content: z.string(),
     updatedAt: z.string(),
     linkedNoteIds: z.array(uuidSchema),
+    discussion: z
+      .object({
+        permission: z.enum(["discuss", "comment"]),
+        version: z.number().int().positive(),
+      })
+      .optional(),
   })
   .strict();
 export const publicShareSchema = z

@@ -111,7 +111,12 @@ import {
   shareEnableSchema,
   shareMutationSchema,
   shareScopeSchema,
+  shareTokenSchema,
 } from "@lib/shared/sharing";
+import {
+  discussionAction,
+  discussionRead,
+} from "@lib/shared/shared-discussions";
 import type { Authentication } from "./auth.ts";
 import type { MediaStore } from "./media-store.ts";
 import { verifyImage } from "./media-images.ts";
@@ -1558,6 +1563,44 @@ export function createApp(deps: AppDependencies) {
       ),
     }),
   );
+  app.post("/public/shares/:token/notes/:id/discussions", async (c) =>
+    c.json({
+      success: true,
+      data: await sharing.discussions(
+        c.req.param("token"),
+        c.req.param("id"),
+        await body(c, discussionRead),
+      ),
+    }),
+  );
+  app.post("/v1/shared-discussions", async (c) => {
+    const input = await body(
+      c,
+      z
+        .object({
+          token: shareTokenSchema,
+          noteId: uuidSchema,
+          action: discussionAction,
+          session: z.string().max(64).optional(),
+        })
+        .strict(),
+    );
+    const principal = c.get("principal");
+    const session = sharing.discussionSession(
+      input.token,
+      input.noteId,
+      principal,
+    );
+    if (input.action.action !== "read" && input.session !== session)
+      throw new GroveError("unauthorized", "Sign-in changed.", 401);
+    const data = await sharing.discussions(
+      input.token,
+      input.noteId,
+      input.action,
+      principal,
+    );
+    return c.json({ success: true, data: { ...data, session } });
+  });
   app.get("/public/shares/:token", async (c) =>
     c.json({
       success: true,

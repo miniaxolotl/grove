@@ -203,6 +203,7 @@ export async function probeDatabase(db: Knex) {
     "SELECT mapped_version, range_start, range_end FROM note_comment_threads LIMIT 0",
   );
   await db.raw("SELECT thread_id, body FROM note_comment_messages LIMIT 0");
+  await db.raw("SELECT permission FROM public_shares LIMIT 0");
 }
 
 /** Explicit transaction binding; no module-global connection or tenant state. */

@@ -17,6 +17,7 @@ import {
   type ShareTarget,
 } from "@lib/shared/sharing";
 import { createApp } from "../../packages/api/src/app.ts";
+import { captureCommentSelection } from "@lib/shared/comment-passages";
 
 const url = process.env.TEST_DATABASE_URL;
 const ownerUrl = process.env.TEST_MIGRATION_DATABASE_URL;
@@ -36,9 +37,14 @@ const sharing = new Sharing(service, {
 });
 const secret = (state: ShareState) =>
   new URL(state.direct!.url!).pathname.split("/").at(-1)!;
-const enable = (target: ShareTarget, version = 1, includeDescendants = false) =>
+const enable = (
+  target: ShareTarget,
+  version = 1,
+  includeDescendants = false,
+  principal = alice,
+) =>
   sharing.enable(
-    alice,
+    principal,
     target,
     shareEnableSchema.parse({
       operationId: randomUUID(),
@@ -51,6 +57,218 @@ const notebook = (name: string, parentId?: string) =>
   service.project(alice, { name, identity: randomUUID(), parentId });
 let alice: Principal;
 let bob: Principal;
+test("shared discussions follow a note only through live discussion-enabled links", async () => {
+  const subject = `user_discussions_${randomUUID()}`;
+  const { rows } = await db.raw("SELECT * FROM grove_account(?)", [subject]);
+  const alice = sessionPrincipal(rows[0].id, subject);
+  const book = await service.project(alice, {
+    name: "Discussion notebook",
+    identity: randomUUID(),
+  });
+  const source = "# Trip\n\nPack 🎒 twice; pack 🎒 again.";
+  const note = await save(alice, source, book.id);
+  const direct = await enable(
+    { kind: "note", id: note.id },
+    note.version,
+    false,
+    alice,
+  );
+  const covering = await enable(
+    { kind: "notebook", id: book.id },
+    book.version,
+    false,
+    alice,
+  );
+  const first = secret(direct),
+    second = secret(covering);
+  const read = { action: "read" };
+  await assert.rejects(sharing.discussions(first, note.id, read), {
+    code: "not_found",
+  });
+  const settings = (
+    permission: "view" | "discuss" | "comment",
+    expectedVersion: number,
+  ) => ({ operationId: randomUUID(), permission, expectedVersion });
+  await sharing.change(
+    alice,
+    direct.direct!.id,
+    "scope",
+    settings("comment", 1),
+  );
+  await sharing.change(
+    alice,
+    covering.direct!.id,
+    "scope",
+    settings("discuss", 1),
+  );
+  const from = source.lastIndexOf("🎒");
+  const create = {
+    action: "create",
+    operationId: randomUUID(),
+    displayName: "Hiker",
+    body: "Which pack?",
+    noteVersion: note.version,
+    selection: await captureCommentSelection(source, { from, to: from + 2 }),
+  };
+  const app = createApp({
+    memories: service,
+    shareLinkKey: "ab".repeat(32),
+    auth: {
+      async principal() {
+        return bob;
+      },
+    },
+    siteUrl: "https://grove.example.test",
+    origin: "https://api.example.test",
+    issuer: "https://clerk.example.test",
+    webhookSecret: "unused",
+    ready: async () => {},
+  });
+  const post = (path: string, body: unknown) =>
+    app.request(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const input = { token: first, noteId: note.id };
+  const signedPath = "/v1/shared-discussions";
+  const anonymousPath = `/public/shares/${second}/notes/${note.id}/discussions`;
+  const { data: identity } = await (
+    await post(signedPath, { ...input, action: read })
+  ).json();
+  assert(identity.session);
+  assert.equal(
+    (await post(signedPath, { ...input, action: create })).status,
+    401,
+  );
+  const created = await post(signedPath, {
+    ...input,
+    action: create,
+    session: identity.session,
+  });
+  assert.equal(created.status, 200);
+  const { data: added } = await created.json();
+  assert.equal(added.messages[0].mine, true);
+  assert.equal(added.threads[0].excerpt, "🎒");
+  assert.deepEqual(added.threads[0].range, { from, to: from + 2 });
+  const publicResponse = await post(anonymousPath, read);
+  assert.equal(publicResponse.status, 200);
+  const { data: publicView } = await publicResponse.json();
+  assert(!publicView.session);
+  assert.equal(publicView.messages[0].mine, false);
+  assert(!JSON.stringify(publicView).includes(bob.accountId));
+  assert.equal(publicView.messages[0].body, "Which pack?");
+  assert.equal(
+    (await sharing.discussions(first, note.id, create, bob)).threads.length,
+    1,
+  );
+  await assert.rejects(sharing.discussions(second, note.id, create, bob), {
+    code: "forbidden",
+  });
+  await assert.rejects(sharing.discussions(first, note.id, create), {
+    code: "forbidden",
+  });
+  assert.deepEqual((await service.comments(alice, note.id)).threads, []);
+  await service.changeComment(alice, note.id, {
+    action: "create",
+    operationId: randomUUID(),
+    noteVersion: 1,
+    selection: create.selection!,
+    body: "Private itinerary",
+  });
+  assert(
+    !JSON.stringify(await sharing.discussions(second, note.id, read)).includes(
+      "Private itinerary",
+    ),
+  );
+  const threadId = added.threadId!;
+  const reply = {
+    action: "reply",
+    threadId,
+    version: 1,
+    operationId: randomUUID(),
+    body: "The green one.",
+    displayName: "Guide",
+  };
+  const replies = await sharing.discussions(first, note.id, reply, alice);
+  assert.equal(replies.messages.length, 2);
+  assert.equal(
+    (await sharing.discussions(first, note.id, reply, alice)).messages.length,
+    2,
+  );
+  const remove = {
+    action: "remove",
+    threadId,
+    version: 2,
+    messageId: reply.operationId,
+    operationId: randomUUID(),
+  };
+  await assert.rejects(sharing.discussions(first, note.id, remove, bob), {
+    code: "forbidden",
+  });
+  assert.equal(
+    (await sharing.discussions(first, note.id, remove, alice)).messages[1].body,
+    null,
+  );
+  const edit = {
+    action: "edit",
+    threadId,
+    version: 3,
+    messageId: create.operationId,
+    body: "Which green pack?",
+    operationId: randomUUID(),
+  };
+  assert.equal(
+    (await sharing.discussions(first, note.id, edit, bob)).messages[0].body,
+    edit.body,
+  );
+  const resolve = {
+    action: "resolve",
+    threadId,
+    version: 4,
+    resolved: true,
+    operationId: randomUUID(),
+  };
+  await assert.rejects(sharing.discussions(first, note.id, resolve, bob), {
+    code: "forbidden",
+  });
+  assert.equal(
+    (await sharing.discussions(first, note.id, resolve, alice)).threads[0]
+      .resolved,
+    true,
+  );
+  await sharing.change(alice, direct.direct!.id, "revoke", {
+    expectedVersion: 2,
+    operationId: randomUUID(),
+  });
+  await assert.rejects(sharing.discussions(first, note.id, read), {
+    code: "not_found",
+  });
+  assert.equal(
+    (await sharing.discussions(second, note.id, read)).threads.length,
+    1,
+  );
+  const deleted = await sharing.discussions(
+    second,
+    note.id,
+    { action: "delete", threadId, version: 5, operationId: randomUUID() },
+    alice,
+  );
+  assert.equal(deleted.threads.length, 0);
+  await assert.rejects(
+    sharing.discussions(
+      second,
+      note.id,
+      { ...read, threadId },
+      { ...bob, type: "key" },
+    ),
+    { status: 403 },
+  );
+  const outside = await save(alice, "Outside this notebook");
+  await assert.rejects(sharing.discussions(second, outside.id, read), {
+    code: "not_found",
+  });
+});
 test("public navigation resolves cold nested notes, sibling boundaries and scoped title search", async () => {
   const root = await notebook("Reader root");
   const child = await notebook("Reader child", root.id);

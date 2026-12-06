@@ -1,14 +1,41 @@
-# Public read-only sharing
+# Shared notes and notebooks
 
 Owners can share saved notes and notebooks with anyone who has the link. Readers
-see **live saved content** without signing in. Visitor permission is **Can view**.
+see **live saved content** without signing in. The note text is always read-only.
 The reader labels the page as a shared note or notebook. Shared notebooks list
 sub-notebooks and notes separately, and a note opened from the list links back to
 the shared notebook.
 
-[Passage comments](structured-documents.md#private-passage-comments) are private
-to the owner. A note or notebook share exposes neither the discussion nor its
-highlights and gives readers no commenting permission.
+**Read only** is the default for new and existing links. **Read shared comments**
+also shows the note's shared discussions. **Add comments and replies** lets a
+signed-in reader post under a public name they choose. A link never exposes
+the owner's [private passage comments](structured-documents.md#private-passage-comments).
+
+## Shared discussions
+
+Open **Comments** beside the update date or use a marked passage's comment
+button. Select text before opening Comments to start a passage discussion;
+without an exact selection, **Add comment** starts a whole-note discussion.
+The composer shows which passage or note will be discussed before posting.
+Changed passages keep their excerpt without jumping to guessed text. One
+discussion opens directly; multiple discussions are listed by opening message.
+
+The audience follows the **note**, including future discussion-enabled links.
+An independent notebook link can therefore show comments started from a direct
+note link, and vice versa. Replacing or revoking a link ends access through its
+old URL; a new discussion-enabled link to the same note sees the retained
+conversation. Disabling comments on a link does not delete messages.
+If a link changes to **Read only** while the panel is open, the reader rechecks
+the note and closes its comments. If the link itself is revoked, the note is
+unavailable.
+
+Authors can edit or remove their own messages using a posting-enabled link.
+Removing a message leaves its replies in place. Owners can remove messages,
+delete a discussion, or resolve and reopen it. Resolved discussions can be
+read but cannot receive replies. The public name appears with the message;
+the response does not include the author's account ID or email.
+
+See the [reader and sharing dialog screenshots](design/screenshots/shared-readers/README.md#shared-discussions--6-december-2026).
 
 ## Owner controls and lifecycle
 
@@ -20,7 +47,7 @@ and the notebook manager.
   **Copy link**; **Done** closes the dialog. Copy confirmation stays on the button.
 - Notebook scope defaults to **This notebook only**. **Include sub-notebooks** adds
   current and future descendants. New or moved-in saved notes become visible.
-- Copy/Open reuse the same URL. Replace invalidates the previous URL immediately.
+- Copy/Open reuse the same URL. **Manage link → Replace link** invalidates the previous URL immediately.
   Select Restricted and **Turn off direct link** to revoke. Re-enabling makes a new URL.
 - **Link expires** offers **1 hour**, **4 hours**, **1 day**, **1 week**, **2 weeks**
   and **1 month** (30 days), alongside **No expiry**. Existing links keep no expiry.
@@ -40,7 +67,9 @@ and the notebook manager.
   one direct link does not remove access through another covering notebook link.
 - New notes must finish their first save. Pending saves/conflicts prevent enabling
   or replacing links; owners can still revoke during editing. Failed writes retain
-  retry IDs; conflicts reload current settings. State reloads on every dialog open.
+  retry IDs. An uncertain write or conflict reloads current settings; if the
+  read fails, **Check link status** verifies access before showing a URL or
+  claiming the link is off. State reloads on every dialog open.
 
 A direct note link exposes only that note and follows it when moved. Notebook
 links follow current membership: moving a note/sub-notebook out removes that
@@ -71,8 +100,8 @@ Sharing a destination note grants no access to its source notes.
 
 ## Public reader
 
-The Grove header omits the redundant **Read only** subtitle. Shared content remains
-view-only; no editing or additional account information is exposed by that change.
+The reader does not show an editing toolbar. A read-only link has no comments
+entry, marks or discussion requests.
 
 The reader keeps the saved text central, with **Notebook contents** beside a note
 opened through a notebook share. The selected note is highlighted; folder links
@@ -95,7 +124,11 @@ space and remain visible on touch or keyboard focus. Notebook indexes group fold
 and notes separately with aligned title/date rows, and **Find a note** beside the
 notebook title. Folder and note rows use the same quiet hover/focus treatment.
 
-**On this page** finds headings and optionally list points. Section links preserve
+**On this page** omits the repeated note title. Short outlines show their
+destinations directly; longer ones offer search. With no section or list point
+the outline disappears, preserving the notebook article’s leading edge. A
+folded notebook list closes after forward navigation and restores on Back.
+Section links preserve
 existing heading fragments; copy a heading link from its link icon or the outline.
 A missing section keeps the note readable and offers the outline. The footer opens
 the next sibling in the public list's order, not the owner's custom arrangement.
@@ -184,6 +217,25 @@ The server chooses `expiresAt`; clients cannot supply an absolute deadline.
 Direct state includes `duration` and ISO `expiresAt` (nullable). An expired share
 has `active: false`, no owner-copy URL and no inherited-access entry. Changing a
 deadline is version-checked, retry-safe and invalidates older pagination cursors.
+
+Owner-session enable and settings requests accept `permission`: `view` (the
+default when enabling), `discuss`, or `comment`. Omitting it from a settings
+update preserves the saved permission. Native extension grants cannot enable
+discussion access.
+
+Apply `20261206_063_shared_discussions` before updating API/worker and website.
+The migration assigns `view` to existing links and creates separate shared
+message and receipt tables. The runtime has no direct access to either table.
+The database function checks the live note capability for every read and write.
+It returns a bounded index (100 threads) and one page of up to 20 messages;
+a thread holds up to 100 messages, each up to 4,000 characters.
+`POST /public/shares/:token/notes/:id/discussions` accepts only `read`.
+`POST /v1/shared-discussions` accepts the token, note ID and action in its
+body. Writes require a website session, its opaque discussion binding and a
+stable operation ID; updates also check the observed discussion version.
+Account IDs and the binding used to authorize edits are not part of anonymous
+reads. Restore reconciliation preserves message removals and discussion
+deletions, and invalidates restored links before they can be used.
 
 Anonymous read endpoints:
 
@@ -276,6 +328,11 @@ redaction is not currently verified. Application filtering does not redact those
 See [deployment](deploy.md) and [testing](development/testing.md).
 
 ## Verification
+
+`tests/src/sharing.test.ts` exercises two accounts and independently configured
+links to the same note against disposable PostgreSQL. The
+`shared-discussions.spec.ts` browser fixture covers passage selection, phone and
+desktop panels, posting, retrying a lost reply response, and loss of access.
 
 `share-navigation-migration.test.ts` verifies populated 051→052 compatibility and
 runtime isolation. The sharing suite covers nested entry, title-search pagination

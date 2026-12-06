@@ -53,6 +53,7 @@ const thread = z.object({
   version,
   resolved: z.boolean(),
   excerpt: z.string(),
+  opening: z.string().optional(),
   range: selection
     .omit({ digest: true })
     .refine(({ from, to }) => from < to)

@@ -195,12 +195,12 @@ test("search and section shortcuts use the workspace bindings", async ({
     .toBeGreaterThan(0);
   await page.keyboard.press("Control+Alt+o");
   await expect(
-    page.getByRole("textbox", { name: "Find a heading" }),
+    page.getByRole("link", { name: "Next steps", exact: true }),
   ).toBeFocused();
   // A delayed history-restoration frame must not override the newer shortcut.
   await page.evaluate(() => Reflect.get(window, "releaseReaderFrames")());
   await expect(
-    page.getByRole("textbox", { name: "Find a heading" }),
+    page.getByRole("link", { name: "Next steps", exact: true }),
   ).toBeFocused();
   await page.getByRole("link", { name: /Next steps/ }).click();
   await expect(page).toHaveURL(/#section-next-steps$/);
@@ -277,6 +277,7 @@ test("slow navigation keeps the shell stable and an obsolete response cannot rep
   try {
     await page.locator(".shared-next-note").dispatchEvent("click");
     await expect(page.locator(".shared-skeleton")).toBeVisible();
+    await expect(page.locator(".shared-outline")).toHaveCount(0);
     if (process.env.CAPTURE_READER)
       await page.screenshot({
         path: "../../documentation/design/screenshots/shared-readers/navigation-loading-1440.png",

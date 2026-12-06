@@ -40,9 +40,11 @@ owner explicitly enables [encrypted device recovery](development/client-cache.md
 
 In a saved note, select text in Write or Markdown and open **Comments**, or
 choose **Add comment** in the selection's context menu. Open **Comments** without
-a selection to review existing discussions. **Previous** and **Next** follow
-passage order; **Go to passage** selects the text in the editor. Overlapping
-discussions remain individually selectable. Resolve a discussion to hide its
+a selection to review existing discussions. A single discussion opens directly;
+when several are available the picker shows their opening messages in passage
+order. **Go to passage** selects the exact text in the editor. Dotted passage
+marks have a separate comment button so clicking the words still places the caret.
+Overlapping discussions remain individually selectable. Resolve a discussion to hide its
 mark, or reopen it under **Resolved**.
 
 Edits that leave a passage unambiguous keep its comment attached. If the passage
@@ -50,6 +52,7 @@ can no longer be identified, **Passage changed** retains the original excerpt an
 discussion. Use **Choose new passage**, select the replacement in the editor,
 then confirm **Attach here**. Comment changes do not edit Markdown, create note
 revisions, or appear in shared links. Only the owner can read or change them.
+Readers use separate [shared discussions](sharing.md#shared-discussions) when the link allows them.
 
 Unsent replies stay with their thread while navigating within the same signed-in
 tab. Reloading, signing out, or losing access clears them. A reply whose save

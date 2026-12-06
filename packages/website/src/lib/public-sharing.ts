@@ -8,6 +8,11 @@ import {
   shareTokenSchema,
 } from "@lib/shared/sharing";
 import { apiOrigin } from "./api-origin";
+import {
+  discussionResult,
+  discussionRead,
+} from "@lib/shared/shared-discussions";
+import { uuidSchema } from "@lib/shared/contracts";
 import type { PublicReaderState } from "@lib/shared/sharing";
 
 export class PublicReadError extends Error {
@@ -72,6 +77,20 @@ export function readPublicNavigation(
     "/navigation",
     publicNavigationSchema,
     publicNavigationQuerySchema.parse(input),
+    signal,
+  );
+}
+export function readPublicDiscussion(
+  token: string,
+  noteId: string,
+  input: unknown,
+  signal?: AbortSignal,
+) {
+  return publicFetch(
+    token,
+    `/notes/${uuidSchema.parse(noteId)}/discussions`,
+    discussionResult,
+    discussionRead.parse(input),
     signal,
   );
 }

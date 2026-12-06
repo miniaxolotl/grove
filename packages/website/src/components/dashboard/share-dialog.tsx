@@ -23,15 +23,24 @@ export function ShareDialog({
 }) {
   const [ancestors, setAncestors] = useState<ShareTarget[]>([]);
   const [busy, setBusy] = useState(false);
+  const [returnTo, setReturnTo] = useState<string>();
   const current = ancestors.at(-1) ?? target;
   return (
-    <Dialog title={`Share ${current.kind}`} close={close} busy={busy}>
+    <Dialog
+      title={`Share ${current.kind}`}
+      close={close}
+      busy={busy}
+      variant="sharing"
+    >
       <div className="share-settings" data-private>
         {!!ancestors.length && (
           <button
             className="text-button share-back"
             disabled={busy}
-            onClick={() => setAncestors((items) => items.slice(0, -1))}
+            onClick={() => {
+              setReturnTo(current.id);
+              setAncestors((items) => items.slice(0, -1));
+            }}
           >
             <ArrowLeft size={15} /> Back to{" "}
             {ancestors.at(-2)?.kind ?? target.kind}
@@ -43,9 +52,11 @@ export function ShareDialog({
           blocked={blocked && !ancestors.length}
           close={close}
           onBusy={setBusy}
-          openNotebook={(id) =>
-            setAncestors((items) => [...items, { kind: "notebook", id }])
-          }
+          returnTo={returnTo}
+          openNotebook={(id) => {
+            setReturnTo(undefined);
+            setAncestors((items) => [...items, { kind: "notebook", id }]);
+          }}
         />
       </div>
     </Dialog>

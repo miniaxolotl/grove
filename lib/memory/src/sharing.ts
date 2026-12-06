@@ -22,13 +22,20 @@ import {
   type PublicShare,
   type ShareEnable,
   type ShareDuration,
+  type DiscussionPermission,
   type ShareMutation,
   type ShareState,
   type ShareTarget,
 } from "@lib/shared/sharing";
 import type { MemoryService } from "./index.ts";
+import { matchesCommentSelection } from "@lib/shared/comment-passages";
+import {
+  discussionAction,
+  discussionResult,
+} from "@lib/shared/shared-discussions";
 
 type ShareRow = {
+  permission: DiscussionPermission;
   id: string;
   accountId: string;
   memoryId: string | null;
@@ -246,6 +253,7 @@ export class Sharing {
             id: direct.id,
             version: direct.version,
             active: live,
+            permission: direct.permission,
             includeDescendants: direct.includeDescendants,
             duration: direct.duration,
             expiresAt: direct.expiresAt?.toISOString() ?? null,
@@ -310,6 +318,9 @@ export class Sharing {
     return this.access(principal, target, async (trx, accountId) => {
       this.key();
       const duration = input.duration ?? null;
+      const permission = input.permission ?? "view";
+      if (permission !== "view" && principal.type !== "session")
+        throw new GroveError("forbidden", "Manage discussions in Grove.", 403);
       const current = await this.target(trx, target);
       if (!current.eligible)
         throw new GroveError(
@@ -337,6 +348,7 @@ export class Sharing {
             live &&
             input.expectedVersion === 0 &&
             existing.includeDescendants === input.includeDescendants &&
+            existing.permission === permission &&
             existing.duration === duration
           )
             return existing;
@@ -345,6 +357,7 @@ export class Sharing {
           if (existing && live) {
             if (
               existing.includeDescendants !== input.includeDescendants ||
+              existing.permission !== permission ||
               existing.duration !== duration
             )
               throw conflict();
@@ -358,6 +371,7 @@ export class Sharing {
             ...this.token(identity),
             revokedAt: null,
             includeDescendants: input.includeDescendants,
+            permission,
             duration,
             expiresAt: expiration(trx, duration),
             updatedAt: trx.fn.now(),
@@ -391,9 +405,12 @@ export class Sharing {
     input: ShareMutation & {
       includeDescendants?: boolean;
       duration?: ShareDuration | null;
+      permission?: DiscussionPermission;
     },
   ) {
     return this.access(principal, id, async (trx, accountId) => {
+      if (input.permission !== undefined && principal.type !== "session")
+        throw new GroveError("forbidden", "Manage discussions in Grove.", 403);
       const row = await this.operation(
         trx,
         accountId,
@@ -420,7 +437,8 @@ export class Sharing {
             action === "scope" &&
             ((old.memoryId && input.includeDescendants === true) ||
               (input.includeDescendants === undefined &&
-                input.duration === undefined))
+                input.duration === undefined &&
+                input.permission === undefined))
           )
             throw new GroveError(
               "invalid_request",
@@ -437,6 +455,9 @@ export class Sharing {
               : action === "rotate"
                 ? this.token(old)
                 : {
+                    ...(input.permission === undefined
+                      ? {}
+                      : { permission: input.permission }),
                     ...(input.includeDescendants === undefined
                       ? {}
                       : { includeDescendants: input.includeDescendants }),
@@ -558,6 +579,82 @@ export class Sharing {
       }
       return { data, navigation, listing };
     });
+  }
+  discussionSession(token: string, noteId: string, principal: Principal) {
+    return this.sign(
+      JSON.stringify([
+        "discussion",
+        token,
+        noteId,
+        principal.accountId,
+        principal.sessionId,
+      ]),
+    ).toString("hex");
+  }
+  async discussions(
+    token: string,
+    noteId: string,
+    input: unknown,
+    principal?: Principal,
+  ) {
+    const action = discussionAction.parse(input);
+    uuidSchema.parse(noteId);
+    if (
+      (principal && principal.type !== "session") ||
+      (!principal && action.action !== "read")
+    )
+      throw new GroveError("forbidden", "Sign in to comment.", 403);
+    await this.admit(token);
+    const run = async (trx: Knex.Transaction) => {
+      await trx.raw("SET LOCAL statement_timeout = '5000ms'");
+      let quote: string | null = null;
+      if (action.action === "create" && action.selection) {
+        // Match the mutation function's lock order before its preliminary
+        // source read takes the per-link rate bucket and capability locks.
+        await trx.raw(
+          "SELECT pg_advisory_xact_lock(hashtextextended(?::text,6381))",
+          [noteId],
+        );
+        const { note } = await this.read(token, "note", noteId, {}, trx);
+        if (!note?.discussion) throw missing();
+        if (note.discussion.permission !== "comment")
+          throw new GroveError("forbidden", "This link is read-only.", 403);
+        if (note.discussion.version === action.noteVersion) {
+          if (!(await matchesCommentSelection(note.content, action.selection)))
+            throw conflict();
+          const { from, to } = action.selection;
+          quote = note.content
+            .slice(from, Math.min(to, from + 180))
+            .replace(/[\uD800-\uDBFF]$/, "");
+        }
+      }
+      const { rows } = await trx.raw(
+        "SELECT grove_shared_discussion(?,?::uuid,?::jsonb,?,?) AS result",
+        [
+          hash(token),
+          noteId,
+          JSON.stringify(action),
+          hash(JSON.stringify(action)),
+          quote,
+        ],
+      );
+      const result = rows[0].result;
+      if (!result) throw missing();
+      if (result.limited) throw limited();
+      if (result.conflict) throw conflict();
+      if (result.full)
+        throw new GroveError("comment_limit", "Discussion limit reached.", 409);
+      if (result.denied)
+        throw new GroveError(
+          "forbidden",
+          "You cannot change this discussion.",
+          403,
+        );
+      return discussionResult.parse(result);
+    };
+    return principal
+      ? this.service.access(principal, null, ({ trx }) => run(trx))
+      : this.service.db.transaction(run);
   }
   async navigation(
     token: string,
