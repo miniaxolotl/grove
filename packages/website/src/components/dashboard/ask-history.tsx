@@ -123,6 +123,7 @@ export function AskHistory({
         <div className="ask-history-search" ref={searchRef}>
           <SearchField
             label="Find a conversation"
+            clearActionName="Clear conversation search"
             maxLength={200}
             placeholder="Search titles and questions…"
             value={input}
@@ -233,17 +234,6 @@ export function AskHistory({
                     ? "Try another title or a few words from your question."
                     : "Ask Grove a question to start a conversation."}
                 </p>
-                {query && (
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      setInput("");
-                      searchRef.current?.querySelector("input")?.focus();
-                    }}
-                  >
-                    Clear search
-                  </Button>
-                )}
               </div>
             )}
           {history.error && (

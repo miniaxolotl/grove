@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { Clock3, KeyRound, Plug, Puzzle } from "lucide-react";
+import { Clock3, KeyRound, Plug, Puzzle, RefreshCw } from "lucide-react";
 import {
   capabilities,
   type Grant,
@@ -14,7 +14,7 @@ import { Dialog, useDialogBusy } from "./dialog";
 import { LoadError } from "./load-error";
 import { AgentSetup } from "@/components/installation";
 import { ExtensionStoreLinks } from "@/components/extension-store-links";
-import { Button } from "./ui/button";
+import { Button, IconButton } from "./ui/button";
 import {
   ConnectionPermissions,
   hasNoteAccess,
@@ -139,13 +139,14 @@ export function Connections({ origin }: { origin: string }) {
           <h3>Your connections</h3>
           <p>Revoke a connection to stop its access.</p>
         </div>
-        <Button
-          variant="secondary"
+        <IconButton
+          label="Refresh connections"
+          aria-busy={query.isFetching}
           onClick={reload}
           disabled={query.isFetching}
         >
-          {query.isFetching ? "Refreshing…" : "Refresh connections"}
-        </Button>
+          <RefreshCw size={16} />
+        </IconButton>
       </div>
       {notice && (
         <p role="status" className="mb-4 text-sm leading-7">

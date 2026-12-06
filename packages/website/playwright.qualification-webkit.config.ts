@@ -31,6 +31,7 @@ export default defineConfig({
     fixtureServers.dashboard,
   ],
   projects: [
+    { name: "speech", testMatch: "speech-player.spec.ts" },
     {
       name: "dependency-sanitizer",
       testMatch: "dependency-sanitizer.spec.ts",
@@ -38,6 +39,10 @@ export default defineConfig({
     {
       name: "ask-reuse",
       testMatch: "ask-reuse.spec.ts",
+    },
+    {
+      name: "writing",
+      testMatch: ["writing.spec.ts", "enhanced-writing.spec.ts"],
     },
     {
       name: "workspace",
@@ -48,6 +53,7 @@ export default defineConfig({
       name: "dashboard",
       testIgnore: [
         "**/unit/**",
+        "**/speech-player.spec.ts",
         "**/workspace.spec.ts",
         "**/connect.spec.ts",
         "**/hosted-chat.spec.ts",
@@ -55,6 +61,8 @@ export default defineConfig({
         "**/shared-reader.spec.ts",
         "**/ask-reuse.spec.ts",
         "**/dependency-sanitizer.spec.ts",
+        "**/writing.spec.ts",
+        "**/enhanced-writing.spec.ts",
       ],
       grep: union(...dashboard),
     },

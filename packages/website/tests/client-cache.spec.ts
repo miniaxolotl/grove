@@ -169,6 +169,31 @@ test("fresh Notes, Settings and note-detail revisits reuse snapshots without new
   expect(state.reads).toHaveLength(reads);
 });
 
+test("draft recovery help fits a narrow pane without changing the setting", async ({
+  page,
+}, info) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 320, height: 560 });
+  await page.goto(`${base}/app/settings/account`);
+  const help = page.getByRole("button", {
+    name: "Draft recovery privacy and limits",
+  });
+  await help.focus();
+  await help.press("Enter");
+  const popup = page.getByRole("dialog", { name: "Privacy and limits" });
+  await expect(popup).toContainText("32 drafts and 16 MiB");
+  const bounds = await popup.boundingBox();
+  expect(bounds!.x).toBeGreaterThanOrEqual(0);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320);
+  await expect(popup.getByRole("button")).toBeInViewport();
+  await page.screenshot({ path: info.outputPath("privacy-limits-phone.png") });
+  await page.keyboard.press("Escape");
+  await expect(help).toBeFocused();
+  await expect(
+    page.getByRole("checkbox", { name: "Recover drafts on this device" }),
+  ).toBeChecked();
+});
+
 test("session replacement clears snapshots and tab-only drafts, including held old-session responses", async ({
   page,
 }) => {
@@ -815,7 +840,11 @@ test("closed linked notes stay idle and expanded connections reuse batched title
   await page.locator(".memory-open").click();
   await expect(page.locator(".editor-preview")).toBeVisible();
   expect(reads).toHaveLength(0);
-  await page.locator(".linked-notes summary").click();
+  const linked = page.getByRole("button", {
+    name: "Linked notes",
+    exact: true,
+  });
+  await linked.click();
   await expect.poll(() => reads.length).toBe(1);
   expect(reads[0]).toMatchObject({ endpointId: note.id, limit: 5 });
   release.resolve();
@@ -824,12 +853,16 @@ test("closed linked notes stay idle and expanded connections reuse batched title
   await expect(page.locator(".connection-row")).toHaveCount(9);
   expect(reads).toHaveLength(2);
   expect(reads[1].cursor).toBe("next");
-  await page.locator(".linked-notes summary").click();
-  await page.locator(".linked-notes summary").click();
+  await page.keyboard.press("Escape");
+  await expect(linked).toBeFocused();
+  await linked.click();
   await expect(page.locator(".connection-row").last()).toContainText(
     `Linked ${ids.at(-1)}`,
   );
   expect(reads).toHaveLength(2);
+  expect(state.reads.some((path) => path.endsWith("/document-sources"))).toBe(
+    false,
+  );
   expect(
     state.reads.some((path) => ids.some((id) => path === `/memories/${id}`)),
   ).toBe(false);

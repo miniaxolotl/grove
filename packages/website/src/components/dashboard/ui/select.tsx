@@ -25,6 +25,7 @@ export type SelectProps = {
   disabled?: boolean;
   placeholder?: string;
   className?: string;
+  inline?: boolean;
 };
 
 /** One controlled dropdown for forms, filters and toolbars, including modal dialogs. */
@@ -38,6 +39,7 @@ export function Select({
   disabled,
   placeholder = "Choose…",
   className = "",
+  inline = false,
   ...aria
 }: SelectProps) {
   const generatedId = useId();
@@ -61,8 +63,9 @@ export function Select({
       element?.isConnected ? isolateOverlay(element) : undefined,
     [],
   );
+  const Field = inline ? "span" : "div";
   return (
-    <div className={`app-select-field ${className}`}>
+    <Field className={`app-select-field ${className}`}>
       {label && <label htmlFor={controlId}>{label}</label>}
       <Primitive.Root
         name={name}
@@ -121,6 +124,6 @@ export function Select({
           </Primitive.Content>
         </Primitive.Portal>
       </Primitive.Root>
-    </div>
+    </Field>
   );
 }

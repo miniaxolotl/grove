@@ -1,6 +1,57 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { legacyWritingSettingsSchema } from "../../lib/shared/src/writing-settings.ts";
+import {
+  placeWritingOverlay,
+  writingReplacementText,
+  writingIssueText,
+} from "../../lib/shared/src/writing-ui.ts";
+
+test("writing overlay placement preserves the source line and visible viewport", () => {
+  const viewport = { left: 20, top: 100, right: 410, bottom: 600 };
+  const size = { width: 300, height: 200 };
+  const below = placeWritingOverlay(
+    { left: 30, right: 80, top: 150, bottom: 170 },
+    viewport,
+    size,
+  )!;
+  assert.equal(below.top, 178);
+  const above = placeWritingOverlay(
+    { left: 380, right: 400, top: 530, bottom: 550 },
+    viewport,
+    size,
+  )!;
+  assert.equal(above.top, 322);
+  assert.equal(above.left, 98);
+  assert.equal(
+    placeWritingOverlay(
+      { left: 30, right: 50, top: 90, bottom: 110 },
+      viewport,
+      size,
+    ),
+    null,
+  );
+  assert.equal(
+    placeWritingOverlay(
+      { left: 30, right: 50, top: 110, bottom: 580 },
+      viewport,
+      size,
+    ),
+    null,
+  );
+});
+
+test("writing labels describe deletion and invisible spacing without interpreting text", () => {
+  assert.equal(writingReplacementText("word", ""), "Remove");
+  assert.equal(writingReplacementText("", " "), "Add a space");
+  assert.equal(writingReplacementText("", "  "), "Add 2 spaces");
+  assert.equal(writingReplacementText("  ", " "), "Use one space");
+  assert.equal(writingReplacementText(",", ", "), "Add a space after “,”");
+  assert.equal(writingReplacementText("word", "<script>"), "<script>");
+  assert.equal(writingIssueText(" "), "[space]");
+  assert.equal(writingIssueText("  "), "[extra spaces]");
+  assert.equal(writingIssueText(""), "[missing space]");
+});
 
 /**
  * Webapp writing shares one engine with the extension — no forked rules,

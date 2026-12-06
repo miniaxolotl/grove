@@ -305,6 +305,61 @@ for (const retained of [baseline, reviewed]) {
   });
 }
 
+test("automatic rollout from the earliest retained baseline does not pre-lock tables created later in its pending batch", async () => {
+  const earliest = migrations.slice(0, 1);
+  await fixture(
+    async ({ owner, runtime, worker, env, dependencies }) => {
+      const accountId = randomUUID(),
+        noteId = randomUUID();
+      await owner("accounts").insert({
+        id: accountId,
+        clerkSubject: `earliest_${accountId}`,
+      });
+      await owner("memories").insert({
+        id: noteId,
+        accountId,
+        kind: "fact",
+        content: "Early retained note",
+        source: { agent: "api" },
+      });
+      await owner("memory_revisions").insert({
+        accountId,
+        memoryId: noteId,
+        version: 1,
+        content: "Early retained note",
+        source: { agent: "api" },
+      });
+      assert.equal(await owner.schema.hasTable("document_import_notes"), false);
+      const history = await owner("knex_migrations").orderBy("id");
+      assert.equal(
+        (await checkMigrationReadiness(env, dependencies)).status,
+        "ready",
+      );
+      const result = await rolloutMigrations(env, dependencies);
+      assert.deepEqual(
+        result.applied,
+        migrations.slice(1).map((m) => m.name),
+      );
+      assert.deepEqual(
+        (await owner("knex_migrations").orderBy("id")).slice(0, 1),
+        history,
+      );
+      assert.equal(
+        (await owner("memories").where({ id: noteId }).first()).content,
+        "Early retained note",
+      );
+      await probeDatabase(runtime);
+      await probeDatabase(worker);
+      assert.equal(
+        (await rolloutMigrations(env, dependencies)).status,
+        "unchanged",
+      );
+    },
+    migrations,
+    earliest,
+  );
+});
+
 test("a future registered migration without lock hints retries DDL contention only after all changes roll back", async () => {
   const next = {
     name: "20990101_999_future_pipeline_fixture",
@@ -690,4 +745,83 @@ test("lost commit acknowledgement reconciles from retained history without repla
     assert.equal(reconciled.status, "unchanged");
     assert.deepEqual(reconciled.applied, []);
   });
+});
+
+test("Knex's real rollback timeout must not turn its original retryable SQL error into another migration attempt", async () => {
+  let attempts = 0;
+  const next = {
+    name: "20990102_999_rollback_ack_fixture",
+    async up(trx: Knex) {
+      attempts++;
+      await trx.raw("CREATE TABLE rollout_rollback_ack_fixture(id integer)");
+      throw Object.assign(new Error("private migration failure"), {
+        code: "55P03",
+      });
+    },
+    async down(): Promise<never> {
+      throw new Error("Forward only");
+    },
+  };
+  await fixture(
+    async ({ owner, env, dependencies }) => {
+      const history = await owner("knex_migrations").orderBy("id");
+      const releaseResponses: (() => void)[] = [];
+      const connect: NonNullable<RolloutDependencies["connect"]> = (
+        url,
+        options,
+      ) => {
+        const db = dependencies.connect!(url, options);
+        const transaction = db.transaction.bind(db);
+        const holdRollbackResponse = (
+          run: (trx: Knex.Transaction) => Promise<unknown>,
+        ) =>
+          transaction(async (trx) => {
+            const query = trx.client.query;
+            trx.client.query = async function (
+              connection: unknown,
+              statement: unknown,
+            ) {
+              const response = await query.call(this, connection, statement);
+              if (statement === "ROLLBACK")
+                await new Promise<void>((resolve) => {
+                  releaseResponses.push(resolve);
+                });
+              return response;
+            };
+            return run(trx);
+          });
+        return new Proxy(db, {
+          get: (target, property, receiver) => {
+            if (property === "transaction") return holdRollbackResponse;
+            if (property === "destroy")
+              return async () => {
+                for (const release of releaseResponses) release();
+                await db.destroy();
+              };
+            return Reflect.get(target, property, receiver);
+          },
+        });
+      };
+      await assert.rejects(
+        rolloutMigrations(env, {
+          ...dependencies,
+          connect,
+          wait: async () => {
+            throw new Error("Unacknowledged rollback must not retry");
+          },
+        }),
+        /migration rollback acknowledgement \(55P03\).*1 attempts/,
+      );
+      assert.equal(attempts, 1);
+      assert.equal(releaseResponses.length, 1);
+      assert.equal(
+        await owner.schema.hasTable("rollout_rollback_ack_fixture"),
+        false,
+      );
+      assert.deepEqual(await owner("knex_migrations").orderBy("id"), history);
+      assert.equal((await owner("knex_migrations_lock").first()).isLocked, 0);
+    },
+    [...migrations, next],
+    migrations,
+  );
 });

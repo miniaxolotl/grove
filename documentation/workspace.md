@@ -274,6 +274,10 @@ edits. [API contracts](server.md#memory-and-notebook-tools) define exact semanti
 
 ## Linked notes and Ask Grove
 
+Open **Linked notes** from a saved note’s toolbar to see related notes and why
+they’re connected. Closing the panel returns to the note without changing the draft.
+Use the editor’s link control to insert a link or a live section quote.
+
 Use **List / Graph** beside **More** in Notes, or beside the note count in an
 open notebook. Switching views keeps your notebook scope, filters and loaded
 notes. The direct `/app/graph` link opens with Graph selected.

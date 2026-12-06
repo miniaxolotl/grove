@@ -4,6 +4,25 @@ import { api, errorMessage } from "@/lib/dashboard-api";
 import { mediaPath } from "@/lib/media-path";
 import { AudioPlayer } from "./audio-player";
 import { TranscribeRecording } from "./speech-controls";
+import { useQuery } from "@tanstack/react-query";
+import { useWorkspaceCache } from "./workspace-cache";
+
+function PrivateRecordingAudio({
+  noteId,
+  mediaId,
+  version,
+  src,
+}: {
+  noteId: string;
+  mediaId: string;
+  version?: number;
+  src: string;
+}) {
+  const cache = useWorkspaceCache();
+  const path = `/memories/${noteId}/recording-lengths${version ? `?version=${version}` : ""}`;
+  const lengths = useQuery(cache.resource<Record<string, number>>(path));
+  return <AudioPlayer src={src} durationMs={lengths.data?.[mediaId]} />;
+}
 export function RecordingPlayer({
   src,
   title,
@@ -12,6 +31,7 @@ export function RecordingPlayer({
   shared,
   onUse,
   speechVersion,
+  mediaVersion,
 }: {
   src: string;
   title: ReactNode;
@@ -20,6 +40,7 @@ export function RecordingPlayer({
   shared: boolean;
   onUse?: (text: string) => void;
   speechVersion?: number;
+  mediaVersion?: number;
 }) {
   const [open, setOpen] = useState(false),
     [text, setText] = useState(""),
@@ -32,6 +53,12 @@ export function RecordingPlayer({
     version: number;
   } | null>(null);
   const work = useRef<AbortController | null>(null);
+  const [replaced, setReplaced] = useState<{
+    text: string;
+    revision?: number;
+  } | null>(null);
+  const [saveUnconfirmed, setSaveUnconfirmed] = useState(false);
+  const editor = useRef<HTMLTextAreaElement>(null);
   useEffect(() => () => work.current?.abort(), []);
   const path = `${mediaPath(noteId, mediaId)}/transcript`;
   useEffect(() => {
@@ -77,9 +104,14 @@ export function RecordingPlayer({
       if (!controller.signal.aborted) {
         setVersion(result.version);
         operation.current = null;
+        setReplaced(null);
+        setSaveUnconfirmed(false);
       }
     } catch (error) {
-      if (!controller.signal.aborted) setError(errorMessage(error));
+      if (!controller.signal.aborted) {
+        setSaveUnconfirmed(true);
+        setError(errorMessage(error));
+      }
     } finally {
       if (!controller.signal.aborted) setBusy(false);
       work.current = null;
@@ -88,10 +120,19 @@ export function RecordingPlayer({
   return (
     <span
       className="recording-player"
-      style={{ display: "block", width: "100%", maxWidth: "34rem" }}
+      style={{ display: "block", width: "100%" }}
     >
       <span className="recording-title">{title}</span>
-      <AudioPlayer src={src} />
+      {shared ? (
+        <AudioPlayer src={src} />
+      ) : (
+        <PrivateRecordingAudio
+          src={src}
+          noteId={noteId}
+          mediaId={mediaId}
+          version={mediaVersion}
+        />
+      )}
       {!shared && (
         <>
           <button
@@ -105,29 +146,59 @@ export function RecordingPlayer({
           </button>
           {open && (
             <span className="recording-transcript">
-              {speechVersion && version !== undefined && !busy && (
-                <TranscribeRecording
-                  key={`${noteId}:${mediaId}:${speechVersion}`}
-                  noteId={noteId}
-                  mediaId={mediaId}
-                  version={speechVersion}
-                  hasDraft={!!text.trim()}
-                  onUse={setText}
-                />
-              )}
+              {speechVersion &&
+                version !== undefined &&
+                !busy &&
+                !saveUnconfirmed && (
+                  <TranscribeRecording
+                    key={`${noteId}:${mediaId}:${speechVersion}`}
+                    noteId={noteId}
+                    mediaId={mediaId}
+                    version={speechVersion}
+                    hasDraft={text.length > 0}
+                    onUse={(candidate) => {
+                      setReplaced(
+                        text.length > 0
+                          ? { text, revision: speechVersion }
+                          : null,
+                      );
+                      setText(candidate);
+                      editor.current?.focus({ preventScroll: true });
+                    }}
+                  />
+                )}
               <label>
                 <span className="sr-only">Transcript</span>
                 <textarea
+                  ref={editor}
                   aria-label="Transcript"
                   value={text}
                   maxLength={6000}
                   rows={4}
-                  disabled={version === undefined || busy}
+                  disabled={version === undefined || busy || saveUnconfirmed}
                   placeholder="Add a transcript, or keep the recording as it is."
-                  onChange={(event) => setText(event.target.value)}
+                  onChange={(event) => {
+                    setReplaced(null);
+                    setText(event.target.value);
+                  }}
                 />
               </label>
               <span className="recording-actions">
+                {replaced && replaced.revision === speechVersion && (
+                  <button
+                    type="button"
+                    className="text-button"
+                    aria-label="Undo transcript replacement"
+                    disabled={busy || saveUnconfirmed}
+                    onClick={() => {
+                      setText(replaced.text);
+                      setReplaced(null);
+                      editor.current?.focus({ preventScroll: true });
+                    }}
+                  >
+                    Undo
+                  </button>
+                )}
                 <button
                   type="button"
                   className="text-button"
@@ -155,6 +226,8 @@ export function RecordingPlayer({
                     className="text-button"
                     onClick={() => {
                       operation.current = null;
+                      setSaveUnconfirmed(false);
+                      setReplaced(null);
                       setVersion(undefined);
                       setError("");
                     }}

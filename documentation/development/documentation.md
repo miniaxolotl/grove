@@ -38,8 +38,9 @@ central backlog. Documentation alone authorizes no deployment/provider/data acti
    configuration against `.env.example`/runtime parsing, and release steps against
    workflows. Do not copy deployed settings from an old work log.
 2. Run `pnpm test:docs` for parsed Markdown links/images/anchors and checker regressions.
-   It checks all documentation, not just changed pages. Root-relative application
-   routes and external URLs are not fetched; verify changed external references
+   It checks all documentation plus root README, AGENTS and DESIGN files, not just
+   changed pages. Root-relative application routes and external URLs are not
+   fetched; verify changed external references
    separately when their availability/content matters. Code examples are not executed.
 3. Run changed-file Prettier and `git diff --check`, required root gates and relevant
    tests per [verification](testing.md). Public reference prose also needs the

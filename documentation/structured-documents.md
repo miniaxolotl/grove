@@ -36,6 +36,42 @@ history is never rewritten. Existing version-fenced assistance Undo refuses stal
 state instead of overwriting later edits. Drafts remain memory-only unless the
 owner explicitly enables [encrypted device recovery](development/client-cache.md#device-draft-recovery).
 
+## Private passage comments
+
+In a saved note, select text in Write or Markdown and open **Comments**, or
+choose **Add comment** in the selection's context menu. Open **Comments** without
+a selection to review existing discussions. **Previous** and **Next** follow
+passage order; **Go to passage** selects the text in the editor. Overlapping
+discussions remain individually selectable. Resolve a discussion to hide its
+mark, or reopen it under **Resolved**.
+
+Edits that leave a passage unambiguous keep its comment attached. If the passage
+can no longer be identified, **Passage changed** retains the original excerpt and
+discussion. Use **Choose new passage**, select the replacement in the editor,
+then confirm **Attach here**. Comment changes do not edit Markdown, create note
+revisions, or appear in shared links. Only the owner can read or change them.
+
+Unsent replies stay with their thread while navigating within the same signed-in
+tab. Reloading, signing out, or losing access clears them. A reply whose save
+was not confirmed can be retried without posting it twice; later typing remains
+in the composer. Archived notes retain their discussions but cannot accept changes.
+
+Apply migration `20261205_062_note_comments` before deploying the API and
+worker, then the website. Existing notes need no backfill. Owner-session
+`GET /v1/memories/:id/comments` returns the complete index (up to 100 threads);
+attached ranges sort by start, end and thread ID. `GET …/comments/:thread`
+returns up to 20 messages with `hasMore`; the editor sends a zero-based `page`
+and the observed thread `version`. Each discussion allows 100 messages,
+up to 4,000 UTF-16 units per message. `POST …/comments` requires an operation
+ID; creation and reattachment verify the saved note version, UTF-16 range and
+SHA-256 of the raw selected text. Existing-thread mutations check the thread version.
+
+Verify with `comment-passages.test.ts`, `note-comments.test.ts`, the export and
+restore cases in `queue.test.ts` and `recovery.test.ts`, and the website's
+`note-comments.spec.ts` and `comment-drafts.test.ts`. The
+[gallery](design/screenshots/structured-documents/README.md#passage-comments--5-december-2026)
+shows passage review and detached and resolved discussions.
+
 ## Internal links and private previews
 
 **Link** in the writing toolbar, or Ctrl/Cmd+K while editing, opens a focused

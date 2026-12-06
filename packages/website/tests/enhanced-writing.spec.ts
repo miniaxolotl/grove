@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fixture, note } from "./fixtures/workspace-fixture";
+import { writingHistoryKey } from "./fixtures/writing-shortcut";
 import type {
   ProofingConsent,
   ProofingCheck,
@@ -104,10 +105,13 @@ test("French enhanced-only grammar sends the selected locale without an empty lo
   ).toBeVisible();
   await page
     .getByRole("dialog", { name: /Writing suggestion/ })
-    .getByRole("button", { name: "Ils sont", exact: true })
+    .getByRole("button", {
+      name: "Replace “Il sont” with “Ils sont”",
+      exact: true,
+    })
     .click();
   await expect(editor(page)).toContainText("Ils sont heureux.");
-  await editor(page).press("Control+z");
+  await editor(page).press(await writingHistoryKey(page));
   await expect(editor(page)).toContainText("Il sont heureux.");
 });
 
@@ -179,7 +183,7 @@ test("heading markers do not turn hosted prose into an indented code block", asy
   await match.click();
   await page
     .getByRole("dialog", { name: /Writing suggestion/ })
-    .getByRole("button", { name: "you're", exact: true })
+    .getByRole("button", { name: "Replace “your” with “you're”", exact: true })
     .click();
   await expect(editor(page)).toContainText("I hope you're well.");
 });
@@ -331,16 +335,22 @@ test("formatted link labels merge local and paragraph fixes; apply and undo pres
   await expect(typo).toHaveCount(1);
   await typo.click();
   const card = page.getByRole("dialog", { name: /Writing suggestion/ });
+  await card.getByText("Options", { exact: true }).click();
   await expect(
-    card.getByRole("button", { name: "test", exact: true }),
+    card.getByRole("button", {
+      name: "Replace “teh” with “test”",
+      exact: true,
+    }),
   ).toBeVisible();
   await page.screenshot({ path: info.outputPath("enhanced-editor-1440.png") });
-  await card.getByRole("button", { name: "the", exact: true }).click();
+  await card
+    .getByRole("button", { name: "Replace “teh” with “the”", exact: true })
+    .click();
   await expect(editor(page)).toBeFocused();
   await expect(editor(page)).toContainText("the");
-  await editor(page).press("Control+z");
+  await editor(page).press(await writingHistoryKey(page));
   await expect(typo).toHaveCount(1);
-  await editor(page).press("Control+Shift+z");
+  await editor(page).press(await writingHistoryKey(page, true));
   await expect(typo).toHaveCount(0);
   expect(requests).toHaveLength(1);
 });

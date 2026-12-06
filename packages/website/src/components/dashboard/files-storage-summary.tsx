@@ -13,7 +13,7 @@ export function FilesStorageSummary({ usage }: { usage: FileStorage }) {
       <summary>
         <HardDrive size={18} aria-hidden="true" />
         <span>
-          <strong>Upload storage</strong>
+          <strong>Account storage</strong>
           <span>
             {usage.fileCount} accessible{" "}
             {usage.fileCount === 1 ? "upload" : "uploads"}

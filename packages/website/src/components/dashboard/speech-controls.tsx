@@ -1,20 +1,22 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
-import { Volume2, X } from "lucide-react";
+import { ChevronDown, Volume2, X } from "lucide-react";
+import type { SpeechTask } from "@lib/shared/speech";
+import { DashboardApiError } from "@/lib/dashboard-api";
 import type { AccountSettings } from "@lib/shared/account-settings";
 import { SpeechKind } from "@lib/shared/speech-kind";
 import {
   defaultSpeechVoice,
+  speechVoices,
   type SpeechVoice,
   type SpeechVoiceId,
 } from "@lib/shared/speech-voices";
 import { useWorkspaceCache } from "./workspace-cache";
 import { AudioPlayer } from "./audio-player";
 import { VoiceChooser } from "./voice-chooser";
-import { ActionMenu } from "./ui/action-menu";
 import { IconButton } from "./ui/button";
 import { useSpeechJob, activeSpeech as active } from "./use-speech-job";
 import "./speech-controls.css";
@@ -194,11 +196,17 @@ export function ReadAloud({ noteId, version }: Source) {
   );
 }
 function ReadAloudSource({ noteId, version }: Source) {
-  const [open, setOpen] = useState(false);
+  const cache = useWorkspaceCache();
+  const savedReceipt = () => {
+    const entry = cache.narrations.get(noteId);
+    return entry?.version === version ? entry : undefined;
+  };
+  const [receipt, setReceipt] = useState(savedReceipt);
+  const [open, setOpen] = useState(!!receipt && !receipt.collapsed);
+  const trigger = useRef<HTMLButtonElement>(null);
   const [choosing, setChoosing] = useState(false);
   const source = { noteId, version };
   const access = useSpeechAccess(source, open);
-  const cache = useWorkspaceCache();
   const [selected, setSelected] = useState<SpeechVoiceId | null>(null);
   const [remembering, setRemembering] = useState<"saved" | "saving" | "failed">(
     "saved",
@@ -206,12 +214,20 @@ function ReadAloudSource({ noteId, version }: Source) {
   const saveGeneration = useRef(0);
   const voiceId =
     selected ?? access.account?.readAloudVoiceId ?? defaultSpeechVoice;
+  const receiptId = receipt?.voices[voiceId];
+  const voiceName = (access.account?.speechVoices ?? speechVoices).find(
+    (voice) => voice.id === voiceId,
+  )?.name;
   const close = () => {
+    const entry = savedReceipt();
+    if (entry) entry.collapsed = true;
     setChoosing(false);
     setOpen(false);
+    trigger.current?.focus({ preventScroll: true });
   };
   async function remember(value: SpeechVoiceId) {
     const generation = ++saveGeneration.current;
+    if (value !== voiceId) setReceipt(savedReceipt());
     setSelected(value);
     setRemembering("saving");
     try {
@@ -231,20 +247,34 @@ function ReadAloudSource({ noteId, version }: Source) {
         <button
           type="button"
           className="text-button speech-trigger"
+          ref={trigger}
           aria-expanded={open}
-          onClick={() => (open ? close() : setOpen(true))}
+          onClick={() => {
+            if (open) return close();
+            const entry = savedReceipt();
+            if (entry) entry.collapsed = false;
+            setReceipt(entry);
+            setOpen(true);
+          }}
         >
           <Volume2 size={16} aria-hidden="true" />
           Read aloud
         </button>
         {open && (
           <span className="speech-header-actions">
-            {access.enabled && access.available && (
-              <ActionMenu label="Read aloud options">
-                <button type="button" onClick={() => setChoosing(true)}>
-                  Change voice
-                </button>
-              </ActionMenu>
+            {access.enabled && (access.available || receiptId) && (
+              <button
+                type="button"
+                className="speech-voice-trigger"
+                disabled={!access.available}
+                aria-label={`Change voice: ${voiceName}`}
+                aria-haspopup="dialog"
+                aria-expanded={choosing}
+                onClick={() => setChoosing(true)}
+              >
+                {voiceName}
+                <ChevronDown size={14} aria-hidden="true" />
+              </button>
             )}
             <IconButton label="Close read aloud" onClick={close}>
               <X size={16} aria-hidden="true" />
@@ -260,7 +290,19 @@ function ReadAloudSource({ noteId, version }: Source) {
               voiceId={voiceId}
               access={access}
               remembering={remembering}
-              onChoose={() => setChoosing(true)}
+              receiptId={receiptId}
+              onDiscard={(accessLost) => {
+                const entry = savedReceipt();
+                if (entry && entry.voices[voiceId] === receiptId) {
+                  const voices = { ...entry.voices };
+                  delete voices[voiceId];
+                  if (Object.keys(voices).length)
+                    cache.narrations.set(noteId, { ...entry, voices });
+                  else cache.narrations.delete(noteId);
+                }
+                setReceipt(savedReceipt());
+                if (accessLost) close();
+              }}
               onRetry={() => void remember(voiceId)}
               onPrepare={() => setSelected(voiceId)}
             />
@@ -287,7 +329,8 @@ function ReadAloudVoice({
   voiceId,
   access,
   remembering,
-  onChoose,
+  receiptId,
+  onDiscard,
   onRetry,
   onPrepare,
 }: {
@@ -295,7 +338,8 @@ function ReadAloudVoice({
   voiceId: SpeechVoiceId;
   access: ReturnType<typeof useSpeechAccess>;
   remembering: "saved" | "saving" | "failed";
-  onChoose: () => void;
+  receiptId?: string;
+  onDiscard: (accessLost: boolean) => void;
   onRetry: () => void;
   onPrepare: () => void;
 }) {
@@ -318,7 +362,14 @@ function ReadAloudVoice({
           )}
         </span>
       )}
-      {!access.enabled || !access.available ? (
+      {access.enabled && receiptId ? (
+        <SavedNarration
+          key={receiptId}
+          id={receiptId}
+          voiceId={voiceId}
+          onDiscard={onDiscard}
+        />
+      ) : !access.enabled || !access.available ? (
         <Permission access={access} feature="Read aloud" />
       ) : voice?.available ? (
         <SpeechPreparation
@@ -329,15 +380,76 @@ function ReadAloudVoice({
         />
       ) : (
         <span className="speech-permission">
-          {voice?.name ?? "This voice"} is currently unavailable.{" "}
-          <button type="button" className="text-button" onClick={onChoose}>
-            Change voice
-          </button>
+          {voice?.name ?? "This voice"} is currently unavailable.
         </span>
       )}
     </>
   );
 }
+function SavedNarration({
+  id,
+  voiceId,
+  onDiscard,
+}: {
+  id: string;
+  voiceId: SpeechVoiceId;
+  onDiscard: (accessLost: boolean) => void;
+}) {
+  const cache = useWorkspaceCache();
+  const status = useQuery({
+    ...cache.resource<SpeechTask>(`/speech/${id}`),
+    refetchOnMount: "always",
+    retry: false,
+    gcTime: 0,
+  });
+  const job = status.data;
+  const denied =
+    status.error instanceof DashboardApiError &&
+    [401, 403].includes(status.error.status);
+  const unavailable =
+    status.isFetchedAfterMount &&
+    (denied ||
+      (status.error instanceof DashboardApiError &&
+        [404, 410].includes(status.error.status)) ||
+      (status.isSuccess &&
+        !(
+          job?.id === id &&
+          job.kind === SpeechKind.ReadAloud &&
+          job.voiceId === voiceId &&
+          job.status === "succeeded" &&
+          job.playable
+        )));
+  useEffect(() => {
+    if (unavailable) onDiscard(denied);
+  }, [unavailable, denied, onDiscard]);
+  if (status.isError)
+    return (
+      <span role="alert">
+        Audio status unavailable.{" "}
+        <button
+          type="button"
+          className="text-button"
+          onClick={() => void status.refetch()}
+        >
+          Check again
+        </button>
+      </span>
+    );
+  if (!status.isFetchedAfterMount || !job || unavailable)
+    return <span role="status">Checking audio…</span>;
+  return <NarrationPlayer job={job} />;
+}
+
+function NarrationPlayer({ job }: { job: SpeechTask }) {
+  return (
+    <AudioPlayer
+      label="read-aloud audio"
+      durationMs={job.durationMs}
+      src={`/api/grove/speech/${job.id}/audio`}
+    />
+  );
+}
+
 function SpeechPreparation({
   source,
   voice,
@@ -348,32 +460,45 @@ function SpeechPreparation({
   onPrepare: () => void;
 }) {
   const controller = useSpeechJob({ ...source, voiceId: voice.id });
+  const cache = useWorkspaceCache();
+  const { job } = controller;
   const playable =
-    controller.job?.playable && controller.job.voiceId === voice.id;
+    job?.kind === SpeechKind.ReadAloud &&
+    job.status === "succeeded" &&
+    job.playable &&
+    job.voiceId === voice.id;
+  useEffect(() => {
+    if (playable) {
+      const previous = cache.narrations.get(source.noteId);
+      cache.narrations.set(source.noteId, {
+        version: source.version,
+        voices: {
+          ...(previous?.version === source.version
+            ? previous.voices
+            : undefined),
+          [voice.id]: job.id,
+        },
+        collapsed: false,
+      });
+    }
+  }, [cache, playable, job, source.noteId, source.version, voice.id]);
+  if (playable)
+    return (
+      <>
+        <span className="sr-only" role="status">
+          Audio ready.
+        </span>
+        <NarrationPlayer job={job} />
+      </>
+    );
   return (
-    <>
-      {!playable && (
-        <div className="speech-preparation-actions">
-          <JobControls
-            controller={controller}
-            kind={SpeechKind.ReadAloud}
-            label="Prepare audio"
-            onStart={onPrepare}
-          />
-          <span className="speech-label">{voice.name}</span>
-        </div>
-      )}
-      {playable && (
-        <>
-          <AudioPlayer
-            label="read-aloud audio"
-            src={`/api/grove/speech/${controller.job!.id}/audio`}
-          />
-          <span className="speech-label speech-caption">
-            {voice.name} · AI-generated voice
-          </span>
-        </>
-      )}
-    </>
+    <div className="speech-preparation-actions">
+      <JobControls
+        controller={controller}
+        kind={SpeechKind.ReadAloud}
+        label="Prepare audio"
+        onStart={onPrepare}
+      />
+    </div>
   );
 }

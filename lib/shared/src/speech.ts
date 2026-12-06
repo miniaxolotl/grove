@@ -22,6 +22,7 @@ export interface SpeechTask {
   status: "pending" | "running" | "succeeded" | "failed" | "cancelled";
   transcript?: string;
   playable: boolean;
+  durationMs?: number;
   error: string | null;
   voiceId?: SpeechVoiceId;
 }

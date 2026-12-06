@@ -9,6 +9,7 @@ export function SearchField({
   inputRef,
   submit = false,
   clearLabel = false,
+  clearActionName = `Clear ${label.toLowerCase()}`,
   className = "",
   ...inputProps
 }: Omit<
@@ -22,6 +23,7 @@ export function SearchField({
   inputRef?: Ref<HTMLInputElement>;
   submit?: boolean;
   clearLabel?: boolean;
+  clearActionName?: string;
   className?: string;
 }) {
   return (
@@ -41,7 +43,8 @@ export function SearchField({
       <button
         type="button"
         className={clearLabel ? "app-search-clear-label" : "app-icon"}
-        aria-label={`Clear ${label.toLowerCase()}`}
+        aria-label={clearActionName}
+        title={clearActionName}
         style={{ visibility: value ? "visible" : "hidden" }}
         disabled={!value}
         onClick={(event) => {

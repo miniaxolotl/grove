@@ -4,6 +4,7 @@
   gap: 4px;
 }
 .settings-page {
+  container: settings-pane / inline-size;
   scroll-padding-block: 8px;
 }
 .settings-page :is(a, button, input, select, textarea, summary) {
@@ -168,11 +169,38 @@
   ) {
   color: var(--color-muted);
 }
-.draft-recovery-details summary {
-  display: list-item;
-  width: fit-content;
-  padding-block: 10px;
-  cursor: pointer;
+.draft-recovery-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.draft-recovery-details {
+  margin: auto;
+  padding: 12px 16px;
+  width: min(360px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  border: 1px solid var(--color-line);
+  border-radius: 8px;
+  background: var(--color-paper);
+  color: var(--color-forest);
+}
+.draft-recovery-details .draft-recovery-heading {
+  justify-content: space-between;
+  font-weight: 600;
+}
+@supports (position-area: bottom) {
+  @media (min-width: 640px) and (min-height: 600px) {
+    .draft-recovery-details {
+      inset: auto;
+      position-area: bottom span-right;
+      position-try-fallbacks:
+        flip-inline,
+        flip-block,
+        flip-block flip-inline;
+      margin: 4px;
+    }
+  }
 }
 .draft-recovery-details ul {
   display: grid;
@@ -242,7 +270,23 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
-@media (min-width: 1200px) {
+.settings-writing .writing-secondary,
+.settings-writing .grove-writing-words li span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.settings-writing .grove-writing-words li button {
+  flex: none;
+}
+.settings-writing .grove-writing-add-word {
+  flex-wrap: wrap;
+  align-items: center;
+}
+.settings-writing .grove-writing-add-word input {
+  flex: 1 1 12rem;
+  max-width: 100%;
+}
+@container settings-pane (min-width: 52rem) {
   .settings-writing .writing-preferences-panel,
   .settings-content.settings-ai {
     max-width: 56rem;
@@ -288,7 +332,7 @@
   }
   .settings-frame .settings-page {
     scrollbar-gutter: auto;
-    padding-right: 2px;
+    padding-inline-end: 6px;
   }
   .settings-ai .settings-save-row > button {
     min-height: 44px;

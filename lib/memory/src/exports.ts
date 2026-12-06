@@ -43,6 +43,8 @@ const stages = [
   "chat_document",
   "chat_document_binding",
   "chat_document_source",
+  "comment_thread",
+  "comment_message",
 ] as const;
 const pageSize = 100;
 const assertVersion = async (trx: Knex.Transaction, task: ClaimedTask) => {
@@ -314,6 +316,32 @@ async function page(trx: Knex.Transaction, task: ClaimedTask, stage: number) {
       .limit(pageSize);
     if (!review) q.whereRaw("jsonb_array_length(applied)>0");
     if (after) q.where(column, ">", after);
+    return q;
+  }
+  if (kind === "comment_thread" || kind === "comment_message") {
+    const thread = kind === "comment_thread";
+    const q = trx(thread ? "note_comment_threads" : "note_comment_messages")
+      .whereIn("memoryId", mediaNotes())
+      .orderBy("id")
+      .limit(pageSize)
+      .select(
+        "id",
+        "memoryId",
+        ...(thread
+          ? [
+              "version",
+              "resolved",
+              "originVersion",
+              "originStart",
+              "originEnd",
+              "mappedVersion",
+              "rangeStart",
+              "rangeEnd",
+              "excerpt",
+            ]
+          : ["threadId", "body", "root", "createdAt"]),
+      );
+    if (after) q.where("id", ">", after);
     return q;
   }
   if (kind === "revision") {

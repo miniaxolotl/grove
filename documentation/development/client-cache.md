@@ -122,7 +122,7 @@ Use `useWorkspaceCache()` and the query factories in
   Deletion immediately removes the conversation from every cached history page,
   including inactive searches, before background revalidation.
 - `relationships(filters)` owns canonical connection pages, normalized graph
-  endpoint sets and cursor retries. Closed Linked notes fetches nothing; expansion
+  endpoint sets and cursor retries. The Linked notes toolbar button fetches nothing until opened; the panel
   reads batched titles/evidence rather than making per-note title requests. Fresh
   reopenings reuse those pages. Pending processing polls every 15s for up to two
   minutes while visible; ordinary freshness is 15s.
@@ -185,7 +185,8 @@ reload rather than changing at midnight.
 An uncertain save shows **Not confirmed** and **Retry save**, not a successful
 receipt. A clean autosaved note does not repeat a disabled Save action. Settings
 keeps the device-only, seven-day and erasure consequences beside its toggle;
-**Privacy and limits** reveals the remaining limits. Turning recovery off or
+the info button beside **Draft recovery** opens **Privacy and limits** without
+changing recovery or expanding the settings page. Turning recovery off or
 deleting device copies requires an explicit confirmation with Cancel. This changes
 the device choice; retention and retry behavior remain unchanged.
 

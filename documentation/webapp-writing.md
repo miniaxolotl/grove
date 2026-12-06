@@ -26,7 +26,7 @@ and [scoped regional qualification](development/writing-regions-2026-11-30.md).
 On the guest checker, you can start typing while the page loads. Once the
 checker is ready, choose **Check writing** without having to edit the text again.
 
-- Spelling issues use a red wavy underline; grammar uses a dotted green one.
+- Spelling issues use a red wavy underline; grammar uses a dotted amber one.
   Color is never the only signal: every issue identifies its category and text.
 - Choose **Spelling and grammar** in the note toolbar, or press **Alt+Enter**,
   for the current issue list. The toolbar shows the number of found suggestions;
@@ -47,14 +47,21 @@ checker is ready, choose **Check writing** without having to edit the text again
   session, follow unrelated edits, and do not add dictionary words or disable a
   rule. **Go to text** closes the list, scrolls to and selects the exact issue
   in the existing editor without changing the text or its Undo history.
-- Click an underline for the compact card. It
-  shows the category, an explanation and up to three replacements, then
-  **Ignore**, **Add word** (spelling only) and **All issues**.
+- Click an underline for the compact card: the affected passage, one primary fix,
+  and **Ignore**, **All issues** and **Options**. Options holds other replacements
+  and **Add word** for spelling. Grammar keeps its useful explanation; obvious
+  spelling issues do not repeat a generic warning. The selected occurrence is
+  highlighted without changing the draft or its selection.
+- The card fits beside the source line and repositions as its options or viewport
+  change. Scrolling inside it does not dismiss it. Escape closes Options first,
+  then the card; Close returns to the editor. All issues replaces the quick card
+  with the existing review dialog, not a second active overlay. If the source
+  leaves view or a safe placement is unavailable, use the toolbar review instead.
 - One click applies a replacement to that exact range only, with normal Undo.
   You can correct a word in Markdown image alt text without changing the image
   link. A suggestion whose replacement would cross masked inline code is omitted.
-  If the text changed underneath, the card says so and asks for a fresh check
-  instead of editing stale text. The quiet status in the editor footer shows
+  Editing closes stale cards; a stale action is refused rather than editing newer
+  text. The quiet status in the editor footer shows
   the current count, or **Retry writing checks** when the local checker could not
   load. When checks are off or the note is empty, it shows nothing rather
   than a success panel.
@@ -159,3 +166,19 @@ browser extension stands down on Grove pages: exactly one writer owns the
 editor, so underlines, cards and replacements never appear twice or fight over
 the caret. If webapp checks are off, the page stays quiet — the extension still
 stays out on Grove pages rather than injecting a second layer.
+
+## Verification
+
+`packages/website/tests/writing.spec.ts` covers correction/Undo, one primary fix,
+Options and keyboard dismissal, scrolling within short cards, selected text and
+the single-overlay handoff to review at 1440, 390 and 320px. The canonical
+WebKit qualification includes both writing and enhanced-writing journeys;
+`enhanced-writing.spec.ts` separately checks consent, bounded paragraphs,
+locale/range integrity and late replies. The guest checker and language settings
+retain their own regression suites.
+
+Use the [shared browser procedure](development/testing.md#website-and-browsers)
+against a built website. [Reviewed synthetic captures](design/screenshots/webapp-writing/README.md)
+record the build, viewport and remaining acceptance limits. Fixture checks do not
+establish physical-keyboard/onscreen-keyboard, screen-reader or live-provider
+acceptance.
