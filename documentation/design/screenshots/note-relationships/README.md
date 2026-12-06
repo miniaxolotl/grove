@@ -3,6 +3,16 @@
 Reviewed captures use the isolated dashboard fixture, production CSS and synthetic
 notes/notebooks. They contain no production account data.
 
+## Mobile comparison
+
+![Both notes expanded inside the Linked notes panel at 390×844](linked-comparison-phone.webp)
+
+Google Chrome 158 touch emulation, source `fac0f63`, production CSS build
+`_f7RaQwDpbcj77kPEn67z`. From the note drawer, selecting a connection and
+choosing **Compare notes** kept two dialogs open: the drawer and Linked notes.
+**Hide comparison** returned to the comparison control; **Back** restored the
+selected connection. This checks the rendered touch layout, not a physical phone.
+
 ## Note toolbar
 
 Chromium dashboard fixture, production website CSS at `f64a9cc`, synthetic

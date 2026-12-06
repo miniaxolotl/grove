@@ -1,5 +1,14 @@
 # Ask Grove tools — visual verification
 
+## First question on a short phone
+
+![Empty conversation with the question field and Send visible at 320×568](empty-ask-phone.webp)
+
+Google Chrome 158 touch emulation, synthetic dashboard fixture, source `fac0f63`
+with production CSS from build `_f7RaQwDpbcj77kPEn67z`. The input starts at
+y=370 and Send ends at y=541 before scrolling. This is a short viewport, not a
+physical keyboard test.
+
 ## Evidence, recovery and answer reuse
 
 Actual components on #392 parent `a01ec7b5` plus this remainder implementation;
