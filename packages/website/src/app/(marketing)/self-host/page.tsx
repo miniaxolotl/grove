@@ -13,7 +13,7 @@ export const metadata = pageMetadata(
 export default function SelfHostPage() {
   return (
     <main id="main" className="page-container py-16">
-      <div>
+      <div className="[&>p]:max-w-[65ch]">
         <p className="eyebrow">GROVE OPEN SOURCE</p>
         <h1 className="section-heading mt-5">
           Run Grove
