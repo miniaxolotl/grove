@@ -420,7 +420,7 @@ test("browser approval identifies the exact OAuth client, preserves narrowed cho
                 clientId: "synthetic_claude_client",
               },
             ]
-          : [],
+          : catalogResponse(route.request().url(), []),
       },
     });
   });

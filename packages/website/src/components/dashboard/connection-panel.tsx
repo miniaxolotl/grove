@@ -18,6 +18,7 @@ import {
   type NoteConnection,
 } from "@lib/shared/relationships";
 import { errorMessage } from "@/lib/dashboard-api";
+import { withoutRepeatedTitle } from "@/lib/shared-note-document";
 import { useWorkspaceCache, useWorkspaceApi } from "./workspace-cache";
 import { Dialog, useDialogBusy } from "./dialog";
 import { IconButton } from "./ui/button";
@@ -80,7 +81,7 @@ export function ConnectionStatus({
   if (!page && loading)
     return (
       <p className="connection-status" role="status">
-        Loading related content…
+        {noteOnly ? "Loading linked notes…" : "Loading related content…"}
       </p>
     );
   if (page?.status === "pending")
@@ -92,7 +93,9 @@ export function ConnectionStatus({
   if (page?.status === "failed")
     return (
       <p className="connection-status" role="status">
-        Some related content couldn’t be checked.
+        {noteOnly
+          ? "Some linked notes couldn’t be checked."
+          : "Some related content couldn’t be checked."}
       </p>
     );
   if (page?.status === "disabled")
@@ -124,6 +127,7 @@ export function ConnectionList({
   onInspect: (item: NoteConnection) => void;
 }) {
   const listId = useId();
+  if (!items.length) return null;
   return (
     <ul className="connection-list">
       {items.map((item) => {
@@ -180,14 +184,45 @@ export function ConnectionPanel({
   const state = useConnections({ level, endpointId, limit: 5 });
   const [selected, setSelected] = useState<NoteConnection>();
   const [retryError, setRetryError] = useState("");
+  const [retrying, setRetrying] = useState(false);
+  const panel = useRef<HTMLElement>(null);
   return (
     <section
+      ref={panel}
+      tabIndex={-1}
       className="connection-panel"
       aria-label={level === "note" ? "Note connections" : "Connected notebooks"}
       data-private
     >
       {level === "notebook" && <h2>Related notebooks</h2>}
-      <ConnectionStatus state={state} noteOnly={level === "note"} />
+      {retryError && !state.error && state.page?.status === "failed" ? (
+        <p className="connection-status" role="alert">
+          {retryError}
+        </p>
+      ) : (
+        <ConnectionStatus state={state} noteOnly={level === "note"} />
+      )}
+      {!state.error && state.page?.status === "failed" && (
+        <button
+          className="text-button"
+          disabled={retrying || state.loading}
+          onClick={async () => {
+            // The retry button can disappear as soon as refreshed rows arrive.
+            panel.current?.focus({ preventScroll: true });
+            setRetrying(true);
+            setRetryError("");
+            try {
+              await api(`/relationships/${level}/${endpointId}/retry`, {});
+            } catch (e) {
+              setRetryError(errorMessage(e));
+            } finally {
+              setRetrying(false);
+            }
+          }}
+        >
+          {retrying ? "Retrying…" : "Retry connections"}
+        </button>
+      )}
       <ConnectionList
         items={state.page?.items ?? []}
         endpointId={endpointId}
@@ -202,22 +237,6 @@ export function ConnectionPanel({
           More connections
         </button>
       )}
-      {state.page?.status === "failed" && (
-        <button
-          className="text-button"
-          onClick={async () => {
-            try {
-              await api(`/relationships/${level}/${endpointId}/retry`, {});
-              setRetryError("");
-            } catch (e) {
-              setRetryError(errorMessage(e));
-            }
-          }}
-        >
-          Retry connections
-        </button>
-      )}
-      {retryError && <p role="alert">{retryError}</p>}
       {selected && (
         <ConnectionInspector
           connection={selected}
@@ -256,11 +275,12 @@ export function LinkedNotesDialog({
     <Dialog
       title="Linked notes"
       close={close}
-      header={
+      header={(locked) => (
         <div className="linked-notes-heading">
           {selected && (
             <IconButton
               ref={back}
+              disabled={locked}
               label="Back to linked notes"
               onClick={() => setSelected(undefined)}
             >
@@ -269,7 +289,7 @@ export function LinkedNotesDialog({
           )}
           <h2>Linked notes</h2>
         </div>
-      }
+      )}
     >
       <div ref={list} tabIndex={-1} hidden={!!selected}>
         <ConnectionPanel
@@ -325,7 +345,10 @@ function ConnectionDetails({ connection }: { connection: NoteConnection }) {
     return () => setDialogBusy(false);
   }, [busy, setDialogBusy]);
   const [error, setError] = useState("");
-  const [comparison, setComparison] = useState<Memory[]>();
+  const [comparison, setComparison] = useState<{
+    notes: Memory[];
+    inline: boolean;
+  }>();
   const [showEvidence, setShowEvidence] = useState(false);
   const operations = useRef(new Map<string, string>());
   const reviewButton = useRef<HTMLButtonElement>(null);
@@ -389,13 +412,35 @@ function ConnectionDetails({ connection }: { connection: NoteConnection }) {
         );
         return;
       }
-      setComparison(notes);
+      setComparison({
+        notes,
+        inline: window.matchMedia("(width < 1100px)").matches,
+      });
     } catch (e) {
       setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
   }
+  const comparedNotes = current && comparison && (
+    <section className="connection-comparison" aria-label="Note comparison">
+      {comparison.notes.map((note) => {
+        const title =
+          note.id === current.from.id ? current.from.title : current.to.title;
+        return (
+          <section key={note.id}>
+            <h3>{title}</h3>
+            <Markdown
+              headings={[]}
+              media={{ noteId: note.id, version: note.version }}
+            >
+              {withoutRepeatedTitle(note.content, title)}
+            </Markdown>
+          </section>
+        );
+      })}
+    </section>
+  );
   return (
     <div className="connection-inspector" data-private>
       {error && (
@@ -494,9 +539,14 @@ function ConnectionDetails({ connection }: { connection: NoteConnection }) {
               <button
                 className="text-button"
                 aria-disabled={busy}
-                onClick={() => void compare()}
+                aria-expanded={!!comparison}
+                onClick={() => {
+                  if (busy) return;
+                  if (comparison?.inline) setComparison(undefined);
+                  else void compare();
+                }}
               >
-                Compare notes
+                {comparison?.inline ? "Hide comparison" : "Compare notes"}
               </button>
             )}
             <button
@@ -509,24 +559,16 @@ function ConnectionDetails({ connection }: { connection: NoteConnection }) {
             </button>
             {current.dismissed && <p role="status">Dismissed.</p>}
           </div>
+          {comparison?.inline && comparedNotes}
         </>
       )}
-      {current && comparison && (
+      {comparedNotes && !comparison?.inline && (
         <Dialog
           title="Compare notes"
           close={() => setComparison(undefined)}
           panel
         >
-          <div className="connection-comparison">
-            {comparison.map((note) => (
-              <section key={note.id}>
-                <h3>{note.content.split("\n")[0].replace(/^#+\s*/, "")}</h3>
-                <Markdown media={{ noteId: note.id, version: note.version }}>
-                  {note.content}
-                </Markdown>
-              </section>
-            ))}
-          </div>
+          {comparedNotes}
         </Dialog>
       )}
     </div>

@@ -41,6 +41,11 @@ export function ReaderPalette({
   const selection = useRef<string>(undefined);
   const id = useId();
   useEffect(() => {
+    document
+      .getElementById(`${id}-${active}`)
+      ?.scrollIntoView({ block: "nearest" });
+  }, [id, active]);
+  useEffect(() => {
     if (mode !== "search" || !query.trim()) return;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
@@ -189,10 +194,18 @@ export function ReaderPalette({
         },
         role: "combobox",
         "aria-controls": id,
+        "aria-autocomplete": "list",
         "aria-expanded": true,
         "aria-activedescendant": count ? `${id}-${active}` : undefined,
         onKeyDown: (event) => {
-          if (event.nativeEvent.isComposing) return;
+          if (
+            event.nativeEvent.isComposing ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.altKey ||
+            event.shiftKey
+          )
+            return;
           if (event.key === "ArrowDown" || event.key === "ArrowUp") {
             event.preventDefault();
             setActive((old) =>
@@ -218,6 +231,7 @@ export function ReaderPalette({
     >
       <div
         className="shared-reader-results"
+        data-mode={mode}
         role="listbox"
         id={id}
         aria-label={mode === "search" ? "Notes" : "Commands"}
@@ -231,6 +245,7 @@ export function ReaderPalette({
                 type="button"
                 className="palette-option"
                 role="option"
+                tabIndex={-1}
                 aria-selected={active === index}
                 onClick={() => open(index)}
               >
@@ -247,6 +262,7 @@ export function ReaderPalette({
                 type="button"
                 className="palette-option"
                 role="option"
+                tabIndex={-1}
                 aria-selected={active === index}
                 onClick={() => open(index)}
               >

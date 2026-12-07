@@ -29,7 +29,7 @@ export function Dialog({
   panel?: boolean;
   busy?: boolean;
   variant?: "default" | "palette" | "inspector";
-  header?: React.ReactNode;
+  header?: React.ReactNode | ((locked: boolean) => React.ReactNode);
   onDismissed?: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -132,7 +132,9 @@ export function Dialog({
             : "dialog-heading mb-6 flex items-center justify-between gap-4"
         }
       >
-        {header ?? <h2 className="font-editorial text-3xl">{title}</h2>}
+        {typeof header === "function"
+          ? header(locked)
+          : (header ?? <h2 className="font-editorial text-3xl">{title}</h2>)}
         <IconButton disabled={locked} onClick={close} label="Close dialog">
           <X size={20} />
         </IconButton>

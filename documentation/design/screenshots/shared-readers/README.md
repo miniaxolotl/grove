@@ -1,5 +1,22 @@
 # Shared readers
 
+## Compact notebook navigation
+
+| Find a note · 320×568                                              | After choosing a sibling · 844×390                                                          |
+| ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------- |
+| ![Compact search field above the article](compact-find-phone.webp) | ![Selected note and collapsed notebook contents in landscape](selected-note-landscape.webp) |
+
+Google Chrome 158 touch emulation, signed-out reader with a synthetic notebook,
+source `fac0f63`, production build `_f7RaQwDpbcj77kPEn67z`. The empty search
+was 66px tall; typing returned a selectable note. Choosing a sibling from
+notebook contents put its title at y=248 in landscape. These captures do not
+qualify a physical device or keyboard.
+
+[Keyboard selection in a long result list, 320×568](active-search-result-phone.webp)
+shows the twentieth result after navigating with Down Arrow. The search field
+kept focus and the selected note scrolled fully into view. Synthetic results,
+Chrome touch emulation, source `adf75d1`, production build `G5VtIF4EhZ5T5zSnAs0LC`.
+
 ## Borderless reading lists — 30 November 2026
 
 Source `2ac21714867197812fa1021c8820310e896c90e6`, production build

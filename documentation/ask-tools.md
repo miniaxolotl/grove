@@ -24,7 +24,9 @@ Ask Grove, not Settings. Both Ask APIs accept optional `effort` values `quick`,
 
 Full-page Ask keeps a separate conversation scroller for reading and **Latest reply**.
 Latest reply has its own reserved strip and never covers answer text or controls.
-It fills roomy windows, but keeps at least 15rem of reading space when a draft,
+An empty conversation on a short phone leaves room for the question field
+instead of reserving space for replies. A conversation with replies fills
+roomy windows, but keeps at least 15rem of reading space when a draft,
 selected sources or file warnings make the console taller. The page scrolls between
 reading, scope and composer rather than hiding controls inside the console.
 While you edit, growth or viewport resize reveals Send when it can fit without

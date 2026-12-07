@@ -15,10 +15,20 @@ for (const width of [1440, 320]) {
     await page.goto(`${base}/app`);
     await page.getByRole("button", { name: "Filters", exact: true }).click();
     const panel = page.getByRole("dialog", { name: "Filter notes" });
+    for (const name of [
+      "Sort by",
+      "Notebook",
+      "Note type",
+      "Keep for",
+      "Source",
+      "Last updated",
+    ]) {
+      await expect(
+        panel.getByRole("combobox", { name, exact: true }),
+      ).toBeVisible();
+    }
     await panel.getByLabel("Topic tag").fill(topic);
-    await panel
-      .getByRole("button", { name: "Filter by tag", exact: true })
-      .click();
+    await panel.getByLabel("Topic tag").press("Enter");
     await expect
       .poll(
         () =>
@@ -47,6 +57,40 @@ for (const width of [1440, 320]) {
     ).toBe(true);
   });
 }
+
+test("a short viewport keeps the focused topic field clear of the filter footer", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 568, height: 240 });
+  await fixture(page);
+  await page.goto(`${base}/app`);
+  const trigger = page.getByRole("button", { name: "Filters", exact: true });
+  await trigger.click();
+  const panel = page.getByRole("dialog", { name: "Filter notes" });
+  const topic = panel.getByLabel("Topic tag");
+  await topic.focus();
+  await expect
+    .poll(() =>
+      topic.evaluate((input) => {
+        const rect = input.getBoundingClientRect();
+        return (
+          document.elementFromPoint(
+            rect.left + rect.width / 2,
+            rect.top + rect.height / 2,
+          ) === input
+        );
+      }),
+    )
+    .toBe(true);
+  await topic.fill("spring");
+  await page.screenshot({ path: info.outputPath("filters-short.png") });
+  await panel.getByRole("button", { name: "Done" }).click();
+  await expect(trigger).toBeFocused();
+  await trigger.click();
+  await expect(
+    panel.getByRole("button", { name: "Clear tag filter: spring" }),
+  ).toBeVisible();
+});
 
 test("source filtering describes origin and web edits keep imported and agent origins", async ({
   page,

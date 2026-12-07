@@ -50,7 +50,12 @@ export function NotebookTree({
   selectedId?: string | null;
   query?: string;
   actions?: (project: Project) => ReactNode;
-  renderItem?: (project: Project) => ReactNode;
+  renderItem?: (
+    project: Project,
+    path: readonly Project[],
+    siblings: readonly Project[],
+    index: number,
+  ) => ReactNode;
   defaultExpanded?: boolean;
   showNotes?: boolean;
   notesVisible?: boolean;
@@ -113,7 +118,7 @@ export function NotebookTree({
     if (depth > projects.length) return null;
     return (
       <ul className="notebook-tree-list" data-deep={depth > 4 || undefined}>
-        {children(parent).map((project) => {
+        {children(parent).map((project, index, siblings) => {
           const hasChildren = showNotes || children(project.id).length > 0;
           const open =
             matching ||
@@ -166,7 +171,7 @@ export function NotebookTree({
               row={
                 <>
                   {renderItem ? (
-                    renderItem(project)
+                    renderItem(project, paths.get(project.id)!, siblings, index)
                   ) : (
                     <Link
                       className="notebook-tree-link"

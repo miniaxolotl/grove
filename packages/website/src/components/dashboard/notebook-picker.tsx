@@ -5,7 +5,8 @@ import {
   useState,
   type KeyboardEvent,
 } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { ArrowLeft, Check, ChevronDown } from "lucide-react";
+import { IconButton } from "./ui/button";
 import { overlayViewport } from "./ui/overlay-focus";
 import { SearchField } from "./ui/search-field";
 import type { SelectProps } from "./ui/select";
@@ -216,14 +217,12 @@ export function NotebookPicker({
                 spellCheck={false}
                 aria-controls={`${uid}-choices`}
               />
-              <button
-                type="button"
-                className="text-button notebook-picker-back"
-                aria-label={`Back to ${title}`}
+              <IconButton
+                label={`Back to ${title}`}
                 onClick={() => setQuery(null)}
               >
-                Back
-              </button>
+                <ArrowLeft size={18} aria-hidden="true" />
+              </IconButton>
             </div>
             <div
               id={`${uid}-choices`}

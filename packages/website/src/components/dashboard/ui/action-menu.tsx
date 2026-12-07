@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
   type ReactNode,
+  type DOMAttributes,
   type RefObject,
 } from "react";
 import { createPortal } from "react-dom";
@@ -16,7 +17,10 @@ import { overlayViewport } from "./overlay-focus";
 export function ActionMenu({
   label,
   visibleLabel,
+  triggerClassName,
+  description,
   triggerRef,
+  dragListeners,
   children,
   icon = <MoreHorizontal size={18} />,
   open: controlledOpen,
@@ -27,8 +31,14 @@ export function ActionMenu({
   align = "end",
 }: {
   label: string;
-  visibleLabel?: string;
+  visibleLabel?: ReactNode;
+  triggerClassName?: string;
+  description?: string;
   triggerRef?: RefObject<HTMLButtonElement | null>;
+  dragListeners?: Pick<
+    DOMAttributes<HTMLButtonElement>,
+    "onMouseDown" | "onTouchStart" | "onPointerDown"
+  >;
   children: ReactNode;
   icon?: ReactNode;
   open?: boolean;
@@ -96,6 +106,14 @@ export function ActionMenu({
     const observer = new ResizeObserver(schedule);
     observer.observe(element);
     observer.observe(trigger);
+    // A native popover stays in the top layer even when its row scrolls away.
+    const visibility =
+      typeof IntersectionObserver === "undefined"
+        ? null
+        : new IntersectionObserver(([entry]) => {
+            if (!entry.isIntersecting) element.hidePopover();
+          });
+    visibility?.observe(trigger);
     // Capture scrolls from nested readers and notebook explorers too.
     document.addEventListener("scroll", place, true);
     window.addEventListener("resize", place);
@@ -103,6 +121,7 @@ export function ActionMenu({
     viewport?.addEventListener("scroll", place);
     return () => {
       observer.disconnect();
+      visibility?.disconnect();
       cancelAnimationFrame(frame);
       document.removeEventListener("scroll", place, true);
       window.removeEventListener("resize", place);
@@ -165,10 +184,14 @@ export function ActionMenu({
   );
   const trigger = (
     <button
+      {...dragListeners}
       ref={anchor}
       type="button"
-      className={visibleLabel ? "app-button secondary" : "app-icon"}
+      className={
+        triggerClassName ?? (visibleLabel ? "app-button secondary" : "app-icon")
+      }
       aria-label={label}
+      aria-describedby={description ? `${id}-description` : undefined}
       title={label}
       aria-expanded={open}
       popoverTarget={id}
@@ -186,6 +209,11 @@ export function ActionMenu({
   return (
     <>
       {portal ? <span ref={attachPortal}>{trigger}</span> : trigger}
+      {description && (
+        <span hidden id={`${id}-description`}>
+          {description}
+        </span>
+      )}
       {portal ? host && createPortal(panel, host) : panel}
     </>
   );

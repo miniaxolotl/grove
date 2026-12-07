@@ -6,6 +6,21 @@ import { answerChat } from "./fixtures/ask-answer";
 
 const base = `http://127.0.0.1:${process.env.DASHBOARD_TEST_PORT || 3101}`;
 
+test("an empty Ask console shows the question field on a short phone", async ({
+  page,
+}) => {
+  await fixture(page);
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto(`${base}/app/ask`);
+  const input = page.getByRole("textbox", { name: "Ask about your notes" });
+  await expect(input).toBeInViewport({ ratio: 1 });
+  await expect(
+    page.getByRole("button", { name: "Send question" }),
+  ).toBeInViewport({
+    ratio: 1,
+  });
+});
+
 for (const [width, height] of [
   [1440, 900],
   [768, 700],

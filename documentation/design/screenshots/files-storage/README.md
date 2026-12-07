@@ -8,6 +8,11 @@ icons. Chromium dashboard fixture, production CSS at `f64a9cc`, synthetic
 inventory. The accompanying file-filter test checks note and notebook entry
 scopes independently of optional filters.
 
+[Notebook filters, 1280 × 720](notebook-scope-filters.webp) shows the two
+available filters under the notebook name. The named **All uploads** link is
+the way out of this scope. Chrome dashboard fixture, synthetic inventory,
+source `c77bf9b`, production CSS build `SSFNHnw0jwek0T56O_yxg`.
+
 ## Responsive file controls
 
 Optimized website CSS at `ba254222`, Chromium dashboard fixture, two synthetic uploads.

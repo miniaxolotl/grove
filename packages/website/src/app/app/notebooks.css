@@ -180,6 +180,14 @@
   }
 }
 @media (pointer: coarse) {
+  .note-editor-location .notebook-breadcrumbs li > a {
+    display: block;
+    min-height: 24px;
+    min-width: 28px;
+    line-height: 24px;
+    padding-inline: 2px;
+    font-size: 12px;
+  }
   .notebook-tree-link,
   .notebook-tree-actions .app-icon,
   .notebook-disclosure.app-icon {
@@ -319,10 +327,6 @@
   overscroll-behavior: contain;
   padding: 18px;
 }
-.notebook-organizer-browser {
-  min-width: 0;
-}
-.notebook-organizer-browser > .app-search,
 .notebook-move-body > .app-search {
   flex: 0 0 auto;
 }
@@ -347,7 +351,7 @@
 }
 .notebook-organizer-list {
   margin-top: 12px;
-  max-height: min(42dvh, 360px);
+  max-height: min(60dvh, 480px);
   overflow: auto;
   overscroll-behavior: contain;
   padding-block: 2px;
@@ -386,49 +390,17 @@
   outline-offset: -3px;
   border-radius: 5px;
 }
-.notebook-organizer-choice[aria-pressed="true"] {
+.notebook-tree-row[data-current] .notebook-organizer-choice {
   font-weight: 600;
 }
 .notebook-organizer .notebook-tree-row[data-current] {
   background: var(--color-sage);
 }
-.notebook-organizer .notebook-drag-handle:disabled {
-  color: var(--color-muted);
-  opacity: 1;
-}
-.notebook-organization-controls {
-  min-width: 0;
-  border-top: 1px solid var(--color-line);
-  margin-top: 18px;
-  padding-top: 16px;
-}
-.notebook-organization-controls h3 {
-  font-size: 16px;
-  font-weight: 600;
-  overflow-wrap: anywhere;
-}
-.notebook-organization-controls p,
 .notebook-location {
   color: var(--color-muted);
   font-size: 13px;
   margin-top: 4px;
   overflow-wrap: anywhere;
-}
-.notebook-placement-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-}
-.notebook-placement-actions .app-button {
-  min-height: 44px;
-  white-space: normal;
-  padding: 8px 12px;
-}
-.notebook-organizer-empty .text-button {
-  min-height: 44px;
-  text-decoration: underline;
-  text-underline-offset: 3px;
 }
 .notebook-organizer-empty {
   padding: 20px 12px;
