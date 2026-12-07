@@ -325,7 +325,8 @@ export function AskComposer({
             focus();
           }}
         >
-          <Type size={18} />
+          <Type size={18} aria-hidden="true" />
+          <span>Markdown</span>
         </button>
         <span id={`${id}-hint`}>
           {formatted

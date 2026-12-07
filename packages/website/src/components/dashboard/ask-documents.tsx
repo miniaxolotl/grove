@@ -218,6 +218,15 @@ export function AskDocuments({
       }}
     >
       <div className="ask-document-actions">
+        <button
+          type="button"
+          className="app-button secondary"
+          disabled={disabled || busy || uploadPending}
+          onClick={() => chooser.current?.click()}
+        >
+          <Paperclip size={16} aria-hidden="true" />
+          Attach documents
+        </button>
         <Link
           className="text-button"
           href={
@@ -228,15 +237,6 @@ export function AskDocuments({
         >
           Files &amp; storage
         </Link>
-        <button
-          type="button"
-          className="text-button"
-          disabled={disabled || busy || uploadPending}
-          onClick={() => chooser.current?.click()}
-        >
-          <Paperclip size={16} />
-          Attach documents
-        </button>
         {!!list.length && (
           <button
             type="button"

@@ -1513,7 +1513,7 @@ export function AskGrove({
                   />
                   <button
                     type="button"
-                    className="text-button ask-sources-button"
+                    className="app-button secondary ask-sources-button"
                     aria-label="Sources"
                     disabled={loading || !!actionBusy}
                     onClick={() => {
