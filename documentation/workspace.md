@@ -28,7 +28,7 @@ model-provider key is needed for the Cloud notebook.
    such as a packing list. Save the note and wait for the saved confirmation.
 4. Return to Notes and reopen your note. Seeing the saved text
    there verifies the browser workflow; typing alone does not establish a save.
-5. Open **Ask Grove**, choose **Sources**, select that note and choose **Done**.
+5. Open **Ask Grove → Add to question → Choose notes or notebooks**, select that note and choose **Done**.
    Ask a specific question about its text, then open the answer's citation to
    compare it with your original note.
 
@@ -97,7 +97,7 @@ owns connection commands and approval.
   cursor offers **Refresh notes** instead. Retry a failed load at the end of the
   list, or use **Refresh search results** to restart a changed search with the
   same filters.
-  Graph expansion remains manual.
+  In Graph, **Load more notes** fetches the next page; **Expand graph** opens the larger view.
 - **New note** follows your current notebook; notes without one are **Unfiled**.
   Sidebar expansion, notebook collapse, list scroll and outline pinning can be
   remembered per account

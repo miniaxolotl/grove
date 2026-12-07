@@ -1,8 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Paperclip, FileText, X } from "lucide-react";
+import { FileText, Paperclip, X } from "lucide-react";
 import type { DocumentList } from "@lib/shared/conversation-documents";
 import { useWorkspaceCache } from "./workspace-cache";
 import { DashboardApiError, errorMessage } from "@/lib/dashboard-api";
@@ -16,12 +15,14 @@ export function AskDocuments({
   ensureChat,
   disabled,
   onState,
+  children,
 }: {
   regionId?: string;
   conversationId?: string;
   ensureChat: () => Promise<string>;
   disabled: boolean;
   onState: (state: { busy: boolean; blocked: boolean; count: number }) => void;
+  children: (attachAction: ReactNode) => ReactNode;
 }) {
   const cache = useWorkspaceCache(),
     [busy, setBusy] = useState(false),
@@ -205,38 +206,133 @@ export function AskDocuments({
   }
   return (
     <div
-      className="ask-documents"
-      id={regionId}
-      tabIndex={-1}
-      aria-label="Documents and upload status"
+      className="ask-compose-area"
       onDragOver={(e) => {
-        if (!disabled) e.preventDefault();
+        if (e.dataTransfer.types.includes("Files")) e.preventDefault();
       }}
       onDrop={(e) => {
+        if (!e.dataTransfer.types.includes("Files")) return;
         e.preventDefault();
-        if (!disabled && !busy) void upload([...e.dataTransfer.files]);
+        if (!disabled && !busy && !uploadPending)
+          void upload([...e.dataTransfer.files]);
       }}
     >
-      <div className="ask-document-actions">
-        <button
-          type="button"
-          className="app-button secondary"
-          disabled={disabled || busy || uploadPending}
-          onClick={() => chooser.current?.click()}
-        >
-          <Paperclip size={16} aria-hidden="true" />
-          Attach documents
-        </button>
-        <Link
-          className="text-button"
-          href={
-            conversationId
-              ? `/app/settings/files?conversationId=${conversationId}`
-              : "/app/settings/files"
-          }
-        >
-          Files &amp; storage
-        </Link>
+      <input
+        hidden
+        ref={chooser}
+        type="file"
+        multiple
+        accept=".pdf,.docx,.md,.markdown,.txt"
+        aria-label="Attach notes and documents"
+        disabled={disabled || busy || uploadPending}
+        onChange={(e) => {
+          const files = [...(e.target.files ?? [])];
+          e.target.value = "";
+          if (files.length) void upload(files);
+        }}
+      />
+      <div
+        className="ask-documents"
+        id={regionId}
+        tabIndex={-1}
+        role="region"
+        aria-label="Documents and upload status"
+        hidden={
+          !list.length && !preparing && !error && !query.error && !blocked
+        }
+      >
+        {!!list.length && (
+          <ul className="ask-document-list" aria-label="Attached documents">
+            {list.map((doc) => (
+              <li key={doc.id}>
+                <FileText size={15} />
+                <span>
+                  {doc.filename}
+                  <small>
+                    {doc.status === "pending"
+                      ? "Reading…"
+                      : doc.status === "failed"
+                        ? doc.retryable
+                          ? "Could not read this file. Retry or remove it to continue."
+                          : "Could not read this file. Remove it to continue."
+                        : doc.pages && /\.pdf$/i.test(doc.filename)
+                          ? `${doc.pages} page${doc.pages === 1 ? "" : "s"}`
+                          : "Ready"}
+                    {doc.emptyPages.length
+                      ? ` · No text on pages ${doc.emptyPages.join(", ")}`
+                      : ""}
+                  </small>
+                </span>
+                {doc.retryable && (
+                  <button
+                    type="button"
+                    className="text-button"
+                    disabled={disabled || busy}
+                    onClick={async () => {
+                      if (running.current) return;
+                      running.current = true;
+                      setBusy(true);
+                      setError("");
+                      try {
+                        await cache.api(`/tasks/${doc.taskId}/retry`, {});
+                        await query.refetch();
+                      } catch (e) {
+                        setError(errorMessage(e));
+                      } finally {
+                        running.current = false;
+                        setBusy(false);
+                      }
+                    }}
+                  >
+                    Retry reading
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="app-icon"
+                  aria-label={`Remove ${doc.filename}`}
+                  disabled={disabled || busy}
+                  onClick={() => void remove(doc.id)}
+                >
+                  <X size={15} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {(error || query.error) && (
+          <p role="alert" className="app-error">
+            {error || errorMessage(query.error)}{" "}
+            <button
+              className="text-button"
+              type="button"
+              onClick={() =>
+                retry.current ? void upload() : void query.refetch()
+              }
+            >
+              Retry
+            </button>
+            {uploadPending && (
+              <button
+                type="button"
+                className="text-button"
+                disabled={busy}
+                onClick={() => {
+                  retry.current = null;
+                  setUploadPending(false);
+                  setError("");
+                }}
+              >
+                Discard unfinished upload
+              </button>
+            )}
+          </p>
+        )}
+        {busy && (
+          <p role="status">
+            {uploading ? `Uploading ${uploading}…` : "Preparing documents…"}
+          </p>
+        )}
         {!!list.length && (
           <button
             type="button"
@@ -247,129 +343,32 @@ export function AskDocuments({
             Save document text…
           </button>
         )}
-      </div>
-      <input
-        className="sr-only"
-        ref={chooser}
-        type="file"
-        multiple
-        accept=".pdf,.docx,.md,.markdown,.txt"
-        aria-label="Attach notes and documents"
-        disabled={disabled || busy}
-        onChange={(e) => {
-          const files = [...(e.target.files ?? [])];
-          e.target.value = "";
-          if (files.length) void upload(files);
-        }}
-      />
-      {!!list.length && (
-        <ul className="ask-document-list" aria-label="Attached documents">
-          {list.map((doc) => (
-            <li key={doc.id}>
-              <FileText size={15} />
-              <span>
-                {doc.filename}
-                <small>
-                  {doc.status === "pending"
-                    ? "Reading…"
-                    : doc.status === "failed"
-                      ? doc.retryable
-                        ? "Could not read this file. Retry or remove it to continue."
-                        : "Could not read this file. Remove it to continue."
-                      : doc.pages && /\.pdf$/i.test(doc.filename)
-                        ? `${doc.pages} page${doc.pages === 1 ? "" : "s"}`
-                        : "Ready"}
-                  {doc.emptyPages.length
-                    ? ` · No text on pages ${doc.emptyPages.join(", ")}`
-                    : ""}
-                </small>
-              </span>
-              {doc.retryable && (
-                <button
-                  type="button"
-                  className="text-button"
-                  disabled={disabled || busy}
-                  onClick={async () => {
-                    if (running.current) return;
-                    running.current = true;
-                    setBusy(true);
-                    setError("");
-                    try {
-                      await cache.api(`/tasks/${doc.taskId}/retry`, {});
-                      await query.refetch();
-                    } catch (e) {
-                      setError(errorMessage(e));
-                    } finally {
-                      running.current = false;
-                      setBusy(false);
-                    }
-                  }}
-                >
-                  Retry reading
-                </button>
-              )}
-              <button
-                type="button"
-                className="app-icon"
-                aria-label={`Remove ${doc.filename}`}
-                disabled={disabled || busy}
-                onClick={() => void remove(doc.id)}
-              >
-                <X size={15} />
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {(error || query.error) && (
-        <p role="alert" className="app-error">
-          {error || errorMessage(query.error)}{" "}
-          <button
-            className="text-button"
-            type="button"
-            onClick={() =>
-              retry.current ? void upload() : void query.refetch()
-            }
-          >
-            Retry
-          </button>
-          {uploadPending && (
-            <button
-              type="button"
-              className="text-button"
-              disabled={busy}
-              onClick={() => {
-                retry.current = null;
-                setUploadPending(false);
-                setError("");
-              }}
-            >
-              Discard unfinished upload
-            </button>
-          )}
-        </p>
-      )}
-      {busy && (
-        <p role="status">
-          {uploading ? `Uploading ${uploading}…` : "Preparing documents…"}
-        </p>
-      )}
-      {!!list.length && (
-        <p className="ask-document-hint">
-          Send or Save keeps private originals, even after removal or chat
-          deletion. Passages go to your AI provider. Saving notes needs
-          confirmation.
-        </p>
-      )}
-      {!!list.length && (
-        <details className="ask-document-hint">
-          <summary>Notes and privacy</summary>
-          <p>
-            Ask for a summary, study notes or a notebook to review generated
-            notes. “Save document text” imports all extracted text instead.
-            Unsent uploads expire after 24 hours.
+        {!!list.length && (
+          <p className="ask-document-hint">
+            Send or Save keeps private originals, even after removal or chat
+            deletion. Passages go to your AI provider. Saving notes needs
+            confirmation.
           </p>
-        </details>
+        )}
+        {!!list.length && (
+          <details className="ask-document-hint">
+            <summary>Notes and privacy</summary>
+            <p>
+              Ask for a summary, study notes or a notebook to review generated
+              notes. “Save document text” imports all extracted text instead.
+              Unsent uploads expire after 24 hours.
+            </p>
+          </details>
+        )}
+      </div>
+      {children(
+        <button
+          type="button"
+          disabled={disabled || busy || uploadPending}
+          onClick={() => chooser.current?.click()}
+        >
+          <Paperclip size={16} aria-hidden="true" /> Attach documents
+        </button>,
       )}
       {batch && (
         <Dialog title="Save document text" close={() => setBatch(undefined)}>

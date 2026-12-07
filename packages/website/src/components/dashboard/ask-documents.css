@@ -12,16 +12,7 @@
 .ask-document-hint summary {
   cursor: pointer;
 }
-.ask-document-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px 18px;
-  align-items: center;
-}
-.ask-document-actions button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.ask-documents > .text-button {
   min-height: 36px;
 }
 .ask-document-list {

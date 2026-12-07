@@ -24,15 +24,16 @@ for (const width of [1440, 768, 390, 320]) {
       name: "Find my recent plans",
       exact: true,
     });
-    await expect(example).not.toBeVisible();
+    await expect(example).toBeVisible();
     const composer = page.getByRole("textbox", {
       name: "Ask about your notes",
       exact: true,
     });
     await expect(composer).toBeInViewport();
-    await page.getByText("Try a question", { exact: true }).click();
     await example.click();
     await expect(composer).toHaveValue("Find my recent plans");
+    await expect(composer).toBeFocused();
+    await expect(example).toBeHidden();
     expect(
       state.calls.filter((call) => call.path.endsWith("/turns")),
     ).toHaveLength(0);
@@ -283,10 +284,12 @@ test("malformed chat links never retry the previous History selection or inherit
   await expect(blocked).toBeVisible();
   await expect(composer).toHaveValue("");
   await expect(composer).toBeDisabled();
+  await page.getByRole("button", { name: "Add to question" }).click();
   await expect(files).toHaveAttribute(
     "href",
     `/app/settings/files?conversationId=${invalid}`,
   );
+  await page.keyboard.press("Escape");
   await page
     .getByRole("button", { name: "Retry conversation", exact: true })
     .click();
@@ -296,6 +299,7 @@ test("malformed chat links never retry the previous History selection or inherit
     ),
   ).toBeVisible();
   await expect(blocked).toBeVisible();
+  await page.getByRole("button", { name: "Add to question" }).click();
   await expect(files).toHaveAttribute(
     "href",
     `/app/settings/files?conversationId=${invalid}`,

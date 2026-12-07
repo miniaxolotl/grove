@@ -103,7 +103,7 @@ for (const width of [1440, 768, 390, 320])
       });
       await expect(effort).toContainText("Balanced");
       await effort.click();
-      await expect(page.getByRole("option")).toHaveText([
+      await expect(page.getByRole("option")).toContainText([
         "Quick",
         "Balanced",
         "Thorough",
@@ -111,7 +111,7 @@ for (const width of [1440, 768, 390, 320])
       await page.screenshot({
         path: info.outputPath(`effort-menu-${width}.png`),
       });
-      await page.getByRole("option", { name: "Thorough", exact: true }).click();
+      await page.getByRole("option", { name: /^Thorough/ }).click();
       await expect(effort).toBeFocused();
       await expect(composer).toHaveValue("Find garden notes");
       const composerBounds = await page.locator(".ask-composer").boundingBox();

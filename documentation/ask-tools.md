@@ -10,11 +10,10 @@ it becomes available. Existing saved conversations remain readable.
 
 ## Controls and workflow
 
-Use **Attach documents** above the message box to add a file, **Sources** to choose
-notes or notebooks, and **Markdown** to format a draft. On narrow screens the
-source and formatting controls use their icons. **Try a question**
-reveals optional examples; choosing one only fills the draft and never sends it.
-See the [reviewed question examples](design/screenshots/ask-tools/README.md#draft-only-question-examples--27-november-2026).
+Open **Add to question** (+) in the message box to attach documents, choose
+notes or notebooks, or visit Files & storage. Use **Markdown** to format the
+draft. An empty chat shows three example questions. Choosing one fills the
+message box and focuses it for editing; only Send submits the question.
 
 Choose **Quick**, **Balanced** or **Thorough** beside your question. Balanced is the
 default; Quick favors a direct answer and Thorough asks for more careful evidence

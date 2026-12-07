@@ -28,6 +28,7 @@ import {
   Undo2,
   Globe,
   AtSign,
+  FolderOpen,
 } from "lucide-react";
 import { askToolCatalog } from "@lib/shared/ask-tools";
 import type {
@@ -50,6 +51,7 @@ import type { SearchMatches } from "@lib/shared/search";
 import { useNoteSearch } from "./use-note-search";
 import { PageHeading } from "./ui/page-heading";
 import { Button } from "./ui/button";
+import { DownloadOriginal } from "./ui/download-original";
 import { SegmentedControl } from "./ui/segmented-control";
 import { SearchField } from "./ui/search-field";
 import { deferredFeature } from "./deferred-feature";
@@ -839,6 +841,10 @@ export function AskGrove({
           : undefined,
       }
     : undefined;
+  const emptyChat =
+    !loading &&
+    (!conversationId || !!conversation) &&
+    !conversation?.turns.length;
   const historyButton = (
     <Button
       variant="secondary"
@@ -876,7 +882,11 @@ export function AskGrove({
           }
         />
       )}
-      <section className="ask-console" aria-label="Ask Grove console">
+      <section
+        className="ask-console"
+        aria-label="Ask Grove console"
+        data-empty-chat={(mode === "answer" && emptyChat) || undefined}
+      >
         <div className="ask-toolbar">
           <SegmentedControl
             label="Console mode"
@@ -993,6 +1003,7 @@ export function AskGrove({
               )}
             <div
               className="ask-conversation"
+              hidden={emptyChat}
               ref={conversationElement}
               tabIndex={0}
               onScroll={(event) => {
@@ -1025,24 +1036,8 @@ export function AskGrove({
                     Retry conversation
                   </Button>
                 </div>
-              ) : !conversation?.turns.length ? (
-                <details className="ask-welcome ask-question-ideas">
-                  <summary>Try a question</summary>
-                  <div className="ask-suggestions">
-                    {[
-                      "Find my recent plans",
-                      "Research a topic for a note",
-                      "Organize my unfiled notes",
-                    ].map((question) => (
-                      <button key={question} onClick={() => setDraft(question)}>
-                        <span>{question}</span>
-                        <ArrowUpRight size={15} />
-                      </button>
-                    ))}
-                  </div>
-                </details>
               ) : (
-                conversation.turns.map((turn, index) => (
+                conversation?.turns.map((turn, index) => (
                   <section className="ask-turn" key={turn.id}>
                     <div className="ask-question">
                       <span>You</span>
@@ -1378,175 +1373,245 @@ export function AskGrove({
                 navigateChat(chat.id, true);
                 return chat.id;
               }}
-              disabled={pending || loading || !!actionBusy}
-              onState={documentChanged}
-            />
-            <AskComposer
-              focusRequest={composerFocus}
-              value={draft}
-              onChange={setDraft}
-              onSend={(format) => void ask(format)}
-              onStop={stop}
-              pending={pending}
               disabled={
-                loading || !!actionBusy || (!!conversationId && !conversation)
+                pending ||
+                loading ||
+                !!actionBusy ||
+                (!!conversationId && !conversation)
               }
-              blocker={
-                loading
-                  ? { kind: "opening", message: "Opening conversation…" }
-                  : actionBusy
-                    ? {
-                        kind: "action_pending",
-                        message: "Finishing your change…",
-                      }
-                    : conversationId && !conversation
-                      ? {
-                          kind: "unavailable",
-                          message: "Open this conversation before sending.",
-                          action: {
-                            label: "Review conversation",
-                            run: () =>
-                              conversationElement.current
-                                ?.querySelector<HTMLButtonElement>(
-                                  ".ask-welcome button",
-                                )
-                                ?.focus(),
-                          },
+              onState={documentChanged}
+            >
+              {(attachAction) => (
+                <AskComposer
+                  additions={
+                    <>
+                      {attachAction}
+                      <button
+                        type="button"
+                        disabled={
+                          loading ||
+                          !!actionBusy ||
+                          (!!conversationId && !conversation)
                         }
-                      : (conversation?.version ?? 0) >= 100
+                        onClick={() => {
+                          mention.current = undefined;
+                          setSourcePicker("notes");
+                        }}
+                      >
+                        <AtSign size={16} />
+                        Choose notes or notebooks
+                      </button>
+                      <Link
+                        href={
+                          conversationId
+                            ? `/app/settings/files?conversationId=${conversationId}`
+                            : "/app/settings/files"
+                        }
+                      >
+                        <FolderOpen size={16} />
+                        Files &amp; storage
+                      </Link>
+                    </>
+                  }
+                  focusRequest={composerFocus}
+                  value={draft}
+                  onChange={setDraft}
+                  onSend={(format) => void ask(format)}
+                  onStop={stop}
+                  pending={pending}
+                  disabled={
+                    loading ||
+                    !!actionBusy ||
+                    (!!conversationId && !conversation)
+                  }
+                  blocker={
+                    loading
+                      ? { kind: "opening", message: "Opening conversation…" }
+                      : actionBusy
                         ? {
-                            kind: "conversation_full",
-                            message: "This conversation is full.",
-                            action: {
-                              label: "Continue in a new conversation",
-                              run: () => setHandoffOpen(true),
-                            },
+                            kind: "action_pending",
+                            message: "Finishing your change…",
                           }
-                        : toolsBusy
+                        : conversationId && !conversation
                           ? {
-                              kind: "tools_pending",
-                              message: "Saving tool choices before sending…",
-                            }
-                          : toolsError
-                            ? {
-                                kind: "tools_unconfirmed",
-                                message: "Tool choices aren’t confirmed.",
-                                action: {
-                                  label: "Review tools",
-                                  run: () => {
-                                    const trigger = toolsTrigger.current;
-                                    trigger?.focus();
-                                    if (
-                                      trigger?.getAttribute("aria-expanded") !==
-                                      "true"
+                              kind: "unavailable",
+                              message: "Open this conversation before sending.",
+                              action: {
+                                label: "Review conversation",
+                                run: () =>
+                                  conversationElement.current
+                                    ?.querySelector<HTMLButtonElement>(
+                                      ".ask-welcome button",
                                     )
-                                      trigger?.click();
-                                  },
+                                    ?.focus(),
+                              },
+                            }
+                          : (conversation?.version ?? 0) >= 100
+                            ? {
+                                kind: "conversation_full",
+                                message: "This conversation is full.",
+                                action: {
+                                  label: "Continue in a new conversation",
+                                  run: () => setHandoffOpen(true),
                                 },
                               }
-                            : documentState.busy || documentState.blocked
+                            : toolsBusy
                               ? {
-                                  kind: documentState.busy
-                                    ? "documents_pending"
-                                    : "documents_blocked",
-                                  message: documentState.busy
-                                    ? "Preparing attachments before sending…"
-                                    : "Attachments need attention before sending.",
-                                  action: {
-                                    label: "Review attachments",
-                                    run: () => {
-                                      const region =
-                                        document.getElementById(documentsId);
-                                      const control =
-                                        region?.querySelector<HTMLElement>(
-                                          ".app-error button:not(:disabled), .ask-document-list button:not(:disabled)",
-                                        );
-                                      (control ?? region)?.focus();
-                                    },
-                                  },
+                                  kind: "tools_pending",
+                                  message:
+                                    "Saving tool choices before sending…",
                                 }
-                              : sources &&
-                                  !sources.context.notes.length &&
-                                  !sources.context.notebooks.length
+                              : toolsError
                                 ? {
-                                    kind: "sources_empty",
-                                    message: "No sources selected.",
+                                    kind: "tools_unconfirmed",
+                                    message: "Tool choices aren’t confirmed.",
                                     action: {
-                                      label: "Choose sources",
-                                      run: () => setSourcePicker("notes"),
+                                      label: "Review tools",
+                                      run: () => {
+                                        const trigger = toolsTrigger.current;
+                                        trigger?.focus();
+                                        if (
+                                          trigger?.getAttribute(
+                                            "aria-expanded",
+                                          ) !== "true"
+                                        )
+                                          trigger?.click();
+                                      },
                                     },
                                   }
-                                : undefined
-              }
-              onMention={(kind, value, start, end) => {
-                mention.current = { value, start, end };
-                setSourcePicker(kind);
-              }}
-              sources={
-                sources && (
-                  <SelectedSources
-                    selection={sources}
-                    onChange={setSources}
-                    disabled={loading || !!actionBusy}
-                    replace={() => {
-                      mention.current = undefined;
-                      setSourcePicker("notes");
-                    }}
-                  />
-                )
-              }
-              tools={
-                <>
-                  <Select
-                    aria-label="Answer effort"
-                    className="ask-effort"
-                    value={effort}
-                    onValueChange={(value) =>
-                      setEffort(askEffortSchema.parse(value))
-                    }
-                    disabled={pending || loading || !!actionBusy}
-                    options={[
-                      { value: "quick", label: "Quick" },
-                      { value: "balanced", label: "Balanced" },
-                      { value: "thorough", label: "Thorough" },
-                    ]}
-                  />
-                  <button
-                    type="button"
-                    className="app-button secondary ask-sources-button"
-                    aria-label="Sources"
-                    disabled={loading || !!actionBusy}
-                    onClick={() => {
-                      mention.current = undefined;
-                      setSourcePicker("notes");
-                    }}
-                    title="Choose sources (@note or @notebook)"
-                  >
-                    <AtSign size={16} /> <span>Sources</span>
-                  </button>
-                  <AskToolMenu
-                    triggerRef={toolsTrigger}
-                    tools={effectiveTools}
-                    available={capabilities.data?.available}
-                    busy={
-                      toolsBusy ||
-                      loading ||
-                      !!actionBusy ||
-                      capabilities.isPending
-                    }
-                    error={
-                      toolsError ||
-                      (capabilities.error
-                        ? "Tools could not load. Refresh to try again."
-                        : undefined)
-                    }
-                    onChange={(tools) => void configureTools(tools)}
-                    notice={toolsNotice}
-                    onRetry={() => void refreshTools()}
-                  />
-                </>
-              }
-            />
+                                : documentState.busy || documentState.blocked
+                                  ? {
+                                      kind: documentState.busy
+                                        ? "documents_pending"
+                                        : "documents_blocked",
+                                      message: documentState.busy
+                                        ? "Preparing attachments before sending…"
+                                        : "Attachments need attention before sending.",
+                                      action: {
+                                        label: "Review attachments",
+                                        run: () => {
+                                          const region =
+                                            document.getElementById(
+                                              documentsId,
+                                            );
+                                          const control =
+                                            region?.querySelector<HTMLElement>(
+                                              ".app-error button:not(:disabled), .ask-document-list button:not(:disabled)",
+                                            );
+                                          (control ?? region)?.focus();
+                                        },
+                                      },
+                                    }
+                                  : sources &&
+                                      !sources.context.notes.length &&
+                                      !sources.context.notebooks.length
+                                    ? {
+                                        kind: "sources_empty",
+                                        message: "No sources selected.",
+                                        action: {
+                                          label: "Choose sources",
+                                          run: () => setSourcePicker("notes"),
+                                        },
+                                      }
+                                    : undefined
+                  }
+                  onMention={(kind, value, start, end) => {
+                    mention.current = { value, start, end };
+                    setSourcePicker(kind);
+                  }}
+                  sources={
+                    sources && (
+                      <SelectedSources
+                        selection={sources}
+                        onChange={setSources}
+                        disabled={loading || !!actionBusy}
+                        replace={() => {
+                          mention.current = undefined;
+                          setSourcePicker("notes");
+                        }}
+                      />
+                    )
+                  }
+                  tools={
+                    <>
+                      <Select
+                        aria-label="Answer effort"
+                        className="ask-effort"
+                        value={effort}
+                        onValueChange={(value) =>
+                          setEffort(askEffortSchema.parse(value))
+                        }
+                        disabled={pending || loading || !!actionBusy}
+                        options={[
+                          {
+                            value: "quick",
+                            label: "Quick",
+                            description: "A short, direct answer",
+                          },
+                          {
+                            value: "balanced",
+                            label: "Balanced",
+                            description: "An answer with supporting details",
+                          },
+                          {
+                            value: "thorough",
+                            label: "Thorough",
+                            description: "A closer look at the evidence",
+                          },
+                        ]}
+                      />
+                      <AskToolMenu
+                        triggerRef={toolsTrigger}
+                        tools={effectiveTools}
+                        available={capabilities.data?.available}
+                        busy={
+                          toolsBusy ||
+                          loading ||
+                          !!actionBusy ||
+                          capabilities.isPending
+                        }
+                        error={
+                          toolsError ||
+                          (capabilities.error
+                            ? "Tools could not load. Refresh to try again."
+                            : undefined)
+                        }
+                        onChange={(tools) => void configureTools(tools)}
+                        notice={toolsNotice}
+                        onRetry={() => void refreshTools()}
+                      />
+                    </>
+                  }
+                />
+              )}
+            </AskDocuments>
+            {emptyChat && !draft.trim() && (
+              <section
+                className="ask-welcome ask-question-ideas"
+                aria-label="Try a question"
+              >
+                <h2>Try a question</h2>
+                <div className="ask-suggestions">
+                  {[
+                    "Find my recent plans",
+                    "Research a topic for a note",
+                    "Organize my unfiled notes",
+                  ].map((question) => (
+                    <button
+                      key={question}
+                      type="button"
+                      onClick={() => {
+                        setDraft(question);
+                        setComposerFocus((request) => request + 1);
+                      }}
+                    >
+                      <span>{question}</span>
+                      <ArrowUpRight size={15} aria-hidden="true" />
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
           </>
         ) : (
           <div className="ask-search">
@@ -1687,12 +1752,10 @@ export function AskGrove({
               : `Part ${selectedDocument.ordinal + 1}`}
           </p>
           <div className="ask-document-excerpt">{selectedDocument.content}</div>
-          <a
-            className="text-button"
+          <DownloadOriginal
+            filename={selectedDocument.filename}
             href={`/api/grove/conversations/${conversationId}/documents/${selectedDocument.documentId}/original`}
-          >
-            Download original
-          </a>
+          />
         </Dialog>
       )}
       {historyOpen && (

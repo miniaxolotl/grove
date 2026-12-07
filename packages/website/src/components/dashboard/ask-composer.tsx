@@ -17,12 +17,14 @@ import {
   Link,
   List,
   ListOrdered,
+  Plus,
   Quote,
   Square,
   Strikethrough,
   Type,
 } from "lucide-react";
 import { Markdown } from "./markdown";
+import { ActionMenu } from "./ui/action-menu";
 import { ASK_QUERY_MAX } from "@lib/shared/limits";
 import type { AskSendBlocker } from "@lib/shared/conversations";
 import { useAskComposerVisibility } from "./use-ask-composer-visibility";
@@ -35,6 +37,7 @@ export function AskComposer({
   pending,
   disabled = false,
   tools,
+  additions,
   blocker,
   sources,
   onMention,
@@ -47,6 +50,7 @@ export function AskComposer({
   pending: boolean;
   disabled?: boolean;
   tools?: ReactNode;
+  additions?: ReactNode;
   blocker?: {
     kind: AskSendBlocker;
     message: string;
@@ -163,201 +167,214 @@ export function AskComposer({
         }
       }}
     >
-      {sources}
-      {formatted && (
-        <div
-          className="ask-formatting"
-          role="group"
-          aria-label="Message formatting"
-          onFocus={(event) => {
-            const strip = event.currentTarget;
-            if (strip.scrollWidth <= strip.clientWidth) return;
-            const control = event.target.getBoundingClientRect();
-            const bounds = strip.getBoundingClientRect();
-            // Native focus can leave a partially visible action clipped. Reveal
-            // only this strip, without scrolling the conversation or the page.
-            if (control.left < bounds.left + 2) {
-              strip.scrollLeft += control.left - bounds.left - 2;
-            } else if (control.right > bounds.right - 2) {
-              strip.scrollLeft += control.right - bounds.right + 2;
-            }
-          }}
-        >
-          {(
-            [
-              ["Bold", Bold, "**", "**", false],
-              ["Italic", Italic, "_", "_", false],
-              ["Strikethrough", Strikethrough, "~~", "~~", false],
-              ["Link", Link, "[", "](https://)", false],
-              ["Bullet list", List, "- ", "", true],
-              ["Numbered list", ListOrdered, "1. ", "", true],
-              ["Quote", Quote, "> ", "", true],
-              ["Code", Code, "`", "`", false],
-            ] as const
-          ).map(([label, Icon, before, after, line]) => (
-            <button
-              type="button"
-              className="app-icon"
-              key={label}
-              aria-label={label}
-              title={label}
-              disabled={disabled}
-              onMouseDown={(event) => event.preventDefault()}
-              onClick={() => format(before, after, line)}
-            >
-              <Icon size={15} />
-            </button>
-          ))}
-          <button
-            type="button"
-            className="app-icon ask-preview-toggle"
-            aria-label="Preview message"
-            title="Preview message"
-            aria-pressed={preview}
-            onClick={() => {
-              rememberSelection();
-              setPreview(!preview);
-              if (preview) focus();
+      <div className="ask-draft-surface">
+        {sources}
+        {formatted && (
+          <div
+            className="ask-formatting"
+            role="group"
+            aria-label="Message formatting"
+            onFocus={(event) => {
+              const strip = event.currentTarget;
+              if (strip.scrollWidth <= strip.clientWidth) return;
+              const control = event.target.getBoundingClientRect();
+              const bounds = strip.getBoundingClientRect();
+              // Native focus can leave a partially visible action clipped. Reveal
+              // only this strip, without scrolling the conversation or the page.
+              if (control.left < bounds.left + 2) {
+                strip.scrollLeft += control.left - bounds.left - 2;
+              } else if (control.right > bounds.right - 2) {
+                strip.scrollLeft += control.right - bounds.right + 2;
+              }
             }}
           >
-            <Eye size={15} />
-          </button>
-        </div>
-      )}
-      <label className="sr-only" htmlFor={id}>
-        Ask about your notes
-      </label>
-      <textarea
-        ref={input}
-        id={id}
-        value={value}
-        rows={1}
-        maxLength={ASK_QUERY_MAX}
-        disabled={disabled}
-        hidden={preview}
-        placeholder="Ask, or choose sources with @note…"
-        aria-describedby={`${id}-hint${blocker && !pending ? ` ${id}-blocker` : ""}`}
-        onSelect={(event) => {
-          selection.current = {
-            start: event.currentTarget.selectionStart,
-            end: event.currentTarget.selectionEnd,
-          };
-        }}
-        onBlur={rememberSelection}
-        onChange={(event) => {
-          setLimit(false);
-          onChange(event.target.value);
-          if (!(event.nativeEvent as InputEvent).isComposing) {
-            const end = event.target.selectionStart;
-            const match = /(?:^|\s)@(note|notebook)\s$/.exec(
-              event.target.value.slice(0, end),
-            );
-            if (match)
-              onMention?.(
-                match[1] === "note" ? "notes" : "notebooks",
-                event.target.value,
-                end - match[1].length - 2,
-                end,
+            {(
+              [
+                ["Bold", Bold, "**", "**", false],
+                ["Italic", Italic, "_", "_", false],
+                ["Strikethrough", Strikethrough, "~~", "~~", false],
+                ["Link", Link, "[", "](https://)", false],
+                ["Bullet list", List, "- ", "", true],
+                ["Numbered list", ListOrdered, "1. ", "", true],
+                ["Quote", Quote, "> ", "", true],
+                ["Code", Code, "`", "`", false],
+              ] as const
+            ).map(([label, Icon, before, after, line]) => (
+              <button
+                type="button"
+                className="app-icon"
+                key={label}
+                aria-label={label}
+                title={label}
+                disabled={disabled}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => format(before, after, line)}
+              >
+                <Icon size={15} />
+              </button>
+            ))}
+            <button
+              type="button"
+              className="app-icon ask-preview-toggle"
+              aria-label="Preview message"
+              title="Preview message"
+              aria-pressed={preview}
+              onClick={() => {
+                rememberSelection();
+                setPreview(!preview);
+                if (preview) focus();
+              }}
+            >
+              <Eye size={15} />
+            </button>
+          </div>
+        )}
+        <label className="sr-only" htmlFor={id}>
+          Ask about your notes
+        </label>
+        <textarea
+          ref={input}
+          id={id}
+          value={value}
+          rows={1}
+          maxLength={ASK_QUERY_MAX}
+          disabled={disabled}
+          hidden={preview}
+          placeholder="Ask about your notes…"
+          aria-describedby={`${id}-hint${blocker && !pending ? ` ${id}-blocker` : ""}`}
+          onSelect={(event) => {
+            selection.current = {
+              start: event.currentTarget.selectionStart,
+              end: event.currentTarget.selectionEnd,
+            };
+          }}
+          onBlur={rememberSelection}
+          onChange={(event) => {
+            setLimit(false);
+            onChange(event.target.value);
+            if (!(event.nativeEvent as InputEvent).isComposing) {
+              const end = event.target.selectionStart;
+              const match = /(?:^|\s)@(note|notebook)\s$/.exec(
+                event.target.value.slice(0, end),
               );
-          }
-        }}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing || event.keyCode === 229) return;
-          if (
-            ["Tab", "Enter"].includes(event.key) &&
-            !event.shiftKey &&
-            !event.metaKey &&
-            !event.ctrlKey &&
-            onMention
-          ) {
-            const end = event.currentTarget.selectionStart;
-            const match = /(?:^|\s)@(note|notebook)$/.exec(value.slice(0, end));
-            if (match) {
+              if (match)
+                onMention?.(
+                  match[1] === "note" ? "notes" : "notebooks",
+                  event.target.value,
+                  end - match[1].length - 2,
+                  end,
+                );
+            }
+          }}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+            if (
+              ["Tab", "Enter"].includes(event.key) &&
+              !event.shiftKey &&
+              !event.metaKey &&
+              !event.ctrlKey &&
+              onMention
+            ) {
+              const end = event.currentTarget.selectionStart;
+              const match = /(?:^|\s)@(note|notebook)$/.exec(
+                value.slice(0, end),
+              );
+              if (match) {
+                event.preventDefault();
+                onMention(
+                  match[1] === "note" ? "notes" : "notebooks",
+                  value,
+                  end - match[1].length - 1,
+                  end,
+                );
+                return;
+              }
+            }
+            if (
+              formatted &&
+              (event.metaKey || event.ctrlKey) &&
+              ["b", "i"].includes(event.key.toLowerCase())
+            ) {
               event.preventDefault();
-              onMention(
-                match[1] === "note" ? "notes" : "notebooks",
-                value,
-                end - match[1].length - 1,
-                end,
-              );
+              format(event.key.toLowerCase() === "b" ? "**" : "_");
               return;
             }
-          }
-          if (
-            formatted &&
-            (event.metaKey || event.ctrlKey) &&
-            ["b", "i"].includes(event.key.toLowerCase())
-          ) {
-            event.preventDefault();
-            format(event.key.toLowerCase() === "b" ? "**" : "_");
-            return;
-          }
-          if (
-            event.key === "Enter" &&
-            !event.shiftKey &&
-            (event.metaKey ||
-              event.ctrlKey ||
-              (!formatted && !window.matchMedia("(pointer: coarse)").matches))
-          ) {
-            event.preventDefault();
-            if (!pending) event.currentTarget.form?.requestSubmit();
-          }
-        }}
-      />
-      {preview && (
-        <div className="ask-message-preview" aria-label="Message preview">
-          <Markdown>{value || "Your message preview"}</Markdown>
-        </div>
-      )}
-      <div className="ask-composer-footer">
-        {tools}
-        <button
-          type="button"
-          className="app-icon ask-format-toggle"
-          aria-label="Markdown input"
-          title={formatted ? "Switch to plain text" : "Show formatting"}
-          aria-pressed={formatted}
-          aria-expanded={formatted}
-          onClick={() => {
-            rememberSelection();
-            setFormatted(!formatted);
-            setPreview(false);
-            focus();
+            if (
+              event.key === "Enter" &&
+              !event.shiftKey &&
+              (event.metaKey ||
+                event.ctrlKey ||
+                (!formatted && !window.matchMedia("(pointer: coarse)").matches))
+            ) {
+              event.preventDefault();
+              if (!pending) event.currentTarget.form?.requestSubmit();
+            }
           }}
-        >
-          <Type size={18} aria-hidden="true" />
-          <span>Markdown</span>
-        </button>
-        <span id={`${id}-hint`}>
-          {formatted
-            ? "Markdown · ⌘ / Ctrl ↵ to send"
-            : "Shift ↵ for a new line"}
-        </span>
-        {value.length > 5400 && (
-          <small>
-            {value.length.toLocaleString()} / {ASK_QUERY_MAX.toLocaleString()}
-          </small>
+        />
+        {preview && (
+          <div className="ask-message-preview" aria-label="Message preview">
+            <Markdown>{value || "Your message preview"}</Markdown>
+          </div>
         )}
-        {pending ? (
+        <div className="ask-composer-footer">
+          {additions && (
+            <ActionMenu
+              label="Add to question"
+              icon={<Plus size={20} />}
+              align="start"
+            >
+              {additions}
+            </ActionMenu>
+          )}
           <button
             type="button"
-            className="ask-send"
-            aria-label="Stop answer"
-            onClick={onStop}
+            className="app-icon ask-format-toggle"
+            aria-label="Markdown input"
+            title={formatted ? "Switch to plain text" : "Show formatting"}
+            aria-pressed={formatted}
+            aria-expanded={formatted}
+            onClick={() => {
+              rememberSelection();
+              setFormatted(!formatted);
+              setPreview(false);
+              focus();
+            }}
           >
-            <Square size={15} />
+            <Type size={18} aria-hidden="true" />
+            <span>Markdown</span>
           </button>
-        ) : (
-          <button
-            className="ask-send"
-            aria-label="Send question"
-            disabled={disabled || !!blocker || !value.trim()}
-            aria-describedby={blocker ? `${id}-blocker` : undefined}
-          >
-            <ArrowUp size={18} />
-          </button>
-        )}
+          <span id={`${id}-hint`}>
+            {formatted
+              ? "Markdown · ⌘ / Ctrl ↵ to send"
+              : "Shift ↵ for a new line"}
+          </span>
+          {value.length > 5400 && (
+            <small>
+              {value.length.toLocaleString()} / {ASK_QUERY_MAX.toLocaleString()}
+            </small>
+          )}
+          {pending ? (
+            <button
+              type="button"
+              className="ask-send"
+              aria-label="Stop answer"
+              onClick={onStop}
+            >
+              <Square size={15} />
+            </button>
+          ) : (
+            <button
+              className="ask-send"
+              aria-label="Send question"
+              disabled={disabled || !!blocker || !value.trim()}
+              aria-describedby={blocker ? `${id}-blocker` : undefined}
+            >
+              <ArrowUp size={18} />
+            </button>
+          )}
+        </div>
       </div>
+      {tools && <div className="ask-response-options">{tools}</div>}
       <div className="ask-send-status">
         {blocker && !pending && (
           <p id={`${id}-blocker`} data-blocker={blocker.kind}>
