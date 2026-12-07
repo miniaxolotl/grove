@@ -7867,6 +7867,11 @@ test("partial bulk failures are identifiable and undo never overwrites a concurr
   page,
 }) => {
   const state = await fixture(page);
+  const release = Promise.withResolvers<void>();
+  await page.route("**/memories/*/archive", async (route) => {
+    await release.promise;
+    await route.fallback();
+  });
   await page.goto(`${base}/app`);
   await page.getByLabel("Select 2 notes").check();
   state.records.set(handoff.id, {
@@ -7878,6 +7883,9 @@ test("partial bulk failures are identifiable and undo never overwrites a concurr
     .getByRole("group", { name: "Selected notes" })
     .getByRole("button", { name: "Archive", exact: true })
     .click();
+  await expect(page.getByText("Updating notes…", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No notes yet" })).toBeHidden();
+  release.resolve();
   await expect(page.locator(".workspace-notice")).toContainText(
     "1 archived; 1 could not be archived",
   );

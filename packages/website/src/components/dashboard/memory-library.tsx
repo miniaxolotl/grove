@@ -289,7 +289,7 @@ export function MemoryLibrary({
     !readError &&
     !currentError;
   const showEmptyState =
-    !next && !currentError && (!emptyCandidate || !readError);
+    !busy && !next && !currentError && (!emptyCandidate || !readError);
   const selectedItems = items.filter((memory) => checked.includes(memory.id));
   const pendingSelected = selectedItems.some((memory) =>
     pending.has(memory.id),
