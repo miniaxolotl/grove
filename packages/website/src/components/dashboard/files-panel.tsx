@@ -39,6 +39,7 @@ import "./files.css";
 import { ReturnLink, useWorkspaceView } from "./workspace-location";
 import { FilePreviewButton } from "./file-preview";
 import { IconButton } from "./ui/button";
+import { DownloadOriginal } from "./ui/download-original";
 
 const viewLabels: Record<FileSearch["view"], string> = {
   all: "All files",
@@ -183,13 +184,10 @@ function FilePlaces({ file }: { file: UploadedFile }) {
               ) : null}
             </div>
             {location.downloadPath ? (
-              <a
-                className="text-button"
+              <DownloadOriginal
                 href={`/api/grove${location.downloadPath}`}
-                download
-              >
-                Download original
-              </a>
+                filename={file.filename}
+              />
             ) : null}
           </li>
         ))}

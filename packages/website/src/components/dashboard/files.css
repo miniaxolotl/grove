@@ -370,7 +370,6 @@
 .file-expanded {
   margin: 0 0 12px;
   padding: 8px 12px 12px;
-  border-inline-start: 3px solid var(--color-line);
   background: var(--color-paper);
 }
 .file-places .files-paging:empty {
@@ -724,11 +723,8 @@
   }
   .file-places > ul > li {
     align-items: start;
-    grid-template-columns: 16px minmax(0, 1fr);
+    grid-template-columns: 16px minmax(0, 1fr) auto;
     gap: 0.5rem;
-  }
-  .file-places > ul > li > a {
-    grid-column: 2;
   }
 }
 .file-locations-feedback {

@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Download, Eye, RefreshCw } from "lucide-react";
+import { Eye, RefreshCw } from "lucide-react";
 import type { FilePreview, UploadedFile } from "@lib/shared/files";
 import { useWorkspaceCache } from "./workspace-cache";
 import { InspectorDialog } from "./ui/inspector-dialog";
@@ -9,6 +9,7 @@ import { AudioPlayer } from "./audio-player";
 import { PdfViewer } from "./pdf-viewer";
 import { ViewerZoomControl, type ViewerZoom } from "./file-viewer-controls";
 import { Button, IconButton } from "./ui/button";
+import { DownloadOriginal } from "./ui/download-original";
 
 export function FilePreviewButton({ file }: { file: UploadedFile }) {
   const [open, setOpen] = useState(false);
@@ -91,15 +92,10 @@ function Preview({ file, close }: { file: UploadedFile; close: () => void }) {
               <RefreshCw size={16} aria-hidden="true" />
             </IconButton>
             {preview?.status === "ready" && "path" in preview ? (
-              <a
-                className="app-icon"
+              <DownloadOriginal
                 href={`/api/grove${preview.path}`}
-                download
-                aria-label="Download original"
-                title="Download original"
-              >
-                <Download size={16} aria-hidden="true" />
-              </a>
+                filename={file.filename}
+              />
             ) : null}
           </div>
         </div>

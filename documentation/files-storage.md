@@ -1,7 +1,7 @@
 # Files & storage
 
 Open **Settings → Files & storage** to browse your uploaded documents, note images
-and original recordings. The same view is linked from Ask Grove's attachment area,
+and original recordings. The same view is linked from Ask Grove’s **Add to question** menu,
 Import notes, note actions and notebook actions. Context links filter to that note,
 chat or the notes directly in that notebook; **All uploads** clears the context.
 Sub-notebooks are not implicitly included.
@@ -22,7 +22,8 @@ Notebook filtering includes notes directly in the selected notebook, not childre
 
 Each row shows its size, upload date, state and number of accessible locations.
 Expand with a click or keyboard for readable note labels, notebook paths and
-notebook links, chat links and authorized original downloads. Locations and files
+notebook links, chat links and authorized original downloads. Use the download
+icon beside a location for that original. Locations and files
 page independently in batches of 30. Earlier-version media is labelled explicitly;
 original filenames were not stored for images/recordings, so those have generated
 names. Unconfirmed imports have no saved notebook yet. Uploads in Ask create no
