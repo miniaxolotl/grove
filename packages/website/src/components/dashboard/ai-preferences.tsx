@@ -236,7 +236,13 @@ export function AiPreferences({
         .filter(({ id }) => !preferenceGroupBehavior[id].initiallyOpen)
         .map((group) => (
           <details key={group.id} className="settings-options">
-            <summary>{group.title}</summary>
+            <summary>
+              <span>{group.title}</span>
+              <span className="preference-choice-count">
+                {group.features.filter(({ key }) => value[key]).length} of{" "}
+                {group.features.length} selected
+              </span>
+            </summary>
             {renderGroup(group)}
           </details>
         ))}

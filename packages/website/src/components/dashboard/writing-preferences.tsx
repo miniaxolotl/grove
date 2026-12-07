@@ -151,25 +151,28 @@ export function WritingPreferences() {
           Changes apply immediately.
         </p>
       </header>
-      <WritingLocaleFields
-        disabled={!hydrated}
-        locale={settings.locale}
-        regions={loadWritingPreferences().record.regions}
-        onChange={(locale) => {
-          if (confirmWritingRegion(locale))
-            void change({ patch: { locale }, retireLegacyReaders: true }).catch(
-              () => {},
-            );
-        }}
-      />
-      <p className="writing-paused-status" role="status">
-        {saveStatus ||
-          (hydrated && loadWritingPreferences().compatibilityPaused
-            ? "Checks paused. Choose a region again after closing older Grove tabs."
-            : !profile?.localGrammar
-              ? "On-device spelling only. Grammar needs Enhanced grammar and your permission."
-              : "Spelling and basic grammar stay on this device. The extension has its own choice.")}
-      </p>
+      <div className="writing-language">
+        <WritingLocaleFields
+          disabled={!hydrated}
+          locale={settings.locale}
+          regions={loadWritingPreferences().record.regions}
+          onChange={(locale) => {
+            if (confirmWritingRegion(locale))
+              void change({
+                patch: { locale },
+                retireLegacyReaders: true,
+              }).catch(() => {});
+          }}
+        />
+        <p className="writing-paused-status" role="status">
+          {saveStatus ||
+            (hydrated && loadWritingPreferences().compatibilityPaused
+              ? "Checks paused. Choose a region again after closing older Grove tabs."
+              : !profile?.localGrammar
+                ? "On-device spelling only. Grammar needs Enhanced grammar and your permission."
+                : "Spelling and basic grammar stay on this device. The extension has its own language setting.")}
+        </p>
+      </div>
       <fieldset className="ai-preference-group">
         <legend>
           <h3>Writing checks</h3>
@@ -181,11 +184,11 @@ export function WritingPreferences() {
           checked={settings.enabled}
           onChange={(enabled) => update({ enabled })}
         />
-        <p className="writing-paused-status" role="status">
-          {!settings.enabled
-            ? "Checks paused. Your saved choices are kept."
-            : "Basic checks keep your text on this device."}
-        </p>
+        {!settings.enabled && (
+          <p className="writing-paused-status" role="status">
+            Checks paused. Your saved choices are kept.
+          </p>
+        )}
         <fieldset
           className="writing-local-options"
           disabled={!settings.enabled}
@@ -279,7 +282,7 @@ export function WritingPreferences() {
       </fieldset>
       <fieldset className="ai-preference-group">
         <legend>
-          <h3>Enhanced grammar</h3>
+          <h3>Checks that send text to Grove</h3>
         </legend>
         <PreferenceRow
           name="writing-enhanced"

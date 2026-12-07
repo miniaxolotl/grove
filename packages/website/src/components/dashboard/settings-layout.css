@@ -65,11 +65,82 @@
 }
 .settings-page :is(.settings-ai, .settings-writing) .settings-options {
   margin-top: 0;
+  border-top: 1px solid var(--color-line);
+}
+.settings-page
+  :is(.settings-ai, .settings-writing)
+  .settings-options
+  > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-inline: 4px;
+  list-style: none;
+}
+.settings-page
+  :is(.settings-ai, .settings-writing)
+  .settings-options
+  > summary::-webkit-details-marker {
+  display: none;
+}
+.settings-page
+  :is(.settings-ai, .settings-writing)
+  .settings-options
+  > summary::after {
+  content: "";
+  width: 8px;
+  height: 8px;
+  flex: none;
+  margin-inline: 6px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+.settings-page
+  :is(.settings-ai, .settings-writing)
+  .settings-options[open]
+  > summary::after {
+  transform: rotate(225deg);
+}
+.settings-page > .settings-ai {
+  max-width: 44rem;
+}
+.settings-ai .settings-search-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: baseline;
+  padding: 10px 12px;
+  background: var(--color-sage);
+  border-radius: 6px;
+}
+.settings-ai .settings-search-status > * {
+  margin: 0;
+}
+.settings-writing .writing-language {
+  grid-column: 1 / -1;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-line);
+}
+.writing-language .writing-paused-status {
+  padding: 6px 0 0;
+  min-height: 0;
+}
+.writing-language .writing-locale-fields {
+  max-width: 32rem;
 }
 .settings-ai .settings-note {
   margin-top: 0;
   padding: 0;
   background: transparent;
+  color: var(--color-muted);
+}
+.settings-ai .preference-choice-count {
+  flex: none;
+  margin-inline-start: auto;
+  font-size: 12px;
+  font-weight: 400;
   color: var(--color-muted);
 }
 .settings-ai .settings-save-row {
@@ -287,14 +358,12 @@
   max-width: 100%;
 }
 @container settings-pane (min-width: 52rem) {
-  .settings-writing .writing-preferences-panel,
-  .settings-content.settings-ai {
+  .settings-writing .writing-preferences-panel {
     max-width: 56rem;
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
     column-gap: 2rem;
   }
-  .writing-preferences-panel > header,
-  .settings-ai > :first-child {
+  .writing-preferences-panel > header {
     grid-column: 1 / -1;
   }
 }
