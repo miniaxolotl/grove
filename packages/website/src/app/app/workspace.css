@@ -1753,8 +1753,33 @@ html:has(.grove-app) {
   margin-top: 16px;
 }
 .library-topic-field {
+  display: grid;
+  gap: 6px;
   grid-column: 1 / -1;
   min-width: 0;
+}
+.library-topic-suggestions > summary {
+  width: fit-content;
+  padding-block: 8px;
+  cursor: pointer;
+  font-size: 13px;
+}
+.library-topic-suggestions > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 9rem;
+  overflow: auto;
+  padding: 4px;
+}
+.library-topic-suggestions button {
+  max-width: 100%;
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 5px;
+  background: var(--color-sage);
+  overflow-wrap: anywhere;
+  font-size: 13px;
 }
 .library-filter-footer {
   position: sticky;

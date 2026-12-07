@@ -5832,6 +5832,42 @@ test("the Notes and Graph opening shells reserve the view controls without expos
   }
 });
 
+test("a sparse set of connections keeps a named note at overview zoom", async ({
+  page,
+}) => {
+  const others = Array.from({ length: 12 }, () => ({
+    ...note,
+    id: crypto.randomUUID(),
+  }));
+  await fixture(page, [
+    {
+      ...note,
+      projectId: project.id,
+      enrichment: {
+        ...note.enrichment!,
+        relationships: [
+          {
+            id: handoff.id,
+            version: handoff.version,
+            relationship: "complementary",
+          },
+          { id: others[0].id, version: 1, relationship: "complementary" },
+        ],
+      },
+    },
+    handoff,
+    ...others.map((item) => ({ ...item, projectId: project.id })),
+  ]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${base}/app/graph`);
+  await expect(page.locator(".react-flow__edge")).toHaveCount(2);
+  const titled = page.locator(".graph-memory-node.has-title");
+  await expect(titled).toHaveCount(1);
+  await expect(titled).toContainText("Review preferences");
+  await page.getByRole("button", { name: "Show note titles" }).click();
+  await expect(titled).toHaveCount(0);
+});
+
 test("the graph shows current scoped connections, supports zoom and keyboard reading, and stays usable on mobile", async ({
   page,
 }, info) => {

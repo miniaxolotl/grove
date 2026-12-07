@@ -75,7 +75,9 @@ owns connection commands and approval.
   All applicable fields are available when **Filters** opens. On short screens
   the menu uses the available height so fields can scroll between its header
   and actions. Press Enter
-  in the topic field or choose **Done** to apply it. Active-filter removal names
+  in the topic field or choose **Done** to apply it. **Suggested tags** lists
+  matching tags from loaded notes inside the filter panel; selecting one applies it.
+  Active-filter removal names
   include the selected value. **Grove web app** identifies the original source;
   editing an imported or agent-created note on the web preserves its source.
 - Quick-open note selection has a `?note=<id>` location. Browser Back closes it
@@ -289,7 +291,10 @@ open notebook. Switching views keeps your notebook scope, filters and loaded
 notes. The direct `/app/graph` link opens with Graph selected.
 
 The graph explores loaded current notes/notebooks; load earlier pages for broader
-coverage. Ordinary wheel input scrolls the page; Ctrl/Cmd+wheel zooms. Touch users
+coverage. With titles enabled, the overview keeps a label on the most-connected
+loaded note even in a graph without a large hub. The connection list scrolls with
+the page in the embedded graph and has its own scroll area in expanded view.
+Ordinary wheel input scrolls the page; Ctrl/Cmd+wheel zooms. Touch users
 expand for pan/pinch; keyboard users can focus/select/read nodes and return focus.
 Linked-note explanations cite current excerpts; see [relationships](relationships.md).
 

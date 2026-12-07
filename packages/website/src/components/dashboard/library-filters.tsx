@@ -86,6 +86,12 @@ export function LibraryFilterBar({
   const [tag, setTag] = useState(value.tag);
   const [expanded, setExpanded] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([]);
+  const matchingTopics =
+    tag === value.tag
+      ? suggestions
+      : suggestions.filter((topic) =>
+          topic.toLowerCase().includes(tag.trim().toLowerCase()),
+        );
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const done = useRef<HTMLButtonElement>(null);
@@ -348,21 +354,41 @@ export function LibraryFilterBar({
               })),
             ]}
           />
-          <label className="library-topic-field">
-            Topic tag
+          <div className="library-topic-field">
+            <label htmlFor={`${id}-topic`}>Topic tag</label>
             <input
+              id={`${id}-topic`}
               value={tag}
               onChange={(e) => setTag(e.target.value)}
               maxLength={40}
-              placeholder="Choose or enter a topic"
-              list={`${id}-topics`}
+              autoComplete="off"
+              placeholder="Enter a tag"
             />
-            <datalist id={`${id}-topics`}>
-              {suggestions.map((topic) => (
-                <option key={topic} value={topic} />
-              ))}
-            </datalist>
-          </label>
+            {expanded && suggestions.length > 0 && (
+              <details className="library-topic-suggestions">
+                <summary>Suggested tags</summary>
+                <div>
+                  {matchingTopics.map((topic) => (
+                    <button
+                      key={topic}
+                      type="button"
+                      aria-label={`Filter by tag: ${topic}`}
+                      onClick={(event) => {
+                        const details = event.currentTarget.closest("details")!;
+                        details.open = false;
+                        details.querySelector("summary")?.focus();
+                        setTag(topic);
+                        update({ tag: topic });
+                      }}
+                    >
+                      {topic}
+                    </button>
+                  ))}
+                  {!matchingTopics.length && <p>No matching tags.</p>}
+                </div>
+              </details>
+            )}
+          </div>
           {archive && (
             <Select
               label="Archive status"

@@ -91,8 +91,8 @@
 }
 .graph-heading strong {
   display: block;
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 14px;
+  font-weight: 600;
   letter-spacing: -0.01em;
 }
 .graph-heading div > span {
@@ -139,6 +139,7 @@
 .graph-tool-button[aria-pressed="true"] {
   border-color: var(--graph-line);
   color: var(--graph-text);
+  background: var(--color-sage);
 }
 .memory-graph .graph-tool-button:has(> svg:only-child) {
   width: var(--icon-control-size);
@@ -1361,17 +1362,41 @@
   margin-bottom: 1.25rem;
 }
 .graph-connection-list {
-  padding-inline: 1rem;
+  padding-inline: 12px;
   border-top: 1px solid var(--color-line);
+}
+.memory-graph:is(:fullscreen, [data-expanded]) .graph-connection-list {
   max-height: 40vh;
   overflow: auto;
+  scroll-padding-block-start: 44px;
 }
 .graph-connection-list > summary {
-  padding-block: 0.875rem;
+  padding: 12px 4px;
   min-height: 44px;
   cursor: pointer;
-  color: var(--color-muted);
-  font-size: 0.75rem;
+  background: var(--graph-surface);
+  color: var(--graph-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.memory-graph:is(:fullscreen, [data-expanded])
+  .graph-connection-list
+  > summary {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.graph-connection-list > summary:focus-visible {
+  outline-offset: -2px;
+}
+.graph-connection-list .connection-row-reason {
+  max-width: 80ch;
+}
+.memory-graph > .connection-status {
+  margin: 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--graph-line);
+  background: var(--color-sage);
 }
 .notebook-graph-node {
   border-color: var(--color-line);
