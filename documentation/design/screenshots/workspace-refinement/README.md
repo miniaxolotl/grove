@@ -1,5 +1,7 @@
 # Workspace refinement
 
+[Notebook, settings and Ask state gallery](2026-12-07/README.md): before/after comparisons and individual captures of loading, success, failure and recovery.
+
 ## Settings, navigation and Ask controls
 
 Chromium captures with synthetic workspace data and a fixture-backed public reader.
