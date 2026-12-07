@@ -63,45 +63,12 @@
   outline-offset: -2px;
   border-radius: 4px;
 }
-.settings-page :is(.settings-ai, .settings-writing) .settings-options {
-  margin-top: 0;
-  border-top: 1px solid var(--color-line);
+.settings-option-groups {
+  display: grid;
+  gap: 1rem;
 }
-.settings-page
-  :is(.settings-ai, .settings-writing)
-  .settings-options
-  > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-inline: 4px;
-  list-style: none;
-}
-.settings-page
-  :is(.settings-ai, .settings-writing)
-  .settings-options
-  > summary::-webkit-details-marker {
-  display: none;
-}
-.settings-page
-  :is(.settings-ai, .settings-writing)
-  .settings-options
-  > summary::after {
-  content: "";
-  width: 8px;
-  height: 8px;
-  flex: none;
-  margin-inline: 6px;
-  border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg);
-}
-.settings-page
-  :is(.settings-ai, .settings-writing)
-  .settings-options[open]
-  > summary::after {
-  transform: rotate(225deg);
+.settings-page .ai-preference-group legend {
+  font-size: 14px;
 }
 .settings-page > .settings-ai {
   max-width: 44rem;
@@ -135,17 +102,6 @@
   padding: 0;
   background: transparent;
   color: var(--color-muted);
-}
-.settings-ai .preference-choice-count {
-  flex: none;
-  margin-inline-start: auto;
-  font-size: 12px;
-  font-weight: 400;
-  color: var(--color-muted);
-}
-.settings-ai .settings-save-row {
-  border: 0;
-  padding-top: 0;
 }
 /* Keep save, error and retry feedback on the same line of its own. */
 .settings-ai .settings-save-status {

@@ -71,16 +71,15 @@ checker is ready, choose **Check writing** without having to edit the text again
 
 ## Settings → Writing
 
-Writing is under **Settings → Writing**. Open **More writing options** for
-typing, highlighting, and individual rule preferences. Each control applies
-immediately and stays on this device:
+Under **Settings → Writing**, typing, highlighting, grammar rules and the
+personal dictionary are visible together. Local choices apply immediately:
 
 - **Writing assistance** master switch, **Spelling**, **Basic grammar**,
   **Check as I type** and **Underline suggestions** (off keeps the accessible issue
   list while removing underlines).
 - Turning off **Check as I type** discards a pending automatic check. Use
   **Check writing** when you want results in manual mode.
-- **Advanced rules**: switches for the selected language's available rules. Turning a parent off keeps
+- **Grammar rules**: switches for the selected language's available rules. Turning a parent off keeps
   the individual choices for when it returns.
   Local child controls are nested under the master and paused while it is off;
   a checked child records the saved choice, not an effective running check.

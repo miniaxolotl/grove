@@ -78,7 +78,6 @@ export function WritingPreferences() {
     defaultWritingSettings,
   );
   const [hydrated, setHydrated] = useState(false);
-  const [advanced, setAdvanced] = useState(false);
   const [newWord, setNewWord] = useState("");
   const [wordError, setWordError] = useState("");
   const [saveStatus, setSaveStatus] = useState("");
@@ -216,68 +215,20 @@ export function WritingPreferences() {
             checked={settings.grammar}
             onChange={(grammar) => update({ grammar })}
           />
-          <details className="settings-options">
-            <summary>More writing options</summary>
-            <PreferenceRow
-              name="writing-automatic"
-              label="Check as I type"
-              description="When off, use Check writing."
-              checked={settings.automatic}
-              onChange={(automatic) => update({ automatic })}
-            />
-            <PreferenceRow
-              name="writing-highlights"
-              label="Underline suggestions"
-              description="You can still review suggestions when this is off."
-              checked={settings.highlights}
-              onChange={(highlights) => update({ highlights })}
-            />
-            <div className="ai-preference-group mt-3">
-              <button
-                type="button"
-                className="text-button"
-                aria-expanded={advanced}
-                onClick={() => setAdvanced(!advanced)}
-              >
-                {advanced ? "Hide advanced rules" : "Show advanced rules"}
-              </button>
-              {advanced && (
-                <fieldset
-                  className="ai-preference-group"
-                  disabled={!settings.grammar}
-                >
-                  <legend>
-                    <h3>Grammar rules</h3>
-                  </legend>
-                  {writingRules
-                    .filter(
-                      (rule) =>
-                        profile?.localGrammar || enhancedRules.includes(rule),
-                    )
-                    .map((rule) => (
-                      <PreferenceRow
-                        key={rule}
-                        name={`writing-rule-${rule}`}
-                        label={
-                          rule === "agreement" && profile?.language !== "en"
-                            ? "Agreement"
-                            : ruleLabels[rule].label
-                        }
-                        description={
-                          rule === "agreement" && profile?.language !== "en"
-                            ? "Check agreement between words through Enhanced grammar."
-                            : ruleLabels[rule].description
-                        }
-                        checked={settings.rules[rule]}
-                        onChange={(checked) =>
-                          update({ rules: { [rule]: checked } })
-                        }
-                      />
-                    ))}
-                </fieldset>
-              )}
-            </div>
-          </details>
+          <PreferenceRow
+            name="writing-automatic"
+            label="Check as I type"
+            description="When off, use Check writing."
+            checked={settings.automatic}
+            onChange={(automatic) => update({ automatic })}
+          />
+          <PreferenceRow
+            name="writing-highlights"
+            label="Underline suggestions"
+            description="You can still review suggestions when this is off."
+            checked={settings.highlights}
+            onChange={(highlights) => update({ highlights })}
+          />
         </fieldset>
       </fieldset>
       <fieldset className="ai-preference-group">
@@ -326,77 +277,109 @@ export function WritingPreferences() {
           </p>
         )}
       </fieldset>
-      <div className="writing-secondary">
-        <details className="settings-options">
-          <summary>Personal dictionary</summary>
-          <fieldset className="ai-preference-group">
-            <p className="ai-preference-description">
-              Words accepted for spelling on this device. This dictionary
-              doesn’t sync with the browser extension.
-            </p>
-            {settings.words.length > 0 ? (
-              <ul className="grove-writing-words">
-                {settings.words.map((word) => (
-                  <li key={word}>
-                    <span>{word}</span>
-                    <button
-                      type="button"
-                      className="text-button"
-                      aria-label={`Remove ${word} from dictionary`}
-                      onClick={() =>
-                        void change({ removeWord: word }).catch(() => {})
-                      }
-                    >
-                      Remove
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="ai-preference-description">No added words yet.</p>
-            )}
-            <div className="grove-writing-add-word">
-              <input
-                type="text"
-                aria-label="Add a word to the dictionary"
-                placeholder="Add a word"
-                value={newWord}
-                spellCheck={false}
-                autoComplete="off"
-                onChange={(event) => {
-                  setNewWord(event.target.value);
-                  setWordError("");
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    event.preventDefault();
-                    addWord();
+      <fieldset
+        className="ai-preference-group"
+        disabled={!settings.enabled || !settings.grammar}
+      >
+        <legend>
+          <h3>Grammar rules</h3>
+        </legend>
+        {writingRules
+          .filter(
+            (rule) => profile?.localGrammar || enhancedRules.includes(rule),
+          )
+          .map((rule) => (
+            <PreferenceRow
+              key={rule}
+              name={`writing-rule-${rule}`}
+              label={
+                rule === "agreement" && profile?.language !== "en"
+                  ? "Agreement"
+                  : ruleLabels[rule].label
+              }
+              description={
+                rule === "agreement" && profile?.language !== "en"
+                  ? "Check agreement between words through Enhanced grammar."
+                  : ruleLabels[rule].description
+              }
+              checked={settings.rules[rule]}
+              onChange={(checked) => update({ rules: { [rule]: checked } })}
+            />
+          ))}
+      </fieldset>
+      <fieldset className="ai-preference-group writing-secondary">
+        <legend>
+          <h3>Personal dictionary</h3>
+        </legend>
+        <p className="ai-preference-description">
+          Words accepted for spelling on this device. This dictionary doesn’t
+          sync with the browser extension.
+        </p>
+        {settings.words.length > 0 ? (
+          <ul className="grove-writing-words">
+            {settings.words.map((word) => (
+              <li key={word}>
+                <span>{word}</span>
+                <button
+                  type="button"
+                  className="text-button"
+                  aria-label={`Remove ${word} from dictionary`}
+                  onClick={() =>
+                    void change({ removeWord: word }).catch(() => {})
                   }
-                }}
-              />
-              <button type="button" onClick={addWord}>
-                Add word
-              </button>
-            </div>
-            {wordError ? (
-              <p className="app-error" role="alert">
-                {wordError}
-              </p>
-            ) : null}
-            {settings.words.length > 0 && (
-              <button
-                type="button"
-                className="text-button"
-                onClick={() =>
-                  void change({ clearWords: true }).catch(() => {})
-                }
-              >
-                Clear dictionary
-              </button>
-            )}
-          </fieldset>
-        </details>
-      </div>
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="ai-preference-description">No added words yet.</p>
+        )}
+        <form
+          className="app-form grove-writing-add-word"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void addWord();
+          }}
+        >
+          <input
+            type="text"
+            aria-label="Add a word to the dictionary"
+            aria-invalid={wordError ? true : undefined}
+            aria-describedby={wordError ? "dictionary-word-error" : undefined}
+            placeholder="Add a word"
+            value={newWord}
+            spellCheck={false}
+            autoComplete="off"
+            onChange={(event) => {
+              setNewWord(event.target.value);
+              setWordError("");
+            }}
+          />
+          <button
+            type="submit"
+            className="app-button secondary"
+            disabled={!newWord.trim()}
+          >
+            Add word
+          </button>
+        </form>
+        {wordError ? (
+          <p className="app-error" id="dictionary-word-error" role="alert">
+            {wordError}
+          </p>
+        ) : null}
+        {settings.words.length > 0 && (
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => void change({ clearWords: true }).catch(() => {})}
+          >
+            Clear dictionary
+          </button>
+        )}
+      </fieldset>
     </section>
   );
 }

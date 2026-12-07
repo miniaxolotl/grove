@@ -213,11 +213,11 @@ test("the preference consumer keeps group placement, voice control and permissio
       onChange() {},
     }),
   );
-  assert.match(html, /<legend[^>]*>Answers<\/legend>/);
-  assert.match(html, /<summary>Voices<\/summary>/);
+  assert.match(html, /<legend><h3>Answers<\/h3><\/legend>/);
+  assert.match(html, /<legend><h3>Voices<\/h3><\/legend>/);
   assert.match(html, /data-voice-control="present"/);
   assert.match(html, /href="\/app\/settings\/connections"/);
-  assert.match(html, /<summary>Related ideas<\/summary>/);
+  assert.match(html, /<legend><h3>Related ideas<\/h3><\/legend>/);
 });
 
 test("the reader consumer routes every relabelled command and rejects unknown identities", () => {
