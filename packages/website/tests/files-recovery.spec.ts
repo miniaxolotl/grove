@@ -48,6 +48,9 @@ test("an initial file-list failure does not describe the storage summary as stal
   page,
 }) => {
   await fixture(page);
+  await page.route("**/api/grove/admin", (route) =>
+    route.fulfill({ json: { success: true, data: { role: "member" } } }),
+  );
   await page.route("**/api/grove/files/storage", (route) =>
     route.fulfill({ json: { success: true, data: storage } }),
   );
