@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.12.5](https://github.com/miniaxolotl/grove/compare/v1.12.4...v1.12.5) (2026-12-07)
+
+
+### Bug Fixes
+
+* **layout:** use the full available page width ([#425](https://github.com/miniaxolotl/grove/issues/425)) ([c45e196](https://github.com/miniaxolotl/grove/commit/c45e1960631fd9ce91df5e634874c102f4dccf65))
+* **workspace:** clarify settings, filters and reading controls ([#423](https://github.com/miniaxolotl/grove/issues/423)) ([89c867d](https://github.com/miniaxolotl/grove/commit/89c867d91a570bc192fb15f4374bfb3658d85fbe))
+
 ## [1.12.4](https://github.com/miniaxolotl/grove/compare/v1.12.3...v1.12.4) (2026-12-06)
 
 
