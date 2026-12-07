@@ -33,7 +33,6 @@
   line-height: 1.18;
 }
 .marketing-site .page-container {
-  max-width: 1280px;
   padding-inline: clamp(20px, 3.34vw, 48px);
 }
 .marketing-site .legal-heading h1 {

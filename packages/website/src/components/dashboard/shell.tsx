@@ -102,12 +102,15 @@ function SidebarSection({ children }: { children: string }) {
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const current = /^\/app\/(?:memories|notes|projects|graph)(?:\/|$)/.test(path)
-    ? "/app"
-    : links.find(
-        ({ href }) =>
-          path === href || (href !== "/app" && path.startsWith(`${href}/`)),
-      )?.href;
+  const current =
+    path === "/app/projects"
+      ? path
+      : /^\/app\/(?:memories|notes|projects|graph)(?:\/|$)/.test(path)
+        ? "/app"
+        : links.find(
+            ({ href }) =>
+              path === href || (href !== "/app" && path.startsWith(`${href}/`)),
+          )?.href;
   const { user, isLoaded, isSignedIn } = useUser();
   const { session, isLoaded: sessionLoaded } = useSession();
   const recoveryOwner = useRef<string | null>(null);

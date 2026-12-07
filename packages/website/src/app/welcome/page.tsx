@@ -31,7 +31,7 @@ export default async function WelcomePage() {
   return (
     <main id="main" className="page-container py-12 sm:py-20">
       <Brand />
-      <section className="mt-16 max-w-lg" aria-labelledby="welcome-heading">
+      <section className="mt-16" aria-labelledby="welcome-heading">
         <h1
           id="welcome-heading"
           className="text-4xl font-medium leading-tight sm:text-5xl"

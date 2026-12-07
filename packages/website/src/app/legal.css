@@ -38,8 +38,7 @@
 }
 .legal-layout {
   display: grid;
-  grid-template-columns: minmax(0, 260px) minmax(0, 720px);
-  justify-content: space-between;
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
   gap: 56px;
   padding-top: 48px;
 }
@@ -106,6 +105,7 @@
 }
 .legal-body p,
 .legal-body li {
+  max-width: 65ch;
   font-size: 14px;
   line-height: 1.9;
   color: #5d6962;

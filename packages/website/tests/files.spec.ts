@@ -89,7 +89,10 @@ for (const width of [1440, 390, 320]) {
     await page.locator(".files-storage summary").click();
     await page.getByText("Image.png", { exact: true }).click();
     await expect(
-      page.getByRole("link", { name: "Download original", exact: true }),
+      page.getByRole("link", {
+        name: "Download original: Image.png",
+        exact: true,
+      }),
     ).toHaveAttribute("href", `/api/grove/memories/${note.id}/media/${id}`);
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({
@@ -515,6 +518,7 @@ test("Ask Grove, imports and settings expose the shared files destination", asyn
     });
   });
   await page.goto(`${base}/app/ask`);
+  await page.getByRole("button", { name: "Add to question" }).click();
   await expect(
     page.getByRole("link", { name: "Files & storage", exact: true }),
   ).toHaveAttribute("href", "/app/settings/files");

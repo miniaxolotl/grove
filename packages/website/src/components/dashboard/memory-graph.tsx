@@ -96,6 +96,7 @@ type GraphNode = Node<
     project: string;
     color: string;
     degree: number;
+    overviewTitle: boolean;
     showTitles?: boolean;
     sparse?: boolean;
     emphasized?: boolean;
@@ -116,7 +117,7 @@ function MemoryNode({ data }: NodeProps<GraphNode>) {
   const zoom = useStore((state) => state.transform[2]);
   const titleVisible =
     data.emphasized ||
-    (data.showTitles && (zoom >= 0.85 || data.degree >= 4 || data.sparse));
+    (data.showTitles && (zoom >= 0.85 || data.overviewTitle || data.sparse));
   return (
     <div
       className={`graph-memory-node${titleVisible ? " has-title" : ""}${data.emphasized ? " is-emphasized" : ""}${data.neighbor ? " is-neighbor" : ""}${data.degree >= 4 ? " is-hub" : ""}${!data.degree ? " is-unlinked" : ""}`}
@@ -219,6 +220,14 @@ function layout(
     degree.get(edge.source)!.add(edge.target);
     degree.get(edge.target)!.add(edge.source);
   }
+  // Even a graph with no four-link hub should have a named point of reference.
+  const lead = ordered.reduce<Memory | undefined>(
+    (best, item) =>
+      !best || degree.get(item.id)!.size > degree.get(best.id)!.size
+        ? item
+        : best,
+    undefined,
+  );
   const groupRadius =
     scopes.length > 1 ? 100 + Math.sqrt(items.length / scopes.length) * 45 : 0;
   const particles: (SimulationNodeDatum & { id: string; group: number })[] =
@@ -265,6 +274,7 @@ function layout(
         "Unfiled",
       color: notebookColor(memory.projectId),
       degree: degree.get(memory.id)!.size,
+      overviewTitle: memory.id === lead?.id || degree.get(memory.id)!.size >= 4,
     },
     ariaLabel: `${memoryTitle(memory)}. ${noteKindLabel(memory.kind)}. ${degree.get(memory.id)!.size} linked notes. Press Enter to read or Space to explore connections.`,
     width: 160,

@@ -105,7 +105,7 @@ export function Installation() {
   const tool = clientOptions.find(({ value }) => value === client)!;
   return (
     <>
-      <div className="mt-3 max-w-[68ch]">
+      <div className="mt-3">
         <AgentSetup />
         <Link
           className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"

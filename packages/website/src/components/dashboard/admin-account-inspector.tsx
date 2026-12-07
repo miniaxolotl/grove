@@ -84,7 +84,7 @@ export function AccountInspector({
     <Dialog title="Manage account" close={close} variant="inspector">
       <div className="inspector-body admin-inspector-loading">
         {details.error && !adminDenied(details.error) ? (
-          <div role="alert">
+          <div className="admin-error" role="alert">
             <p>Couldn’t load this account.</p>
             <button
               className="text-button"

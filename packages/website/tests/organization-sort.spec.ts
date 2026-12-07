@@ -4,6 +4,60 @@ import { chooseOption } from "./fixtures/select";
 import { openWorkspaceNavigation } from "./fixtures/workspace-navigation";
 
 const base = `http://127.0.0.1:${process.env.DASHBOARD_TEST_PORT || 3101}`;
+test("the notebook directory fills the space beside the navigation", async ({
+  page,
+}) => {
+  await fixture(page);
+  for (const width of [1920, 1440, 390, 320]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto(`${base}/app/projects`);
+    const directory = page.getByRole("region", {
+      name: "Notebook organization",
+    });
+    await expect(directory).toBeVisible();
+    const pane = (await page.locator(".app-main").boundingBox())!;
+    const list = (await directory.boundingBox())!;
+    expect(list.x).toBeGreaterThanOrEqual(pane.x);
+    expect(list.x + list.width).toBeLessThanOrEqual(pane.x + pane.width + 1);
+    expect(pane.width - list.width).toBeLessThanOrEqual(48);
+  }
+});
+
+test.describe("compact desktop notebook rail", () => {
+  test.use({ viewport: { width: 1024, height: 768 }, hasTouch: true });
+  test("keeps the directory label readable and marks the current destination", async ({
+    page,
+  }) => {
+    const state = await fixture(page);
+    for (let i = 0; i < 12; i++)
+      state.projects.push({
+        ...project,
+        id: crypto.randomUUID(),
+        name: `Journal ${i}`,
+      });
+    await page.goto(`${base}/app/projects?status=archived`);
+    const rail = page.getByRole("region", { name: "Your notebooks" });
+    const directory = rail.getByRole("link", { name: /Notebooks.*13/ });
+    await expect(directory).toHaveAttribute("aria-current", "page");
+    await expect(
+      page
+        .getByRole("navigation", { name: "Workspace", exact: true })
+        .locator('a[aria-current="page"]'),
+    ).toHaveCount(0);
+    const label = directory.getByText("Notebooks", { exact: true });
+    expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+      true,
+    );
+    await expect(
+      rail.getByRole("button", { name: "Create notebook" }),
+    ).toBeInViewport({ ratio: 1 });
+    await directory.press("Enter");
+    await expect(
+      page.getByRole("link", { name: "Active", exact: true }),
+    ).toHaveAttribute("aria-current", "page");
+  });
+});
+
 for (const width of [1440, 390, 320]) {
   test.describe(`organizer at ${width}px`, () => {
     test.use({

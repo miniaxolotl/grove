@@ -109,12 +109,12 @@
   min-width: 0;
 }
 .writing-outline {
-  font-size: 12px;
+  font-size: 13px;
 }
 .writing-outline li + li {
   margin-top: 2px;
 }
-.writing-outline button {
+.writing-outline button:not(.app-icon) {
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -511,7 +511,6 @@
   scroll-margin-top: 16px;
 }
 .page-writing .writing-paper {
-  max-width: 1600px;
   width: 100%;
   margin-inline: auto;
   padding: 12px 32px 48px;
@@ -661,7 +660,7 @@
 }
 @container writing (min-width: 901px) {
   .note-workspace .page-writing .editor-heading {
-    padding-inline: max(32px, calc((100% - 960px) / 2 + 32px));
+    padding-inline: 32px;
   }
 }
 @container writing (max-width: 900px) {
@@ -744,6 +743,10 @@
 }
 .inspector-dialog:has(.writing-outline) .inspector-body {
   padding: 8px;
+}
+.outline-controls input:focus-visible {
+  outline: 2px solid var(--color-leaf);
+  outline-offset: -2px;
 }
 .writing-outline > p {
   padding: 16px 10px;

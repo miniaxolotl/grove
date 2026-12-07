@@ -20,6 +20,7 @@ import { useWorkspaceCache } from "./workspace-cache";
 import { useNotebooks } from "./notebooks-provider";
 import { NotebookSelect } from "./notebook-select";
 import { Button } from "./ui/button";
+import { DownloadOriginal } from "./ui/download-original";
 import { useDialogBusy } from "./dialog";
 import "./import-notes.css";
 
@@ -839,11 +840,10 @@ export function ImportNotesPanel({
                     </span>
                   )}
                   {file.originalReady && (
-                    <a
+                    <DownloadOriginal
+                      filename={file.filename}
                       href={`/api/grove/import-batches/${id}/files/${file.id}/original`}
-                    >
-                      Download original
-                    </a>
+                    />
                   )}
                 </div>
               </li>

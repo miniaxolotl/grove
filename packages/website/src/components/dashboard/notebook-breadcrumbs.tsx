@@ -21,7 +21,12 @@ export function NotebookBreadcrumbs({
         </li>
         {(path.length ? path : [{ id: "personal", name: "Unfiled" }]).map(
           (project, index) => (
-            <li key={project.id}>
+            <li
+              key={project.id}
+              className={
+                current && index === path.length - 1 ? "sr-only" : undefined
+              }
+            >
               <ChevronRight size={12} aria-hidden="true" />
               {current && index === path.length - 1 ? (
                 <span aria-current="page">{project.name}</span>

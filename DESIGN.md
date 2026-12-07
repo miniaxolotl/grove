@@ -222,7 +222,7 @@ not a request to introduce a serif font.
 The public site is a plain introduction beside a useful notebook example, not a
 dashboard of feature cards. Keep content left-aligned, with a clear signup action.
 The homepage's desktop spread is approximately `0.95fr / 1.05fr`, with a fluid
-32–64px gap. Stack it below 768px. Public page containers cap at 1280px with
+32–64px gap. Stack it below 768px. Public page containers use the full width with
 `clamp(20px, 3.34vw, 48px)` horizontal padding.
 
 ```text
@@ -242,6 +242,14 @@ The workspace is denser: a 264px rail, increasing to 280px at 1280px, beside a
 compact notebook navigation. Preserve reading/editor space rather than squeezing
 the desktop rail onto a phone. The extension has a persistent frame around its
 scrolling view, not a miniature marketing page.
+
+Page content fills the space between its gutters and any visible navigation or
+outline, including during loading, empty and error states. Keep reading measures
+on prose and size popovers and dialogs for their contents. In the notebook
+directory, align the title actions, search, sort and row menus to that same width. On phones,
+give search its own row above the count and sort control. In the rail, keep
+the notebook name and count together; the Organize and Create buttons wrap
+as a pair if the rail is too narrow.
 
 Reserve feedback space and stable controls. Public sample states share intrinsic
 grid tracks so switching notes or answers does not move the surrounding page.

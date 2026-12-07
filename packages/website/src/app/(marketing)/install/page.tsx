@@ -64,7 +64,7 @@ export default async function InstallPage() {
           </p>
         </details>
       </section>
-      <section aria-labelledby="ai-tools" className="setup-tools max-w-[68ch]">
+      <section aria-labelledby="ai-tools" className="setup-tools">
         <h2 id="ai-tools">Connect an AI tool</h2>
         <Installation />
       </section>

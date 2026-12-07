@@ -21,6 +21,25 @@ const groups: {
   }[];
 }[] = [
   {
+    id: Group.Ask,
+    title: "Ask Grove",
+    features: [
+      {
+        key: "askEnabled",
+        label: "Answers and writing",
+        description:
+          "Answer questions and draft changes using your notes. Review changes before applying.",
+        provider: "generation",
+      },
+      {
+        key: "actionListsEnabled",
+        label: "Action lists",
+        description: "Find action items in selected notes when you ask.",
+        provider: "generation",
+      },
+    ],
+  },
+  {
     id: Group.Organization,
     title: "Organization",
     features: [
@@ -100,25 +119,6 @@ const groups: {
     ],
   },
   {
-    id: Group.Ask,
-    title: "Ask Grove",
-    features: [
-      {
-        key: "askEnabled",
-        label: "Answers and writing",
-        description:
-          "Answer questions and draft changes using your notes. Review changes before applying.",
-        provider: "generation",
-      },
-      {
-        key: "actionListsEnabled",
-        label: "Action lists",
-        description: "Find action items in selected notes when you ask.",
-        provider: "generation",
-      },
-    ],
-  },
-  {
     id: Group.Agents,
     title: "Connected agents",
     features: [
@@ -169,77 +169,63 @@ export function AiPreferences({
   onChange: (value: AccountSettings) => void;
   voices?: SpeechVoice[];
 }) {
-  function renderGroup(
-    { id, title, features }: (typeof groups)[number],
-    open = false,
-  ) {
-    return (
-      <fieldset className="ai-preference-group" key={id}>
-        <legend className={open ? undefined : "sr-only"}>{title}</legend>
-        {features.map(({ key, label, description, provider }) => {
-          const unavailable = provider && availability?.[provider] === false;
-          return (
-            <PreferenceRow
-              key={key}
-              name={key}
-              label={label}
-              badge={
-                unavailable && (
-                  <span className="settings-badge" aria-hidden="true">
-                    Unavailable
-                  </span>
-                )
-              }
-              description={
-                <>
-                  {description}
-                  {unavailable && (
-                    <span className="sr-only">
-                      {" "}
-                      Currently unavailable. Your choice will be saved.
-                    </span>
-                  )}
-                </>
-              }
-              checked={value[key]}
-              onChange={(checked) => onChange({ ...value, [key]: checked })}
-            />
-          );
-        })}
-        {preferenceGroupBehavior[id].voicePreference &&
-          value.readAloudEnabled && (
-            <VoicePreference
-              value={value.readAloudVoiceId}
-              voices={voices}
-              onChange={(readAloudVoiceId) =>
-                onChange({ ...value, readAloudVoiceId })
-              }
-            />
-          )}
-        {preferenceGroupBehavior[id].permissionHelp && (
-          <p className="text-sm text-muted">
-            Apps still need your permission to access notes.{" "}
-            <Link className="text-button" href="/app/settings/connections">
-              Manage connections
-            </Link>
-          </p>
-        )}
-      </fieldset>
-    );
-  }
   return (
     <div className="settings-option-groups">
-      {groups
-        .filter(({ id }) => preferenceGroupBehavior[id].initiallyOpen)
-        .map((group) => renderGroup(group, true))}
-      {groups
-        .filter(({ id }) => !preferenceGroupBehavior[id].initiallyOpen)
-        .map((group) => (
-          <details key={group.id} className="settings-options">
-            <summary>{group.title}</summary>
-            {renderGroup(group)}
-          </details>
-        ))}
+      {groups.map(({ id, title, features }) => (
+        <fieldset className="ai-preference-group" key={id}>
+          <legend>
+            <h3>{title}</h3>
+          </legend>
+          {features.map(({ key, label, description, provider }) => {
+            const unavailable = provider && availability?.[provider] === false;
+            return (
+              <PreferenceRow
+                key={key}
+                name={key}
+                label={label}
+                badge={
+                  unavailable && (
+                    <span className="settings-badge" aria-hidden="true">
+                      Unavailable
+                    </span>
+                  )
+                }
+                description={
+                  <>
+                    {description}
+                    {unavailable && (
+                      <span className="sr-only">
+                        {" "}
+                        Currently unavailable. Your choice will be saved.
+                      </span>
+                    )}
+                  </>
+                }
+                checked={value[key]}
+                onChange={(checked) => onChange({ ...value, [key]: checked })}
+              />
+            );
+          })}
+          {preferenceGroupBehavior[id].voicePreference &&
+            value.readAloudEnabled && (
+              <VoicePreference
+                value={value.readAloudVoiceId}
+                voices={voices}
+                onChange={(readAloudVoiceId) =>
+                  onChange({ ...value, readAloudVoiceId })
+                }
+              />
+            )}
+          {preferenceGroupBehavior[id].permissionHelp && (
+            <p className="text-sm text-muted">
+              Apps still need your permission to access notes.{" "}
+              <Link className="text-button" href="/app/settings/connections">
+                Manage connections
+              </Link>
+            </p>
+          )}
+        </fieldset>
+      ))}
     </div>
   );
 }

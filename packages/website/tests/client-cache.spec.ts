@@ -967,7 +967,7 @@ test("bulk delete restores a conflicted note instead of hiding it", async ({
     "Cached thought",
     "Second thought",
   ]);
-  await page.getByLabel("Select these notes").check();
+  await page.getByLabel("Select 2 notes").check();
   // A concurrent writer advances the saved version, while the search response
   // above deliberately remains stale. Rollback must lift only this tombstone.
   records.set(second.id, { ...second, version: 2 });

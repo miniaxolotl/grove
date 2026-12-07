@@ -2,7 +2,6 @@
   display: grid;
   gap: 20px;
   width: 100%;
-  max-width: 940px;
   padding-block: 4px;
   font-size: 14px;
   line-height: 1.5;
@@ -48,7 +47,6 @@
 .admin-heading .admin-caption {
   margin-top: 4px;
 }
-.admin-refresh,
 .admin-support-actions :is(a, button),
 .admin-section-heading button,
 .admin-person-role {
@@ -70,17 +68,15 @@
 .admin-role-section > label {
   font-weight: 500;
 }
-.admin-search > div {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+.admin-search {
+  max-width: 36rem;
 }
 .admin-search-field {
   display: flex;
   align-items: center;
   flex: 1;
   min-width: 0;
-  padding-left: 12px;
+  padding-inline: 2px;
   border: 1px solid var(--color-line);
   border-radius: 6px;
   color: var(--color-muted);
@@ -96,6 +92,16 @@
   color: var(--color-forest);
   font: inherit;
 }
+.admin-search-field input::-webkit-search-cancel-button {
+  display: none;
+}
+.admin-sheet .admin-search-field input:focus-visible {
+  outline-offset: -2px;
+}
+.admin-recent h3 {
+  margin-bottom: 6px;
+  font-weight: 600;
+}
 .admin-list-summary {
   min-height: 24px;
   color: var(--color-muted);
@@ -104,7 +110,7 @@
 .admin-directory-labels,
 .admin-accounts > li {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 110px 100px 84px;
+  grid-template-columns: minmax(0, 1fr) 110px 100px var(--icon-control-size);
   align-items: center;
   gap: 20px;
 }
@@ -119,8 +125,8 @@
   padding: 0;
 }
 .admin-accounts > li {
-  min-height: 78px;
-  padding: 14px 0;
+  min-height: 60px;
+  padding: 9px 0;
   border-top: 1px solid var(--color-line);
 }
 .admin-accounts > li:last-child {
@@ -166,11 +172,6 @@
 }
 .admin-availability.is-unavailable {
   color: #8b3329;
-}
-.admin-sheet .admin-manage {
-  justify-content: center;
-  padding-inline: 12px;
-  min-height: 44px;
 }
 .admin-more {
   justify-self: center;
@@ -609,10 +610,6 @@
   }
   .admin-heading h2 {
     font-size: 18px;
-  }
-  .admin-refresh {
-    min-height: 44px;
-    padding-inline: 10px;
   }
   .admin-directory-labels {
     display: none;
