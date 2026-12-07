@@ -2,14 +2,14 @@
 
 ## Settings, navigation and Ask controls
 
-Chromium captures of the affected controls at 1440×900 and 390×900, cropped to
-the component. Source `5061f54`, production CSS build `lwbN-QM-rPHLDkOdrFjl6`,
-synthetic workspace responses and a fixture-backed public reader. No private
-notebooks, live accounts or provider calls were used.
+Chromium captures with synthetic workspace data and a fixture-backed public reader.
+The updated settings and [focused heading search at 320px](heading-search-320.png)
+use source `7a1e5b5`, production CSS build `e2Kdu-6cjAO24LrDmh7VY`.
+The remaining desktop (1440×900) and phone (390×900) captures use `5061f54`.
 
-| Files and locations                                                  | AI preferences                                                                    | Writing checks                                                           | Single-section outline                                               |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------- |
-| ![Expanded upload with Preview and location refresh](files-1440.png) | ![Search availability and selected choices in each preference group](ai-1440.png) | ![Language and region above local and enhanced checks](writing-1440.png) | ![One section link without a heading search field](outline-1440.png) |
+| Files and locations                                                  | AI preferences                                                                              | Writing checks                                                                             | Single-section outline                                               |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| ![Expanded upload with Preview and location refresh](files-1440.png) | ![Ask, organization and related-note settings with individual choices visible](ai-1440.png) | ![Local and enhanced checks above the grammar rules and dictionary form](writing-1440.png) | ![One section link without a heading search field](outline-1440.png) |
 
 | Graph on a phone                                                          | Connection list                                                        | Topic filter on a phone                                             | Ask on a phone                                                                  |
 | ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
