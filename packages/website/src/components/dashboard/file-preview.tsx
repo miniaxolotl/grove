@@ -8,19 +8,20 @@ import { InspectorDialog } from "./ui/inspector-dialog";
 import { AudioPlayer } from "./audio-player";
 import { PdfViewer } from "./pdf-viewer";
 import { ViewerZoomControl, type ViewerZoom } from "./file-viewer-controls";
-import { IconButton } from "./ui/button";
+import { Button, IconButton } from "./ui/button";
 
 export function FilePreviewButton({ file }: { file: UploadedFile }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <IconButton
+      <Button
+        variant="secondary"
         className="file-preview-button"
-        label={`Preview ${file.filename}`}
+        aria-label={`Preview ${file.filename}`}
         onClick={() => setOpen(true)}
       >
-        <Eye size={18} aria-hidden="true" />
-      </IconButton>
+        <Eye size={16} aria-hidden="true" /> Preview
+      </Button>
       {open ? <Preview file={file} close={() => setOpen(false)} /> : null}
     </>
   );

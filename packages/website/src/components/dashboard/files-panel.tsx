@@ -100,8 +100,8 @@ function FilePlaces({ file }: { file: UploadedFile }) {
   if (!query.data) return <p role="status">Loading locations…</p>;
   return (
     <div className="file-places">
-      <FilePreviewButton file={file} />
       <div className="file-locations-feedback">
+        <strong>Locations</strong>
         <span role="status">
           {query.isPaused
             ? "Waiting for a connection…"
@@ -111,6 +111,7 @@ function FilePlaces({ file }: { file: UploadedFile }) {
                 ? "Refresh failed. Saved locations shown."
                 : ""}
         </span>
+        <FilePreviewButton file={file} />
         <IconButton
           label={`Refresh locations for ${file.filename}`}
           aria-disabled={refreshing}
@@ -252,6 +253,7 @@ function FileRow({ file }: { file: UploadedFile }) {
               {new Date(file.createdAt).toLocaleDateString("en", {
                 month: "short",
                 day: "numeric",
+                year: "numeric",
               })}
             </span>
           </span>
@@ -278,15 +280,15 @@ function FileRow({ file }: { file: UploadedFile }) {
         </summary>
         {open ? (
           <div className="file-expanded">
-            <p className="file-date">
-              Uploaded{" "}
-              {new Date(file.createdAt).toLocaleDateString("en", {
-                dateStyle: "medium",
-              })}
-              {file.expiresAt
-                ? ` · Unaccepted upload expires ${new Date(file.expiresAt).toLocaleString("en", { dateStyle: "medium", timeStyle: "short" })}`
-                : ""}
-            </p>
+            {file.expiresAt && (
+              <p className="file-date">
+                Unaccepted upload expires{" "}
+                {new Date(file.expiresAt).toLocaleString("en", {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })}
+              </p>
+            )}
             <FilePlaces file={file} />
           </div>
         ) : null}

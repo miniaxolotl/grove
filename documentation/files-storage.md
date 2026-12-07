@@ -28,7 +28,7 @@ original filenames were not stored for images/recordings, so those have generate
 names. Unconfirmed imports have no saved notebook yet. Uploads in Ask create no
 notes unless you explicitly save them.
 
-Choose the **Preview** eye icon inside an expanded file to view an image, listen to an original
+Choose **Preview** beside **Locations** inside an expanded file to view an image, listen to an original
 recording, read a retained PDF page, or read another document's prepared text.
 Originals are requested only when needed; recordings do not autoplay. Close the preview to return to the same file,
 filters and position. The filename header holds refresh, download (when available)
@@ -67,8 +67,8 @@ Invalidated page cursors offer **Start from first page**;
 failed reads remain distinct from empty results.
 
 Search keeps an accessible label without repeating the page heading. A reserved
-feedback line below the title and **Refresh files** keeps the action and results
-in place when refresh fails. Refresh remains focusable while busy but ignores
+feedback area beside **Refresh files** (below the title on narrow panes) keeps
+the action and results in place when refresh fails. Refresh remains focusable while busy but ignores
 repeat activation; paused reads show **Waiting for a connection…**. Expanded
 locations reserve their own feedback row with a persistent **Refresh locations**
 action so failure and recovery do not move the saved links or remove keyboard focus.
@@ -98,7 +98,7 @@ archives are separate temporary data, not uploaded files.
 
 The view refreshes on entry, periodically while visible, and on **Refresh files**.
 Transient refresh failures keep mounted rows, expanded locations and storage values,
-with visible feedback below the Files heading and a location-specific retry.
+with visible feedback at the Files heading and a location-specific retry.
 Denied or missing resources remove retained private results instead. These cached
 values are not a successful live refresh.
 Downloads reauthorize against the original route at request time. Account/session
