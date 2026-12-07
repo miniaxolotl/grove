@@ -943,7 +943,11 @@ export function MemoryLibrary({
                   else void query.fetchNextPage({ cancelRefetch: false });
                 }}
               >
-                {loadingRows ? "Loading…" : "Expand graph"}
+                {loadingRows
+                  ? "Loading…"
+                  : staleSearch
+                    ? "Refresh notes"
+                    : "Load more notes"}
               </button>
             </div>
           )}
