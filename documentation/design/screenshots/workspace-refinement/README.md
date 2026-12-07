@@ -3,7 +3,8 @@
 ## Settings, navigation and Ask controls
 
 Chromium captures with synthetic workspace data and a fixture-backed public reader.
-The updated settings and [focused heading search at 320px](heading-search-320.png)
+The Writing capture uses production CSS build `oTOl3ASkU0ABYoNeBW3Nf`.
+The AI settings and [focused heading search at 320px](heading-search-320.png)
 use source `7a1e5b5`, production CSS build `e2Kdu-6cjAO24LrDmh7VY`.
 The remaining desktop (1440×900) and phone (390×900) captures use `5061f54`.
 
