@@ -2924,12 +2924,51 @@ test("browsing arrows and delete are scoped to notes and deletion still requires
   await expect(search).toHaveValue("aunch");
   await expect(confirmation).toHaveCount(0);
   await search.fill("");
+  const release = Promise.withResolvers<void>();
+  await page.route("**/api/grove/memories/delete", async (route) => {
+    await release.promise;
+    await route.fallback();
+  });
   await rows.first().focus();
   await page.keyboard.press("Delete");
   await confirmation.getByRole("button", { name: "Delete this note" }).click();
+  await expect(rows).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "No notes yet" }),
+  ).toBeHidden();
+  release.resolve();
   await expect(
     page.getByRole("heading", { name: "No notes yet" }),
   ).toBeFocused();
+});
+
+test("a rejected last-note deletion restores the note without taking focus from search", async ({
+  page,
+}) => {
+  await fixture(page, [note]);
+  const release = Promise.withResolvers<void>();
+  await page.route("**/api/grove/memories/delete", async (route) => {
+    await release.promise;
+    await route.fulfill({
+      json: {
+        success: true,
+        data: { results: [{ id: note.id, outcome: "conflict" }] },
+      },
+    });
+  });
+  await page.goto(`${base}/app`);
+  const row = page.locator(".memory-open");
+  await row.press("Delete");
+  await page.getByRole("button", { name: "Delete this note" }).click();
+  await expect(row).toHaveCount(0);
+  const search = page.getByRole("textbox", {
+    name: "Search notes",
+    exact: true,
+  });
+  await search.focus();
+  release.resolve();
+  await expect(row).toContainText("Review preferences");
+  await expect(search).toBeFocused();
 });
 
 test("connection evidence compares current notes, preserves the editor, and supports dismissal and Undo", async ({

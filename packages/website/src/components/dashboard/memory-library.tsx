@@ -485,6 +485,9 @@ export function MemoryLibrary({
   useEffect(() => {
     if (focusAfterDelete.current === undefined || loadingRows) return;
     const id = focusAfterDelete.current;
+    // The final row can disappear before the server confirms its deletion.
+    // Wait for either the empty heading or a restored row.
+    if (id === null && busy) return;
     const target =
       (id
         ? document.querySelector<HTMLElement>(
@@ -497,12 +500,14 @@ export function MemoryLibrary({
       summary.current;
     if (!target) return;
     const frame = requestAnimationFrame(() => {
+      focusAfterDelete.current = undefined;
+      // Respect a reader who has already moved on while the request settled.
+      if (id === null && document.activeElement !== document.body) return;
       target.tabIndex = target.tabIndex < 0 ? -1 : target.tabIndex;
       target.focus({ preventScroll: true });
-      focusAfterDelete.current = undefined;
     });
     return () => cancelAnimationFrame(frame);
-  }, [items, loadingRows]);
+  }, [items, loadingRows, busy]);
   const title = archive
     ? "Archive"
     : initialView === "graph" && view === "graph"
