@@ -10,7 +10,7 @@ and Grove logo link to Notes. Connected agents
 share these notes and their approved permissions; technical references stay in
 **Note properties → Agent details**.
 
-In **Settings → Connections**, each connection shows its last recorded use in your local time. This is authenticated client activity, not necessarily a note edit. **Hide** only tidies this browser’s list. **Revoke** names the connection and asks you to confirm before stopping access. A revoked API key cannot be used again.
+In **Settings → Connections**, each connection shows its last recorded use in your local time. This is authenticated client activity, not necessarily a note edit. **Hide** only tidies this browser’s list. **Revoke** names the connection and asks you to confirm before stopping access. A revoked API key cannot be used again. Below the list, **Add a connection** shows the browser extension, agent and API key options.
 
 New connections start with **All access**. Choose **Read one notebook** or **Read and write one notebook** for narrower access, or adjust the switches and notebook picker directly. **Approve access** saves the displayed choices. **Create key** does the same for a new API key; keys have no AI writing or sharing switches.
 
@@ -28,7 +28,7 @@ model-provider key is needed for the Cloud notebook.
    such as a packing list. Save the note and wait for the saved confirmation.
 4. Return to Notes and reopen your note. Seeing the saved text
    there verifies the browser workflow; typing alone does not establish a save.
-5. Open **Ask Grove**, choose **Sources**, select that note and choose **Done**.
+5. Open **Ask Grove → Add to question → Choose notes or notebooks**, select that note and choose **Done**.
    Ask a specific question about its text, then open the answer's citation to
    compare it with your original note.
 
@@ -75,7 +75,9 @@ owns connection commands and approval.
   All applicable fields are available when **Filters** opens. On short screens
   the menu uses the available height so fields can scroll between its header
   and actions. Press Enter
-  in the topic field or choose **Done** to apply it. Active-filter removal names
+  in the topic field or choose **Done** to apply it. **Suggested tags** lists
+  matching tags from loaded notes inside the filter panel; selecting one applies it.
+  Active-filter removal names
   include the selected value. **Grove web app** identifies the original source;
   editing an imported or agent-created note on the web preserves its source.
 - Quick-open note selection has a `?note=<id>` location. Browser Back closes it
@@ -95,7 +97,7 @@ owns connection commands and approval.
   cursor offers **Refresh notes** instead. Retry a failed load at the end of the
   list, or use **Refresh search results** to restart a changed search with the
   same filters.
-  Graph expansion remains manual.
+  In Graph, **Load more notes** fetches the next page; **Expand graph** opens the larger view.
 - **New note** follows your current notebook; notes without one are **Unfiled**.
   Sidebar expansion, notebook collapse, list scroll and outline pinning can be
   remembered per account
@@ -106,7 +108,8 @@ owns connection commands and approval.
   hold; tapping or clicking a grip opens Organize for exact placement. The
   [organization guide](notebook-organization.md) owns full move/retry/Undo behavior
   and device qualification limits. Parent access never grants child access.
-- In a notebook, choose **Arrange notes** beside the list count. In All notes,
+- In a notebook, search within its notes or use the **Notebook options** (•••)
+  menu next to **Ask**. The numbered-list button beside the count opens **Arrange notes**. In All notes,
   choose **Custom order** in Filters first.
   All notes, each notebook and Unfiled keep independent saved arrangements. The
   arrangement dialog is not limited by the library’s search or other refinements.
@@ -289,7 +292,10 @@ open notebook. Switching views keeps your notebook scope, filters and loaded
 notes. The direct `/app/graph` link opens with Graph selected.
 
 The graph explores loaded current notes/notebooks; load earlier pages for broader
-coverage. Ordinary wheel input scrolls the page; Ctrl/Cmd+wheel zooms. Touch users
+coverage. With titles enabled, the overview keeps a label on the most-connected
+loaded note even in a graph without a large hub. The connection list scrolls with
+the page in the embedded graph and has its own scroll area in expanded view.
+Ordinary wheel input scrolls the page; Ctrl/Cmd+wheel zooms. Touch users
 expand for pan/pinch; keyboard users can focus/select/read nodes and return focus.
 Linked-note explanations cite current excerpts; see [relationships](relationships.md).
 
@@ -303,7 +309,8 @@ does not implicitly create a library note. Drafts remain private session memory.
 screens use the section picker beside the title. Writing checks apply immediately
 on this device. Account preference drafts survive section changes; Save submits changed
 controls and retains newer typing, and Discard restores saved values. Availability is
-separate from preferences and provider health. See
+separate from preferences and provider health. [See the reviewed settings, filters,
+graph and composer](design/screenshots/workspace-refinement/README.md#settings-navigation-and-ask-controls). See
 [models](models.md), [billing](billing.md) and [files/storage](files-storage.md).
 Original images/audio, [manual transcripts](recordings.md) and editing remain usable
 without inference; [speech](speech.md) requires separate explicit actions.

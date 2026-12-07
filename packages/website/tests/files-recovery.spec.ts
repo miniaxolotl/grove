@@ -44,6 +44,29 @@ const locations = {
   nextCursor: null,
 };
 
+test("an initial file-list failure does not describe the storage summary as stale", async ({
+  page,
+}) => {
+  await fixture(page);
+  await page.route("**/api/grove/admin", (route) =>
+    route.fulfill({ json: { success: true, data: { role: "member" } } }),
+  );
+  await page.route("**/api/grove/files/storage", (route) =>
+    route.fulfill({ json: { success: true, data: storage } }),
+  );
+  await page.route("**/api/grove/files/search", (route) =>
+    route.fulfill({
+      status: 503,
+      json: { success: false, error: { code: "unavailable" } },
+    }),
+  );
+  await page.goto(`${base}/app/settings/files`);
+  await expect(
+    page.getByText("Files are currently unavailable.", { exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".files-refresh-status")).toBeEmpty();
+});
+
 for (const width of [320, 390, 768, 1440]) {
   test(`location refresh keeps its links and retry target stationary at ${width}px`, async ({
     page,

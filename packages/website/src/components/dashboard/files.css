@@ -33,6 +33,19 @@
   font-size: 12px;
   color: var(--color-muted);
 }
+@container settings-pane (min-width: 32rem) {
+  .files-heading {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .files-refresh-controls {
+    grid-area: 1 / 3;
+  }
+  .files-refresh-status {
+    grid-area: 1 / 2;
+    min-height: 0;
+    text-align: end;
+  }
+}
 .files-list-heading {
   display: flex;
   align-items: baseline;
@@ -150,7 +163,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: 8px 1.25rem;
-  align-items: end;
+  align-items: center;
   margin-block: 0.25rem;
 }
 .files-controls > form {
@@ -182,7 +195,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
 }
 .files-filter-toggle {
   display: flex;
@@ -355,10 +368,12 @@
   white-space: nowrap;
 }
 .file-expanded {
-  padding: 0 1rem 1rem 2.4rem;
+  margin: 0 0 12px;
+  padding: 8px 12px 12px;
+  background: var(--color-paper);
 }
-.file-preview-button {
-  margin-top: 8px;
+.file-places .files-paging:empty {
+  display: none;
 }
 .app-dialog.inspector-dialog:has(.file-preview) {
   --file-viewer-top: max(12px, env(safe-area-inset-top));
@@ -593,7 +608,7 @@
   grid-template-columns: 16px minmax(0, 1fr) auto;
   align-items: center;
   gap: 1rem;
-  padding-top: 1rem;
+  padding-top: 0.5rem;
 }
 .file-places > ul > li > svg {
   align-self: start;
@@ -704,22 +719,18 @@
     grid-column: 2/4;
   }
   .file-expanded {
-    padding-left: 0;
-    padding-right: 0;
+    padding-inline: 8px;
   }
   .file-places > ul > li {
     align-items: start;
-    grid-template-columns: 16px minmax(0, 1fr);
+    grid-template-columns: 16px minmax(0, 1fr) auto;
     gap: 0.5rem;
-  }
-  .file-places > ul > li > a {
-    grid-column: 2;
   }
 }
 .file-locations-feedback {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   min-height: 48px;
   font-size: 12px;
@@ -727,9 +738,24 @@
   color: var(--color-muted);
 }
 .file-locations-feedback > span {
+  flex: 1;
   min-width: 0;
+}
+.file-locations-feedback strong {
+  font-size: 14px;
+  color: var(--color-forest);
 }
 .file-locations-feedback > button {
   flex: none;
   min-height: 44px;
+}
+@container settings-pane (max-width: 32rem) {
+  .file-locations-feedback > span {
+    order: 1;
+    flex-basis: 100%;
+    min-height: 32px;
+  }
+  .file-locations-feedback strong {
+    margin-inline-end: auto;
+  }
 }

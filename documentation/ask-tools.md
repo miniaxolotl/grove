@@ -10,9 +10,10 @@ it becomes available. Existing saved conversations remain readable.
 
 ## Controls and workflow
 
-The message box and source scope lead the empty conversation. **Try a question**
-reveals optional examples; choosing one only fills the draft and never sends it.
-See the [reviewed question examples](design/screenshots/ask-tools/README.md#draft-only-question-examples--27-november-2026).
+Open **Add to question** (+) in the message box to attach documents, choose
+notes or notebooks, or visit Files & storage. Use **Markdown** to format the
+draft. An empty chat shows three example questions. Choosing one fills the
+message box and focuses it for editing; only Send submits the question.
 
 Choose **Quick**, **Balanced** or **Thorough** beside your question. Balanced is the
 default; Quick favors a direct answer and Thorough asks for more careful evidence

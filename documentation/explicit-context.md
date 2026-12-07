@@ -1,6 +1,6 @@
 # Choose sources in Ask Grove
 
-Choose **Sources** beside the message box, or type `@note` / `@notebook` followed
+Choose **Add to question → Choose notes or notebooks**, or type `@note` / `@notebook` followed
 by Space, Tab or Enter. Search by title or words, check the notebook path, and use
 the eye button for a read-only preview. Closing a preview keeps the chooser's
 search, selections and position. Choose **Done**, then write your question.

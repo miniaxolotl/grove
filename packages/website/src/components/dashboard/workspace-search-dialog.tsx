@@ -117,7 +117,7 @@ export default function SearchDialog({ close }: { close: () => void }) {
         placeholder: "Search your notes…",
       }}
       footer={
-        search ? (
+        search && (
           <button
             type="button"
             className="quick-search-ask"
@@ -137,8 +137,6 @@ export default function SearchDialog({ close }: { close: () => void }) {
             <MessageSquare size={16} /> Ask Grove about this{" "}
             <ArrowUpRight size={15} />
           </button>
-        ) : (
-          <span>Type to search, or open a recent note.</span>
         )
       }
     >
@@ -215,7 +213,10 @@ export default function SearchDialog({ close }: { close: () => void }) {
           ) : (
             <div className="quick-search-list" aria-busy={!!refining}>
               {!!shown?.items?.length && (
-                <div className="quick-search-caption">
+                <div
+                  className="quick-search-caption"
+                  data-recent={!search || undefined}
+                >
                   <p role="status">
                     {refining
                       ? pendingLabel
@@ -241,7 +242,7 @@ export default function SearchDialog({ close }: { close: () => void }) {
                   onClick={close}
                   className="quick-search-result"
                 >
-                  <FileText size={17} />
+                  <FileText size={17} aria-hidden="true" />
                   <span>
                     <strong>
                       <SearchTitle
@@ -266,7 +267,6 @@ export default function SearchDialog({ close }: { close: () => void }) {
                       />
                     </p>
                   </span>
-                  <ArrowUpRight size={15} />
                 </Link>
               ))}
               {!shown?.items?.length && (

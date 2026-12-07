@@ -145,7 +145,7 @@ body:has(.shared-page) {
   flex: none;
 }
 .shared-outline > nav {
-  padding-top: 4px;
+  padding: 4px;
 }
 .shared-outline .app-search {
   margin-bottom: 12px;
@@ -156,6 +156,9 @@ body:has(.shared-page) {
 .shared-outline .app-search input {
   font-size: 13px;
   height: 36px;
+}
+.shared-outline .app-search:focus-within {
+  outline-offset: -2px;
 }
 .shared-outline .app-search > svg {
   width: 15px;

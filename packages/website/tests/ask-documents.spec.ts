@@ -72,7 +72,14 @@ test("an interrupted upload keeps its identity and blocks Send until retried or 
   await page
     .getByRole("textbox", { name: "Ask about your notes" })
     .fill("Explain this file");
-  await page.getByLabel("Attach notes and documents").setInputFiles({
+  await page.getByRole("button", { name: "Add to question" }).click();
+  const chooser = page.waitForEvent("filechooser");
+  await page
+    .getByRole("button", { name: "Attach documents", exact: true })
+    .click();
+  await (
+    await chooser
+  ).setFiles({
     name: "Retry.txt",
     mimeType: "text/plain",
     buffer: Buffer.from("Text"),

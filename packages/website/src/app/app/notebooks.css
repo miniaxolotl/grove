@@ -101,6 +101,16 @@
   font-size: 11px;
   color: #626e66;
 }
+@media (max-width: 480px) {
+  .app-page-heading.notebook-heading {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .app-page-heading.notebook-heading .heading-actions {
+    grid-area: 2 / 1;
+    justify-self: start;
+  }
+}
 .notebook-breadcrumbs ol,
 .notebook-breadcrumbs li {
   display: flex;
@@ -245,19 +255,21 @@
 .notebook-insertion[data-drop-disabled] {
   pointer-events: none;
 }
-.app-content:has(> .notebook-manager) > .app-page-heading {
-  margin-bottom: 16px;
+.app-content:has(> .notebook-status-nav) {
+  max-width: 56rem;
+  margin-inline-start: 0;
 }
 .project-toolbar {
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.project-toolbar .project-search {
-  flex: 1 1 100%;
-  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
 }
 .project-toolbar > span {
-  font-size: 14px;
+  color: var(--color-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .notebook-manager {
   padding: 0;
@@ -542,19 +554,21 @@
   font-size: 14px;
 }
 @media (max-width: 600px) {
-  .app-content:has(> .notebook-manager) {
-    padding-inline: 16px;
+  .app-content:has(> .notebook-status-nav) .app-page-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
   }
-  .app-content:has(> .notebook-manager) .app-page-heading h1 {
-    font-size: 24px;
-    line-height: 30px;
-  }
-  .app-content:has(> .notebook-manager) .heading-actions {
-    flex-wrap: wrap;
-    grid-column: 1 / -1;
-    grid-row: 2;
+  .app-content:has(> .notebook-status-nav) .heading-actions {
+    grid-area: 2 / 1;
     justify-content: flex-start;
     max-width: none;
+  }
+  .project-toolbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .project-search {
+    grid-column: 1 / -1;
   }
   .notebook-manager .notebook-tree-row {
     padding-inline: 4px;
@@ -564,13 +578,5 @@
   }
   .notebook-destination-current {
     display: none;
-  }
-}
-@media (max-width: 360px) {
-  .app-content:has(> .notebook-manager) .app-page-heading {
-    display: grid;
-  }
-  .app-content:has(> .notebook-manager) .heading-actions {
-    margin-top: 12px;
   }
 }

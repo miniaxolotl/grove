@@ -9,7 +9,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { Plus, Inbox, Folder, ChevronDown } from "lucide-react";
+import { Plus, Inbox, Folder, ChevronDown, FolderTree } from "lucide-react";
 import { useNotebooks, useCurrentNotebook } from "./notebooks-provider";
 import { NotebookTree } from "./notebook-tree";
 import { NotebookSort } from "./notebook-sort";
@@ -175,6 +175,7 @@ export function NotebookExplorer({ expanded = false }: { expanded?: boolean }) {
           <Link
             href="/app/projects"
             className="notebook-manage"
+            aria-current={path === "/app/projects" ? "page" : undefined}
             title="Manage notebooks"
           >
             <span>Notebooks</span>
@@ -187,20 +188,22 @@ export function NotebookExplorer({ expanded = false }: { expanded?: boolean }) {
               {projects.length}
             </span>
           </Link>
-          <button
-            type="button"
-            className="notebook-organize-entry"
-            aria-haspopup="dialog"
-            onClick={() => openOrganizer(currentNotebook ?? undefined)}
-          >
-            Organize
-          </button>
-          <IconButton
-            label="Create notebook"
-            onClick={() => setAction({ mode: "create" })}
-          >
-            <Plus size={16} />
-          </IconButton>
+          <div className="notebook-explorer-actions">
+            <IconButton
+              label="Organize"
+              title="Organize notebooks"
+              aria-haspopup="dialog"
+              onClick={() => openOrganizer(currentNotebook ?? undefined)}
+            >
+              <FolderTree size={16} aria-hidden="true" />
+            </IconButton>
+            <IconButton
+              label="Create notebook"
+              onClick={() => setAction({ mode: "create" })}
+            >
+              <Plus size={16} />
+            </IconButton>
+          </div>
         </div>
         <div id={bodyId} className="notebook-explorer-body">
           <div className="notebook-scope-row">

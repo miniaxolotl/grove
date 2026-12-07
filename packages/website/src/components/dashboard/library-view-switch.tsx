@@ -26,14 +26,18 @@ export function LibraryViewSwitch({
           <button
             key={id}
             type="button"
+            aria-label={label}
+            title={label}
             aria-pressed={view === id}
             onClick={() => onChange(id)}
           >
-            <Icon size={15} aria-hidden="true" /> {label}
+            <Icon size={15} aria-hidden="true" />
+            <span>{label}</span>
           </button>
         ) : (
           <span key={id}>
-            <Icon size={15} aria-hidden="true" /> {label}
+            <Icon size={15} aria-hidden="true" />
+            <span>{label}</span>
           </span>
         ),
       )}

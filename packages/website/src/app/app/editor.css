@@ -109,12 +109,12 @@
   min-width: 0;
 }
 .writing-outline {
-  font-size: 12px;
+  font-size: 13px;
 }
 .writing-outline li + li {
   margin-top: 2px;
 }
-.writing-outline button {
+.writing-outline button:not(.app-icon) {
   display: flex;
   align-items: baseline;
   gap: 8px;
@@ -744,6 +744,10 @@
 }
 .inspector-dialog:has(.writing-outline) .inspector-body {
   padding: 8px;
+}
+.outline-controls input:focus-visible {
+  outline: 2px solid var(--color-leaf);
+  outline-offset: -2px;
 }
 .writing-outline > p {
   padding: 16px 10px;

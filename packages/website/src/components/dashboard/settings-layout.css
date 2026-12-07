@@ -63,18 +63,45 @@
   outline-offset: -2px;
   border-radius: 4px;
 }
-.settings-page :is(.settings-ai, .settings-writing) .settings-options {
-  margin-top: 0;
+.settings-option-groups {
+  display: grid;
+  gap: 1rem;
+}
+.settings-page .ai-preference-group legend {
+  font-size: 14px;
+}
+.settings-page > .settings-ai {
+  max-width: 44rem;
+}
+.settings-ai .settings-search-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: baseline;
+  padding: 10px 12px;
+  background: var(--color-sage);
+  border-radius: 6px;
+}
+.settings-ai .settings-search-status > * {
+  margin: 0;
+}
+.settings-writing .writing-language {
+  grid-column: 1 / -1;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-line);
+}
+.writing-language .writing-paused-status {
+  padding: 6px 0 0;
+  min-height: 0;
+}
+.writing-language .writing-locale-fields {
+  max-width: 32rem;
 }
 .settings-ai .settings-note {
   margin-top: 0;
   padding: 0;
   background: transparent;
   color: var(--color-muted);
-}
-.settings-ai .settings-save-row {
-  border: 0;
-  padding-top: 0;
 }
 /* Keep save, error and retry feedback on the same line of its own. */
 .settings-ai .settings-save-status {
@@ -287,14 +314,12 @@
   max-width: 100%;
 }
 @container settings-pane (min-width: 52rem) {
-  .settings-writing .writing-preferences-panel,
-  .settings-content.settings-ai {
+  .settings-writing .writing-preferences-panel {
     max-width: 56rem;
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
     column-gap: 2rem;
   }
-  .writing-preferences-panel > header,
-  .settings-ai > :first-child {
+  .writing-preferences-panel > header {
     grid-column: 1 / -1;
   }
 }

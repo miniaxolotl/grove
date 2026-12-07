@@ -221,6 +221,10 @@ for (const path of [
       "Temporarily unavailable",
     );
     await expect(page.locator(".app-empty")).toHaveCount(0);
+    if (path === "/app/settings/connections")
+      await expect(
+        page.getByText("No connections yet.", { exact: true }),
+      ).toBeHidden();
     await expect(
       page.getByText(/Loading (memories|projects|connections|preferences)/),
     ).toHaveCount(0);
@@ -235,7 +239,14 @@ for (const path of [
       await expect(
         page.getByRole("button", { name: "Save preferences" }),
       ).toBeVisible();
-    else await expect(page.locator(".app-empty")).toBeVisible();
+    else if (path === "/app/settings/connections") {
+      await expect(
+        page.getByText("No connections yet.", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("button", { name: "Connect an agent" }),
+      ).toBeEnabled();
+    } else await expect(page.locator(".app-empty")).toBeVisible();
   });
 }
 

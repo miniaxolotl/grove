@@ -79,14 +79,6 @@ test("preferences retain newer edits during saving and errors do not move the fo
     });
   });
   await page.goto(aiSettings);
-  await page
-    .locator("summary")
-    .getByText("Connected agents", { exact: true })
-    .click();
-  await page
-    .locator("summary")
-    .getByText("Organization", { exact: true })
-    .click();
   const button = page.getByRole("button", { name: "Save preferences" });
   await expect(button).toBeDisabled();
   const recall = page.getByRole("checkbox", {
@@ -196,17 +188,6 @@ test("categorized AI preferences persist independently with provider availabilit
   ).toBeVisible();
   await expect(
     page.locator(".ai-preferences-panel").getByRole("checkbox"),
-  ).toHaveCount(2);
-  for (const title of [
-    "Organization",
-    "Related notes and notebooks",
-    "Summaries",
-    "Connected agents",
-    "Speech",
-  ])
-    await page.locator("summary").getByText(title, { exact: true }).click();
-  await expect(
-    page.locator(".ai-preferences-panel").getByRole("checkbox"),
   ).toHaveCount(16);
   const titles = page.getByRole("checkbox", {
     name: "Titles and tags",
@@ -241,10 +222,6 @@ test("categorized AI preferences persist independently with provider availabilit
   await expect(unavailable).toBeEnabled();
   await page.getByRole("button", { name: "Save preferences" }).click();
   await page.reload();
-  await page
-    .locator("summary")
-    .getByText("Organization", { exact: true })
-    .click();
   await expect(titles).toBeChecked();
   await expect(
     page.getByRole("checkbox", { name: "Answers and writing", exact: true }),
@@ -319,9 +296,6 @@ test("preference drafts survive settings tabs, discard restores saved choices, a
   await page.goto(aiSettings);
   const tabs = page.getByRole("navigation", { name: "Settings sections" });
   const aiTab = tabs.getByRole("link", { name: "AI & search", exact: true });
-  const organization = page
-    .locator("summary")
-    .getByText("Organization", { exact: true });
   const titles = page.getByRole("checkbox", {
     name: "Titles and tags",
     exact: true,
@@ -338,17 +312,14 @@ test("preference drafts survive settings tabs, discard restores saved choices, a
     name: "Discard changes",
     exact: true,
   });
-  await organization.click();
   await titles.uncheck();
   await tabs.getByRole("link", { name: "Writing", exact: true }).click();
   await expect(aiTab).toHaveAccessibleDescription("Unsaved preference changes");
   await aiTab.click();
-  await organization.click();
   await expect(titles).not.toBeChecked();
   await page.getByRole("link", { name: "Notes", exact: true }).click();
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await aiTab.click();
-  await organization.click();
   await expect(titles).not.toBeChecked();
   await discard.click();
   await expect(titles).toBeChecked();
@@ -360,10 +331,6 @@ test("preference drafts survive settings tabs, discard restores saved choices, a
   await started.promise;
   await tabs.getByRole("link", { name: "Account", exact: true }).click();
   await aiTab.click();
-  await page
-    .locator("summary")
-    .getByText("Connected agents", { exact: true })
-    .click();
   await expect(discard).toBeDisabled();
   await expect(page.locator(".settings-save-status")).toHaveText("Saving…");
   await capture.uncheck();
@@ -379,7 +346,6 @@ test("preference drafts survive settings tabs, discard restores saved choices, a
     { titlesTagsEnabled: false },
     { captureEnabled: false },
   ]);
-  await organization.click();
   await expect(titles).not.toBeChecked();
   await expect(capture).not.toBeChecked();
 
@@ -402,7 +368,6 @@ test("preference drafts survive settings tabs, discard restores saved choices, a
       }
     ).switchWorkspaceAccount("fixture-user", "replacement-session"),
   );
-  await organization.click();
   await expect(titles).not.toBeChecked();
   await expect(discard).toBeDisabled();
 });
@@ -431,17 +396,9 @@ test("provider availability attributes connections to generation and keeps keywo
   await expect(
     page.getByRole("link", { name: "Manage model providers" }),
   ).toHaveCount(0);
-  await page
-    .locator("summary")
-    .getByText("Organization", { exact: true })
-    .click();
   await expect(
     page.getByRole("checkbox", { name: "Note classification" }),
   ).not.toHaveAccessibleDescription(/Currently unavailable/);
-  await page
-    .locator("summary")
-    .getByText("Related notes and notebooks", { exact: true })
-    .click();
   await expect(
     page.getByRole("checkbox", { name: "Linked notes" }),
   ).toHaveAccessibleDescription(/Currently unavailable/);
@@ -862,7 +819,6 @@ test("saving a summary preference refreshes derived content in another open tab"
   await other.goto(`${base}/app/profile`);
   await expect(other.getByText("Saved personal context")).toBeVisible();
   await page.goto(aiSettings);
-  await page.locator("summary").getByText("Summaries", { exact: true }).click();
   await page
     .getByRole("checkbox", { name: "Personal summary", exact: true })
     .uncheck();

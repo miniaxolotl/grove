@@ -62,10 +62,6 @@
   color: var(--color-muted);
   font-size: 12px;
 }
-.import-files a {
-  font-size: 12px;
-  text-decoration: underline;
-}
 .import-files .import-warning {
   color: #793825;
 }

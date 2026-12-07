@@ -13,6 +13,7 @@ for (const width of [1440, 320]) {
     const topic = "révision & winter garden observations";
     const original = structuredClone([...state.records.values()]);
     await page.goto(`${base}/app`);
+    await expect(page.locator(".memory-open")).toHaveCount(2);
     await page.getByRole("button", { name: "Filters", exact: true }).click();
     const panel = page.getByRole("dialog", { name: "Filter notes" });
     for (const name of [
@@ -27,6 +28,21 @@ for (const width of [1440, 320]) {
         panel.getByRole("combobox", { name, exact: true }),
       ).toBeVisible();
     }
+    const suggestions = panel
+      .locator("summary")
+      .filter({ hasText: "Suggested tags" });
+    await suggestions.click();
+    await panel
+      .getByRole("button", { name: "Filter by tag: testing", exact: true })
+      .press("Enter");
+    await expect(suggestions).toBeFocused();
+    await expect(
+      panel.getByRole("button", { name: "Clear tag filter: testing" }),
+    ).toBeVisible();
+    await suggestions.press("Enter");
+    await expect(
+      panel.getByRole("button", { name: "Filter by tag: frontend" }),
+    ).toBeVisible();
     await panel.getByLabel("Topic tag").fill(topic);
     await panel.getByLabel("Topic tag").press("Enter");
     await expect

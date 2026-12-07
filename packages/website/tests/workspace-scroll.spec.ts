@@ -420,13 +420,13 @@ test("the Graph route only requests the next page on demand", async ({
 }) => {
   await fixture(page, [fieldNote(1), fieldNote(2), fieldNote(3)]);
   await page.goto(`${base}/app/graph`);
-  const graphPaging = page
-    .locator(".library-main > div")
-    .getByRole("button", {
-      name: "Expand graph",
-      exact: true,
-    })
-    .last();
+  const graphPaging = page.locator(".library-main").getByRole("button", {
+    name: "Load more notes",
+    exact: true,
+  });
+  await expect(
+    page.getByRole("button", { name: "Expand graph", exact: true }),
+  ).toHaveCount(1);
   const nodes = page.locator(".react-flow__node");
   await expect(nodes).toHaveCount(2);
   await expect(page.locator(".note-continuation-edge")).toHaveCount(0);

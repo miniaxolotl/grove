@@ -81,12 +81,24 @@ test("writing settings keep language words and opt-outs across tabs", async ({
   await expect(
     page.getByRole("checkbox", { name: "Spelling", exact: true }),
   ).not.toBeChecked();
-  await page.getByText("Personal dictionary", { exact: true }).click();
-  await page
-    .getByRole("textbox", { name: "Add a word to the dictionary" })
-    .fill("Orvetbrand");
-  await page.getByRole("button", { name: "Add word", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Grammar rules" }),
+  ).toBeVisible();
+  const word = page.getByRole("textbox", {
+    name: "Add a word to the dictionary",
+  });
+  await expect(
+    page.getByRole("button", { name: "Add word", exact: true }),
+  ).toBeDisabled();
+  await word.fill("Orvetbrand");
+  await word.press("Enter");
   await expect(page.getByText("Orvetbrand", { exact: true })).toBeVisible();
+  await word.fill("Orvetbrand");
+  await word.press("Enter");
+  await expect(word).toHaveAccessibleDescription(
+    "That word is already in your dictionary.",
+  );
+  await word.fill("");
   const other = await context.newPage();
   await fixture(other);
   await other.route("**/api/grove/admin", (route) =>
@@ -102,6 +114,12 @@ test("writing settings keep language words and opt-outs across tabs", async ({
   await expect(
     page.getByRole("checkbox", { name: "Writing assistance", exact: true }),
   ).not.toBeChecked();
+  const rule = page
+    .getByRole("group", { name: "Grammar rules" })
+    .getByRole("checkbox")
+    .first();
+  await expect(rule).toBeVisible();
+  await expect(rule).toBeDisabled();
   await page.getByLabel("Writing language", { exact: true }).selectOption("de");
   await page.getByLabel("Region", { exact: true }).selectOption("de-CH");
   await expect(other.getByLabel("Region", { exact: true })).toHaveValue(
@@ -136,7 +154,6 @@ test("long dictionary entries leave their actions inside the settings pane", asy
     route.fulfill({ json: { success: true, data: { role: "member" } } }),
   );
   await page.goto(`${base}/app/settings`);
-  await page.getByText("Personal dictionary", { exact: true }).click();
   const word = "Interdisciplinary".repeat(3);
   await page
     .getByRole("textbox", { name: "Add a word to the dictionary" })

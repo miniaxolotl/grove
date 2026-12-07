@@ -330,7 +330,7 @@ these values explicitly for an existing installation.
 ## Account AI preferences
 
 **Settings → AI & search** has sixteen independent account controls and one Save
-action. Ask Grove appears first; expand another group to adjust its controls.
+action. All options are visible in labelled groups, starting with Ask Grove.
 Provider availability is shown beside relevant controls. Local spelling and
 grammar are separate under **Settings → Writing**.
 See [before-and-after settings captures](design/screenshots/ai-settings/README.md).

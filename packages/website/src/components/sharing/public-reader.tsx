@@ -846,22 +846,24 @@ export function PublicReader({
             inert={pending || !!failure}
             onKeyDown={(event) => arrows(event, true)}
           >
-            <SearchField
-              label="Find a heading"
-              placeholder="Find a heading…"
-              value={outlineQuery}
-              onChange={setOutlineQuery}
-              onKeyDown={(event) => {
-                if (
-                  event.key === "Enter" &&
-                  !event.nativeEvent.isComposing &&
-                  visibleHeadings[0]
-                ) {
-                  event.preventDefault();
-                  jump(visibleHeadings[0]);
-                }
-              }}
-            />
+            {headings.length > 1 && (
+              <SearchField
+                label="Find a heading"
+                placeholder="Find a heading…"
+                value={outlineQuery}
+                onChange={setOutlineQuery}
+                onKeyDown={(event) => {
+                  if (
+                    event.key === "Enter" &&
+                    !event.nativeEvent.isComposing &&
+                    visibleHeadings[0]
+                  ) {
+                    event.preventDefault();
+                    jump(visibleHeadings[0]);
+                  }
+                }}
+              />
+            )}
             {headings.some((h) => h.point) && (
               <label className="shared-points">
                 <input

@@ -35,7 +35,7 @@ export function PaletteDialog({
       }
     >
       <div className="palette-body">{children}</div>
-      <div className="palette-footer">{footer}</div>
+      {footer && <div className="palette-footer">{footer}</div>}
     </Dialog>
   );
 }

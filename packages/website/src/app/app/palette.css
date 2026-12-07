@@ -38,8 +38,8 @@
   display: flex;
   align-items: center;
   flex: 0 0 auto;
-  min-height: 64px;
-  padding: 8px 12px 8px 16px;
+  min-height: 56px;
+  padding: 4px 12px 4px 16px;
   gap: 8px;
   border-bottom: 1px solid var(--color-line);
 }
@@ -328,7 +328,11 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  min-height: 60px;
+  padding-block: 0;
+  min-height: var(--icon-control-size);
+}
+.quick-search-caption[data-recent] {
+  min-height: 32px;
 }
 .quick-search-pending {
   display: inline-flex;
@@ -336,6 +340,7 @@
   gap: 6px;
 }
 .quick-search-caption .text-button {
+  min-height: var(--icon-control-size);
   font-size: 12px;
 }
 .quick-search-list[aria-busy="true"] > a {
@@ -346,7 +351,7 @@
   display: flex;
   align-items: flex-start;
   gap: 10px;
-  padding: 10px 8px;
+  padding: 8px;
   border-radius: 7px;
 }
 .quick-search-result:hover {

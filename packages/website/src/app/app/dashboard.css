@@ -1227,20 +1227,6 @@
   color: var(--color-muted);
   border-top: 1px solid var(--color-line);
 }
-.project-search {
-  max-width: 480px;
-}
-.project-toolbar {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 16px;
-}
-.project-toolbar > span {
-  color: var(--color-muted);
-  font-size: 12px;
-  white-space: nowrap;
-}
 .project-list {
   border: 1px solid var(--color-line);
   border-radius: 10px;

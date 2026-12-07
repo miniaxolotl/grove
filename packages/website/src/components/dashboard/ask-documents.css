@@ -12,17 +12,20 @@
 .ask-document-hint summary {
   cursor: pointer;
 }
-.ask-document-actions {
+.ask-documents > .text-button {
+  min-height: 36px;
+}
+.ask-document-recovery {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px 18px;
   align-items: center;
+  gap: 4px 12px;
+  margin-top: 6px;
 }
-.ask-document-actions button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 36px;
+@media (pointer: coarse) {
+  .ask-document-recovery button {
+    min-height: 44px;
+  }
 }
 .ask-document-list {
   display: flex;
