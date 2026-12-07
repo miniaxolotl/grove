@@ -1,6 +1,56 @@
 # Notebook, settings and Ask states
 
-Scroll through all 119 screenshots below, or use the page outline to jump to a feature. Select any image for the full-resolution capture. The state sequences use synthetic records and controlled request outcomes.
+Scroll through all 137 screenshots below, or use the page outline to jump to a feature. Select any image for the full-resolution capture. The state sequences use synthetic records and controlled request outcomes.
+
+## Button and component spacing
+
+### Notebook rail
+
+| Before · 1024 px, touch | After · 1024 px, touch |
+| --- | --- |
+| ![Notebook rail: Before · 1024 px, touch](control-spacing/before-header-1024.webp) | ![Notebook rail: After · 1024 px, touch](control-spacing/after-header-1024.webp) |
+
+### Notebook directory
+
+| Before · 1440 px |
+| --- |
+| ![Notebook directory: Before · 1440 px](control-spacing/before-directory-1440.webp) |
+
+| After · 1440 px |
+| --- |
+| ![Notebook directory: After · 1440 px](control-spacing/after-directory-1440.webp) |
+
+| Before · 320 px | After · 320 px |
+| --- | --- |
+| ![Notebook directory: Before · 320 px](control-spacing/before-directory-320.webp) | ![Notebook directory: After · 320 px](control-spacing/after-directory-320.webp) |
+
+| Loading | Unavailable |
+| --- | --- |
+| ![Notebook directory: Loading](control-spacing/after-directory-loading.webp) | ![Notebook directory: Unavailable](control-spacing/after-directory-error.webp) |
+
+| After retry | Empty archive |
+| --- | --- |
+| ![Notebook directory: After retry](control-spacing/after-directory-retry.webp) | ![Notebook directory: Empty archive](control-spacing/after-directory-empty.webp) |
+
+### Search notes
+
+| Recent notes · 390 px | Searching |
+| --- | --- |
+| ![Search notes: Recent notes · 390 px](control-spacing/after-search-390.webp) | ![Search notes: Searching](control-spacing/after-search-loading.webp) |
+
+| Unavailable | After retry |
+| --- | --- |
+| ![Search notes: Unavailable](control-spacing/after-search-error.webp) | ![Search notes: After retry](control-spacing/after-search-retry.webp) |
+
+### Notebook picker
+
+| Before · 390 px | After · 390 px |
+| --- | --- |
+| ![Notebook picker: Before · 390 px](control-spacing/before-picker-390.webp) | ![Notebook picker: After · 390 px](control-spacing/after-picker-390.webp) |
+
+| No matches | Notebook selected |
+| --- | --- |
+| ![Notebook picker: No matches](control-spacing/after-picker-empty.webp) | ![Notebook picker: Notebook selected](control-spacing/after-picker-selected.webp) |
 
 ## Before and after
 
@@ -358,6 +408,8 @@ The original-download check compares the downloaded bytes with the synthetic pre
 
 7 December 2026. Playwright Chromium rendered the dashboard components with production CSS and the public reader through the website fixture. Most state captures use a 390 px viewport; selected notebook controls use 320 px, saved AI preferences use 1200 px, and the public reader also uses desktop widths. Dialog and panel captures are cropped to the relevant element. The phone comparisons use the same viewport and records before and after the changes. All people, notes, files and service outcomes are fixtures.
 
-Source: `b43b083`, website build `e-CGhX69qXp3wDKdSkhCf`. The before captures use `7f985c3`.
+The button and component spacing captures compare `d040ebe` with `072419f` (website build `Q8t8uVnoBH9qUU0ANlX_V`). The rail is cropped from a 1024 px touch viewport; desktop catalog captures use 1440 px. Search and picker states use synthetic notebooks and notes, with controlled failures and retries.
+
+Earlier state captures: `b43b083`, website build `e-CGhX69qXp3wDKdSkhCf`. The before captures use `7f985c3`.
 
 The desktop and phone overviews come from the [earlier settings, navigation and Ask review](../README.md#settings-navigation-and-ask-controls).
