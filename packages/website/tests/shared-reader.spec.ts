@@ -62,9 +62,21 @@ test("shared reading hierarchy handles long nested headings and notebook navigat
       await expect(page.locator("article h1")).toHaveText(title);
       const outline = page.locator(".shared-outline");
       if (width < 1180) await outline.locator("summary").click();
-      await expect(
-        outline.getByRole("textbox", { name: "Find a heading" }),
-      ).toBeVisible();
+      const search = outline.getByRole("textbox", { name: "Find a heading" });
+      await search.focus();
+      await expect(search).toBeFocused();
+      const ring = await search.evaluate((input) => {
+        const field = input.closest(".app-search")!;
+        const style = getComputedStyle(field);
+        return {
+          style: style.outlineStyle,
+          width: parseFloat(style.outlineWidth),
+          offset: parseFloat(style.outlineOffset),
+        };
+      });
+      expect(ring.style).toBe("solid");
+      expect(ring.width).toBeGreaterThanOrEqual(2);
+      expect(ring.offset + ring.width).toBeLessThanOrEqual(0);
       await page.screenshot({
         path: info.outputPath(`reader-note-${width}.png`),
         fullPage: true,

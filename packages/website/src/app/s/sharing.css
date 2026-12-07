@@ -157,6 +157,9 @@ body:has(.shared-page) {
   font-size: 13px;
   height: 36px;
 }
+.shared-outline .app-search:focus-within {
+  outline-offset: -2px;
+}
 .shared-outline .app-search > svg {
   width: 15px;
   height: 15px;
