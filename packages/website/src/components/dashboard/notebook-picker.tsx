@@ -86,6 +86,10 @@ export function NotebookPicker({
     initial.autofocus = true;
     popup.showModal();
     initial.autofocus = false;
+    if (initial instanceof HTMLInputElement && initial.value) {
+      // Typing on the trigger seeds the filter. Continue after that letter.
+      initial.setSelectionRange(initial.value.length, initial.value.length);
+    }
     window.addEventListener("resize", position);
     window.visualViewport?.addEventListener("resize", position);
     window.visualViewport?.addEventListener("scroll", position);
