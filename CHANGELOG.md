@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.12.4](https://github.com/miniaxolotl/grove/compare/v1.12.3...v1.12.4) (2026-12-06)
+
+
+### Features
+
+* **workspace:** simplify note ordering and notebook placement ([#417](https://github.com/miniaxolotl/grove/issues/417)) ([221d69f](https://github.com/miniaxolotl/grove/commit/221d69fca90709eb3f8e49f1cc7ca0d25fb2dcd0))
+
+
+### Bug Fixes
+
+* **mobile:** keep note comparison, search and Ask usable on phones ([#420](https://github.com/miniaxolotl/grove/issues/420)) ([8eaecef](https://github.com/miniaxolotl/grove/commit/8eaecefbdf5ae97fab90c35e493fa8fd40b26d2c))
+* **workspace:** preserve file scope and linked-note review state ([#419](https://github.com/miniaxolotl/grove/issues/419)) ([28ed39b](https://github.com/miniaxolotl/grove/commit/28ed39b63974cc9fe3deae744112f0b28ec5463b))
+
 ## [1.12.3](https://github.com/miniaxolotl/grove/compare/v1.12.2...v1.12.3) (2026-12-06)
 
 
