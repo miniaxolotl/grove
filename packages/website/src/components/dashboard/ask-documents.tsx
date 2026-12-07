@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { FileText, Paperclip, X } from "lucide-react";
+import { FileText, Paperclip, RefreshCw, X } from "lucide-react";
 import type { DocumentList } from "@lib/shared/conversation-documents";
 import { useWorkspaceCache } from "./workspace-cache";
 import { DashboardApiError, errorMessage } from "@/lib/dashboard-api";
@@ -301,32 +301,35 @@ export function AskDocuments({
           </ul>
         )}
         {(error || query.error) && (
-          <p role="alert" className="app-error">
-            {error || errorMessage(query.error)}{" "}
-            <button
-              className="text-button"
-              type="button"
-              onClick={() =>
-                retry.current ? void upload() : void query.refetch()
-              }
-            >
-              Retry
-            </button>
-            {uploadPending && (
+          <div role="alert" className="app-error">
+            <p>{error || errorMessage(query.error)}</p>
+            <div className="ask-document-recovery">
               <button
+                className="app-button secondary"
                 type="button"
-                className="text-button"
                 disabled={busy}
-                onClick={() => {
-                  retry.current = null;
-                  setUploadPending(false);
-                  setError("");
-                }}
+                onClick={() =>
+                  retry.current ? void upload() : void query.refetch()
+                }
               >
-                Discard unfinished upload
+                <RefreshCw size={14} aria-hidden="true" /> Retry
               </button>
-            )}
-          </p>
+              {uploadPending && (
+                <button
+                  type="button"
+                  className="text-button"
+                  disabled={busy}
+                  onClick={() => {
+                    retry.current = null;
+                    setUploadPending(false);
+                    setError("");
+                  }}
+                >
+                  Discard unfinished upload
+                </button>
+              )}
+            </div>
+          </div>
         )}
         {busy && (
           <p role="status">

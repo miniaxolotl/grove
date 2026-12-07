@@ -408,12 +408,10 @@ function FilesView({ initial }: { initial: FileSearch }) {
         <span className="files-refresh-status" role="status">
           {files.isPaused || storage.isPaused
             ? "Waiting for a connection…"
-            : (files.data || storage.data) && refreshing
+            : files.isRefetching || storage.isRefetching
               ? "Refreshing files…"
-              : (files.error || storage.error) &&
-                  !denied(files.error) &&
-                  !denied(storage.error) &&
-                  (files.data || storage.data)
+              : (files.error && files.data && !denied(files.error)) ||
+                  (storage.error && usage)
                 ? "Couldn’t refresh. Showing the last loaded data."
                 : ""}
         </span>

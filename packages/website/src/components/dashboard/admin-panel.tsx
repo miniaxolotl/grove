@@ -317,7 +317,7 @@ export function AdminPanel() {
           <section className="admin-recent" aria-label="Recent changes">
             <h3>Recent changes</h3>
             {audit.error ? (
-              <div role="alert">
+              <div className="admin-error" role="alert">
                 <p>Couldn’t refresh recent changes.</p>
                 <button
                   className="text-button"

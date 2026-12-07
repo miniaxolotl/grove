@@ -184,6 +184,9 @@ test("inaccessible chat links never appear as a fresh conversation", async ({
     page.getByRole("heading", { name: "This conversation couldn’t open" }),
   ).toBeVisible();
   await expect(
+    page.getByRole("button", { name: "Reload", exact: true }),
+  ).toHaveCount(0);
+  await expect(
     page.getByRole("heading", { name: "What’s on your mind?" }),
   ).toHaveCount(0);
   await page

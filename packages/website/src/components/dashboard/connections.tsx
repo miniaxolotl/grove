@@ -153,7 +153,13 @@ export function Connections({ origin }: { origin: string }) {
           {notice}
         </p>
       )}
-      {error && <LoadError message={error} retry={reload} />}
+      {error && (
+        <LoadError
+          title="Couldn’t load connections"
+          message={error}
+          retry={reload}
+        />
+      )}
       {loading ? (
         <p role="status">Loading connections…</p>
       ) : !items.length && !error ? (

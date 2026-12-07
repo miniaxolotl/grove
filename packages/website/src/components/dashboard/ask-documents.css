@@ -15,6 +15,18 @@
 .ask-documents > .text-button {
   min-height: 36px;
 }
+.ask-document-recovery {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-top: 6px;
+}
+@media (pointer: coarse) {
+  .ask-document-recovery button {
+    min-height: 44px;
+  }
+}
 .ask-document-list {
   display: flex;
   flex-wrap: wrap;

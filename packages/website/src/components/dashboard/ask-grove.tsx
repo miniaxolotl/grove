@@ -23,6 +23,7 @@ import {
   History,
   MessageSquare,
   Plus,
+  RefreshCw,
   Search,
   Sprout,
   Undo2,
@@ -1026,14 +1027,14 @@ export function AskGrove({
               ) : conversationId && !conversation ? (
                 <div className="ask-welcome">
                   <h2>This conversation couldn’t open</h2>
-                  <p>Your link has not opened a new conversation.</p>
+                  {error && <p role="alert">{error}</p>}
                   <Button
                     variant="secondary"
                     onClick={() =>
                       void openChat(conversationId, undefined, true)
                     }
                   >
-                    Retry conversation
+                    <RefreshCw size={14} aria-hidden="true" /> Retry conversation
                   </Button>
                 </div>
               ) : (
@@ -1319,7 +1320,7 @@ export function AskGrove({
                 )}
               </div>
             )}
-            {error && (
+            {error && (!conversationId || conversation) && (
               <p className="app-error ask-action-error" role="alert">
                 {error}
                 {conversationId && !pending && (
