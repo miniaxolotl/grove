@@ -10,7 +10,9 @@ it becomes available. Existing saved conversations remain readable.
 
 ## Controls and workflow
 
-The message box and source scope lead the empty conversation. **Try a question**
+Use **Attach documents** above the message box to add a file, **Sources** to choose
+notes or notebooks, and **Markdown** to format a draft. On narrow screens the
+source and formatting controls use their icons. **Try a question**
 reveals optional examples; choosing one only fills the draft and never sends it.
 See the [reviewed question examples](design/screenshots/ask-tools/README.md#draft-only-question-examples--27-november-2026).
 

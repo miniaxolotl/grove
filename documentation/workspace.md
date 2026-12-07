@@ -308,7 +308,8 @@ does not implicitly create a library note. Drafts remain private session memory.
 screens use the section picker beside the title. Writing checks apply immediately
 on this device. Account preference drafts survive section changes; Save submits changed
 controls and retains newer typing, and Discard restores saved values. Availability is
-separate from preferences and provider health. See
+separate from preferences and provider health. [See the reviewed settings, filters,
+graph and composer](design/screenshots/workspace-refinement/README.md#settings-navigation-and-ask-controls). See
 [models](models.md), [billing](billing.md) and [files/storage](files-storage.md).
 Original images/audio, [manual transcripts](recordings.md) and editing remain usable
 without inference; [speech](speech.md) requires separate explicit actions.

@@ -1,5 +1,20 @@
 # Workspace refinement
 
+## Settings, navigation and Ask controls
+
+Chromium captures of the affected controls at 1440×900 and 390×900, cropped to
+the component. Source `5061f54`, production CSS build `lwbN-QM-rPHLDkOdrFjl6`,
+synthetic workspace responses and a fixture-backed public reader. No private
+notebooks, live accounts or provider calls were used.
+
+| Files and locations                                                  | AI preferences                                                                    | Writing checks                                                           | Single-section outline                                               |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| ![Expanded upload with Preview and location refresh](files-1440.png) | ![Search availability and selected choices in each preference group](ai-1440.png) | ![Language and region above local and enhanced checks](writing-1440.png) | ![One section link without a heading search field](outline-1440.png) |
+
+| Graph on a phone                                                          | Connection list                                                        | Topic filter on a phone                                             | Ask on a phone                                                                  |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| ![Overview with a named note and a partial-results notice](graph-390.png) | ![Three connection explanations below the graph](connections-1440.png) | ![Suggested tags inside the filters panel above Done](tags-390.png) | ![Attachment and source controls beside a draft with Send visible](ask-390.png) |
+
 ## Settings at phone width
 
 Chromium dashboard fixture with production CSS at `f64a9cc`. The
