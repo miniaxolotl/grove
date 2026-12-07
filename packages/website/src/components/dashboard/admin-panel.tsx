@@ -1,7 +1,7 @@
 "use client";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { Search, RotateCw, X, ShieldCheck } from "lucide-react";
+import { Search, RotateCw, X, ShieldCheck, Settings2 } from "lucide-react";
 import type {
   AdminAudit,
   AdminPage,
@@ -14,6 +14,7 @@ import { AccountInspector, adminDenied } from "./admin-account-inspector";
 import { accessName, AdminHistory } from "./admin-history";
 import "./admin-panel.css";
 import { deferredFeature } from "./deferred-feature";
+import { IconButton } from "./ui/button";
 
 const UsageReports = deferredFeature(
   async () => ({
@@ -25,6 +26,7 @@ const UsageReports = deferredFeature(
 export function AdminPanel() {
   const cache = useWorkspaceCache();
   const [input, setInput] = useState("");
+  const searchField = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<AdminUser | null>(null);
   const [detailDenied, setDetailDenied] = useState(false);
@@ -88,6 +90,7 @@ export function AdminPanel() {
   const clearSearch = () => {
     setInput("");
     setSearch("");
+    searchField.current?.focus();
   };
   const lostAccess =
     detailDenied ||
@@ -148,19 +151,14 @@ export function AdminPanel() {
       ) : (
         <>
           <header className="admin-heading">
-            <div>
-              <h2 className="settings-section-heading">People & access</h2>
-              <p className="admin-caption">Manage Grove accounts and access.</p>
-            </div>
-            <button
-              className="app-button secondary admin-refresh"
-              aria-label="Refresh accounts"
+            <h2 className="settings-section-heading">Account directory</h2>
+            <IconButton
+              label="Refresh accounts"
               disabled={loading}
               onClick={refresh}
             >
               <RotateCw size={16} aria-hidden="true" />
-              Refresh
-            </button>
+            </IconButton>
           </header>
           {status.error ? (
             <div className="admin-error" role="alert">
@@ -184,32 +182,26 @@ export function AdminPanel() {
             }}
           >
             <label htmlFor="admin-search">Find a person</label>
-            <div>
-              <div className="admin-search-field">
-                <Search size={16} aria-hidden="true" />
-                <input
-                  id="admin-search"
-                  type="search"
-                  autoComplete="off"
-                  placeholder="Exact email or user ID"
-                  maxLength={254}
-                  value={input}
-                  onChange={(event) => setInput(event.target.value)}
-                />
-              </div>
-              <button className="app-button secondary" type="submit">
-                Search
-              </button>
-              {search ? (
-                <button
-                  className="app-icon"
-                  type="button"
-                  aria-label="Clear search"
-                  onClick={clearSearch}
-                >
+            <div className="admin-search-field">
+              <input
+                ref={searchField}
+                id="admin-search"
+                name="query"
+                type="search"
+                autoComplete="off"
+                placeholder="Exact email or user ID"
+                maxLength={254}
+                value={input}
+                onChange={(event) => setInput(event.target.value)}
+              />
+              {input || search ? (
+                <IconButton label="Clear search" onClick={clearSearch}>
                   <X size={16} aria-hidden="true" />
-                </button>
+                </IconButton>
               ) : null}
+              <IconButton label="Search" type="submit">
+                <Search size={16} aria-hidden="true" />
+              </IconButton>
             </div>
           </form>
           <div className="admin-list-summary">
@@ -218,19 +210,14 @@ export function AdminPanel() {
                 ? rows
                   ? "Refreshing accounts…"
                   : "Loading accounts…"
-                : search
-                  ? `${rows?.length ?? 0} search ${rows?.length === 1 ? "result" : "results"}`
-                  : `${total ?? "…"} accounts`}
+                : !rows
+                  ? null
+                  : search
+                    ? `${rows.length} search ${rows.length === 1 ? "result" : "results"}`
+                    : total !== undefined && rows.length < total
+                      ? `Showing ${rows.length} of ${total} accounts`
+                      : `${rows.length} ${rows.length === 1 ? "account" : "accounts"}`}
             </p>
-            {search ? (
-              <button className="text-button" onClick={clearSearch}>
-                Show all people
-              </button>
-            ) : rows?.length ? (
-              <span>
-                Showing {rows.length} of {total}
-              </span>
-            ) : null}
           </div>
           {accountError && (search || !browse.isFetchNextPageError) ? (
             <div role="alert" className="admin-error">
@@ -284,14 +271,14 @@ export function AdminPanel() {
                     >
                       {account.status === "active" ? "Active" : "Unavailable"}
                     </span>
-                    <button
-                      className="app-button secondary admin-manage"
+                    <IconButton
                       data-focus-key={`admin-${account.accountId}`}
-                      aria-label={`Manage ${account.email || account.subject}`}
+                      label={`Manage ${account.email || account.subject}`}
+                      aria-haspopup="dialog"
                       onClick={() => setSelected(account)}
                     >
-                      Manage
-                    </button>
+                      <Settings2 size={16} aria-hidden="true" />
+                    </IconButton>
                   </li>
                 ))}
               </ul>
@@ -327,10 +314,8 @@ export function AdminPanel() {
                   : "Load more people"}
             </button>
           ) : null}
-          <details className="admin-history">
-            <summary>
-              Recent changes <span className="admin-caption">Latest 50</span>
-            </summary>
+          <section className="admin-recent" aria-label="Recent changes">
+            <h3>Recent changes</h3>
             {audit.error ? (
               <div role="alert">
                 <p>Couldn’t refresh recent changes.</p>
@@ -345,9 +330,21 @@ export function AdminPanel() {
             {audit.isPending ? (
               <p role="status">Loading recent changes…</p>
             ) : (
-              <AdminHistory entries={audit.data ?? []} />
+              audit.data && (
+                <>
+                  <AdminHistory entries={audit.data.slice(0, 3)} />
+                  {audit.data.length > 3 && (
+                    <details className="admin-history">
+                      <summary>
+                        Earlier changes ({audit.data.length - 3})
+                      </summary>
+                      <AdminHistory entries={audit.data.slice(3)} />
+                    </details>
+                  )}
+                </>
+              )
             )}
-          </details>
+          </section>
         </>
       )}
       {selected ? (

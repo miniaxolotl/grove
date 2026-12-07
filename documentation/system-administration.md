@@ -13,7 +13,7 @@ or Clerk user ID. Identity-provider matches without an existing Grove account ar
 not created or granted anything. Names and primary emails are read from Clerk
 only after authorization; they are not copied into the administration tables.
 
-Manage opens one account inspector with **Usage**, **Account**, and **Access**
+The **Manage** icon beside a person opens their account inspector with **Usage**, **Account**, and **Access**
 sections. Existing system roles remain `user` and `system_admin`; there is no
 custom permission builder or support-ticket system.
 
@@ -22,7 +22,8 @@ The directory separates access grants, system roles and account availability.
 **Unavailable** does not identify the cause: open Account to check administrative
 suspension, and check the sign-in provider for independent restrictions. A search
 miss offers a return to all people; background refresh and pagination failures keep
-previously loaded rows available with a retry action.
+previously loaded rows available with a retry action. **Recent changes** shows
+the three newest entries. Expand **Earlier changes** to read the rest of the latest fifty.
 
 ### Reviewing and saving changes
 
