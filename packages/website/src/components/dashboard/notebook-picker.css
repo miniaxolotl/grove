@@ -8,7 +8,6 @@
 .notebook-picker[open] {
   display: flex;
   flex-direction: column;
-  gap: 4px;
 }
 .notebook-picker::backdrop {
   background: transparent;
@@ -16,9 +15,10 @@
 .notebook-picker-heading {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   flex: none;
-  margin: 4px;
+  padding: 4px 4px 8px;
+  border-bottom: 1px solid var(--color-line);
 }
 .notebook-picker-heading .app-search {
   flex: 1;
@@ -32,6 +32,7 @@
 }
 .notebook-picker .app-select-viewport {
   overflow-y: auto;
+  padding-top: 4px;
 }
 .notebook-picker .app-select-option {
   width: 100%;

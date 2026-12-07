@@ -64,9 +64,12 @@ export function NotebookPicker({
       const above = rect.top - viewport.top - 18;
       const below = viewport.top + viewport.height - rect.bottom - 18;
       const flip = below < 300 && above > below;
+      const rightLimit = viewport.left + viewport.width - 12;
+      const left =
+        rect.left + width <= rightLimit ? rect.left : rect.right - width;
       popup.style.width = `${width}px`;
       popup.style.maxHeight = `${Math.min(340, Math.max(0, flip ? above : below))}px`;
-      popup.style.left = `${Math.max(viewport.left + 12, Math.min(rect.left, viewport.left + viewport.width - width - 12))}px`;
+      popup.style.left = `${Math.max(viewport.left + 12, Math.min(left, rightLimit - width))}px`;
       popup.style.top = flip ? "auto" : `${rect.bottom + 6}px`;
       popup.style.bottom = flip
         ? `${window.innerHeight - rect.top + 6}px`
@@ -207,6 +210,12 @@ export function NotebookPicker({
         {open && (
           <>
             <div className="notebook-picker-heading">
+              <IconButton
+                label={`Back to ${title}`}
+                onClick={() => setQuery(null)}
+              >
+                <ArrowLeft size={18} aria-hidden="true" />
+              </IconButton>
               <SearchField
                 label="Filter notebooks"
                 placeholder="Filter notebooks…"
@@ -217,12 +226,6 @@ export function NotebookPicker({
                 spellCheck={false}
                 aria-controls={`${uid}-choices`}
               />
-              <IconButton
-                label={`Back to ${title}`}
-                onClick={() => setQuery(null)}
-              >
-                <ArrowLeft size={18} aria-hidden="true" />
-              </IconButton>
             </div>
             <div
               id={`${uid}-choices`}

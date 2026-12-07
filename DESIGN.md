@@ -243,6 +243,12 @@ compact notebook navigation. Preserve reading/editor space rather than squeezing
 the desktop rail onto a phone. The extension has a persistent frame around its
 scrolling view, not a miniature marketing page.
 
+In the notebook directory, keep the title actions, search and sort controls,
+and row menus within the same left-aligned column (56rem maximum). On phones,
+give search its own row above the count and sort control. In the rail, keep
+the notebook name and count together; the Organize and Create buttons wrap
+as a pair if the rail is too narrow.
+
 Reserve feedback space and stable controls. Public sample states share intrinsic
 grid tracks so switching notes or answers does not move the surrounding page.
 Inactive examples must also be inert and hidden from assistive technology.
