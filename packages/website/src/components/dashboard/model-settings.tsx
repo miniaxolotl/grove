@@ -495,7 +495,7 @@ export function ModelSettings() {
         />
       )}
       {settings?.editable && usage && (
-        <section className="app-panel mt-6 max-w-3xl">
+        <section className="app-panel mt-6">
           <h2 className="font-editorial text-2xl">Usage today</h2>
           <p className="mt-3 text-sm text-muted">
             {usage.today.reduce((n, row) => n + row.requests, 0)} /{" "}

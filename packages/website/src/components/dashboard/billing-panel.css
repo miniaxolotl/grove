@@ -2,7 +2,6 @@
   display: grid;
   gap: 24px;
   width: 100%;
-  max-width: 760px;
   padding-block: 4px;
   font-size: 13px;
   line-height: 1.5;

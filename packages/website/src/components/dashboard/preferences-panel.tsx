@@ -29,10 +29,36 @@ export function AiPreferencesPanel() {
     <div className="settings-content settings-ai">
       <div>
         <h2 className="settings-section-heading">AI &amp; search</h2>
-        <p className="settings-section-description">
-          Choose how Grove uses AI for your account.
-        </p>
       </div>
+      <section
+        className="settings-search-status"
+        aria-labelledby="settings-search-heading"
+      >
+        <h3 id="settings-search-heading">Note search</h3>
+        <p className="text-sm text-muted">
+          {models.error
+            ? "Search settings couldn’t load."
+            : models.data?.config
+              ? models.data.config.embedding.provider === "disabled"
+                ? "Keyword search"
+                : "Meaning search enabled"
+              : "Loading search settings…"}
+        </p>
+        {models.error && (
+          <button
+            type="button"
+            className="text-button"
+            onClick={() => void models.refetch()}
+          >
+            Retry search availability
+          </button>
+        )}
+        {models.data?.editable && (
+          <Link className="text-button" href="/app/settings/models/providers">
+            Manage model providers
+          </Link>
+        )}
+      </section>
       <section
         className="ai-preferences-panel"
         aria-label="Account AI preferences"
@@ -86,35 +112,6 @@ export function AiPreferencesPanel() {
               Retry
             </button>
           </p>
-        )}
-      </section>
-      <section
-        className="settings-search-status"
-        aria-labelledby="settings-search-heading"
-      >
-        <h3 id="settings-search-heading">Note search</h3>
-        <p className="text-sm text-muted">
-          {models.error
-            ? "Search settings couldn’t load."
-            : models.data?.config
-              ? models.data.config.embedding.provider === "disabled"
-                ? "Keyword search"
-                : "Meaning search enabled"
-              : "Loading search settings…"}
-        </p>
-        {models.error && (
-          <button
-            type="button"
-            className="text-button"
-            onClick={() => void models.refetch()}
-          >
-            Retry search availability
-          </button>
-        )}
-        {models.data?.editable && (
-          <Link className="text-button" href="/app/settings/models/providers">
-            Manage model providers
-          </Link>
         )}
       </section>
     </div>

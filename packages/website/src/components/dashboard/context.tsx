@@ -10,6 +10,7 @@ import {
   Network,
   Download,
   Upload,
+  MessagesSquare,
 } from "lucide-react";
 import type { Memory } from "@lib/shared/contracts";
 import { deferredFeature } from "./deferred-feature";
@@ -117,6 +118,7 @@ export function MemoryContext({
         <NotebookBreadcrumbs projects={projects} id={projectId} current />
       )}
       <PageHeading
+        className={projectId ? "notebook-heading" : undefined}
         title={project?.name ?? (projectId ? "Opening notebook…" : "About you")}
         description={project ? undefined : "Your saved notes and preferences."}
         actions={
@@ -127,14 +129,13 @@ export function MemoryContext({
                   <Button
                     variant="secondary"
                     aria-label="Ask about these notes"
+                    title="Ask about these notes"
                     onClick={() => setView("ask")}
                   >
+                    <MessagesSquare size={16} aria-hidden="true" />
                     Ask
                   </Button>
-                  <ActionMenu
-                    label="Notebook options"
-                    visibleLabel="Notebook options"
-                  >
+                  <ActionMenu label="Notebook options">
                     <Link
                       href={`/app/notes/new?from=journal&notebook=${project.id}`}
                     >

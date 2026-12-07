@@ -95,7 +95,8 @@ space and remain visible on touch or keyboard focus. Notebook indexes group fold
 and notes separately with aligned title/date rows, and **Find a note** beside the
 notebook title. Folder and note rows use the same quiet hover/focus treatment.
 
-**On this page** finds headings and optionally list points. Section links preserve
+**On this page** links directly to a lone outline entry. Longer outlines include
+heading search and, where available, an option to include list points. Section links preserve
 existing heading fragments; copy a heading link from its link icon or the outline.
 A missing section keeps the note readable and offers the outline. The footer opens
 the next sibling in the public list's order, not the owner's custom arrangement.

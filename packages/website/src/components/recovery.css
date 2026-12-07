@@ -113,7 +113,7 @@
 }
 .recovery-header,
 .recovery-footer {
-  width: min(100%, 1120px);
+  width: 100%;
   margin-inline: auto;
 }
 .recovery-header {

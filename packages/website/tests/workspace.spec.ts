@@ -848,7 +848,7 @@ for (const width of [1440, 390, 320]) {
       const header = page.locator(".library-selection-header");
       const headerBefore = await header.boundingBox();
       const all = page.getByRole("checkbox", {
-        name: "Select these notes",
+        name: "Select 2 notes",
         exact: true,
       });
       await rows.first().getByRole("checkbox").check();
@@ -2924,12 +2924,51 @@ test("browsing arrows and delete are scoped to notes and deletion still requires
   await expect(search).toHaveValue("aunch");
   await expect(confirmation).toHaveCount(0);
   await search.fill("");
+  const release = Promise.withResolvers<void>();
+  await page.route("**/api/grove/memories/delete", async (route) => {
+    await release.promise;
+    await route.fallback();
+  });
   await rows.first().focus();
   await page.keyboard.press("Delete");
   await confirmation.getByRole("button", { name: "Delete this note" }).click();
+  await expect(rows).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "No notes yet" }),
+  ).toBeHidden();
+  release.resolve();
   await expect(
     page.getByRole("heading", { name: "No notes yet" }),
   ).toBeFocused();
+});
+
+test("a rejected last-note deletion restores the note without taking focus from search", async ({
+  page,
+}) => {
+  await fixture(page, [note]);
+  const release = Promise.withResolvers<void>();
+  await page.route("**/api/grove/memories/delete", async (route) => {
+    await release.promise;
+    await route.fulfill({
+      json: {
+        success: true,
+        data: { results: [{ id: note.id, outcome: "conflict" }] },
+      },
+    });
+  });
+  await page.goto(`${base}/app`);
+  const row = page.locator(".memory-open");
+  await row.press("Delete");
+  await page.getByRole("button", { name: "Delete this note" }).click();
+  await expect(row).toHaveCount(0);
+  const search = page.getByRole("textbox", {
+    name: "Search notes",
+    exact: true,
+  });
+  await search.focus();
+  release.resolve();
+  await expect(row).toContainText("Review preferences");
+  await expect(search).toBeFocused();
 });
 
 test("connection evidence compares current notes, preserves the editor, and supports dismissal and Undo", async ({
@@ -5832,6 +5871,58 @@ test("the Notes and Graph opening shells reserve the view controls without expos
   }
 });
 
+test("a sparse set of connections keeps a named note at overview zoom", async ({
+  page,
+}) => {
+  const others = Array.from({ length: 12 }, (_, index) => ({
+    ...note,
+    id: crypto.randomUUID(),
+    enrichment: {
+      ...note.enrichment!,
+      title: `Field observation ${index + 1}`,
+    },
+  }));
+  const state = await fixture(page, [
+    {
+      ...note,
+      projectId: project.id,
+      enrichment: {
+        ...note.enrichment!,
+        relationships: [
+          {
+            id: handoff.id,
+            version: handoff.version,
+            relationship: "complementary",
+          },
+          { id: others[0].id, version: 1, relationship: "complementary" },
+        ],
+      },
+    },
+    handoff,
+    ...others.map((item) => ({ ...item, projectId: project.id })),
+  ]);
+  await page.route("**/api/grove/memories/search", (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          items: [...state.records.values()],
+          nextCursor: null,
+          searchMode: "hybrid",
+        },
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${base}/app/graph`);
+  await expect(page.locator(".react-flow__edge")).toHaveCount(2);
+  const titled = page.locator(".graph-memory-node.has-title");
+  await expect(titled).toHaveCount(1);
+  await expect(titled).toContainText("Review preferences");
+  await page.getByRole("button", { name: "Show note titles" }).click();
+  await expect(titled).toHaveCount(0);
+});
+
 test("the graph shows current scoped connections, supports zoom and keyboard reading, and stays usable on mobile", async ({
   page,
 }, info) => {
@@ -7456,7 +7547,7 @@ test("multi-select drag moves preserve handoff references and provenance, and un
   const state = await fixture(page, [note, { ...handoff, projectId: null }]);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${base}/app`);
-  await page.getByLabel("Select these notes").check();
+  await page.getByLabel("Select 2 notes").check();
   const source = (await page
     .locator(".memory-row .drag-handle")
     .first()
@@ -7815,8 +7906,13 @@ test("partial bulk failures are identifiable and undo never overwrites a concurr
   page,
 }) => {
   const state = await fixture(page);
+  const release = Promise.withResolvers<void>();
+  await page.route("**/memories/*/archive", async (route) => {
+    await release.promise;
+    await route.fallback();
+  });
   await page.goto(`${base}/app`);
-  await page.getByLabel("Select these notes").check();
+  await page.getByLabel("Select 2 notes").check();
   state.records.set(handoff.id, {
     ...handoff,
     version: 2,
@@ -7826,6 +7922,9 @@ test("partial bulk failures are identifiable and undo never overwrites a concurr
     .getByRole("group", { name: "Selected notes" })
     .getByRole("button", { name: "Archive", exact: true })
     .click();
+  await expect(page.getByText("Updating notes…", { exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No notes yet" })).toBeHidden();
+  release.resolve();
   await expect(page.locator(".workspace-notice")).toContainText(
     "1 archived; 1 could not be archived",
   );
@@ -8890,7 +8989,7 @@ test("bulk delete removes selected notes at once with one confirmation", async (
   const state = await fixture(page);
   await page.goto(`${base}/app`);
   await expect(page.locator(".memory-open")).toHaveCount(2);
-  await page.getByLabel("Select these notes").check();
+  await page.getByLabel("Select 2 notes").check();
   await page
     .getByRole("group", { name: "Selected notes" })
     .getByRole("button", { name: "Delete", exact: true })

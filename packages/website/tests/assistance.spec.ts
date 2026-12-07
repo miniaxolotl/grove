@@ -89,7 +89,9 @@ test("action preview is lazy, source-linked, editable and keeps its save identit
   });
   await page.goto(`${base}/app`);
   expect(requests).toHaveLength(0);
-  await page.getByRole("checkbox", { name: "Select these notes" }).check();
+  await page
+    .getByRole("checkbox", { name: "Select 1 note", exact: true })
+    .check();
   await page
     .getByRole("button", { name: "Extract action list", exact: true })
     .click();
@@ -334,7 +336,9 @@ test("filing suggestion is requested from the existing move chooser and can abst
     });
   });
   await page.goto(`${base}/app`);
-  await page.getByRole("checkbox", { name: "Select these notes" }).check();
+  await page
+    .getByRole("checkbox", { name: "Select 1 note", exact: true })
+    .check();
   await page.getByRole("button", { name: "Move", exact: true }).first().click();
   expect(calls).toBe(0);
   await page.getByRole("button", { name: "Suggest a notebook" }).click();
@@ -406,7 +410,9 @@ test("assistance expiry removes visible evidence even when the refresh is offlin
     });
   });
   await page.goto(`${base}/app`);
-  await page.getByRole("checkbox", { name: "Select these notes" }).check();
+  await page
+    .getByRole("checkbox", { name: "Select 1 note", exact: true })
+    .check();
   await page
     .getByRole("button", { name: "Extract action list", exact: true })
     .click();

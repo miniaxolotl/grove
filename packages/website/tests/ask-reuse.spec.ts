@@ -538,7 +538,16 @@ test("empty source selection explains blocked Send and keeps explicit source rec
   await page.goto(`${base}/app/ask`);
   const input = page.getByRole("textbox", { name: "Ask about your notes" });
   await input.fill("Keep this source-scoped question");
-  await page.getByRole("button", { name: "Sources", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Add to question" })
+    .press("ArrowDown");
+  await expect(
+    page.getByRole("button", { name: "Attach documents" }),
+  ).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await page
+    .getByRole("button", { name: "Choose notes or notebooks" })
+    .press("Enter");
   await page
     .getByRole("dialog")
     .getByRole("button", { name: /^Review preferences Unfiled/ })

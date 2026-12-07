@@ -1,5 +1,28 @@
 # Workspace refinement
 
+[Notebook, settings and Ask state gallery](2026-12-07/README.md): before/after comparisons and individual captures of loading, success, failure and recovery.
+
+## Settings, navigation and Ask controls
+
+Chromium captures with synthetic workspace data and a fixture-backed public reader.
+The Writing capture uses production CSS build `oTOl3ASkU0ABYoNeBW3Nf`.
+The AI settings and [focused heading search at 320px](heading-search-320.png)
+use source `7a1e5b5`, production CSS build `e2Kdu-6cjAO24LrDmh7VY`.
+Files and Ask use `91f2ed5`, production CSS build `VFQyKGIVl0TuAw3nAtJEd`.
+The remaining desktop (1440×900) and phone (390×900) captures use `5061f54`.
+
+| Files and locations                                                  | AI preferences                                                                              | Writing checks                                                                             | Single-section outline                                               |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------- |
+| ![Expanded upload with Preview and location refresh](files-1440.png) | ![Ask, organization and related-note settings with individual choices visible](ai-1440.png) | ![Local and enhanced checks above the grammar rules and dictionary form](writing-1440.png) | ![One section link without a heading search field](outline-1440.png) |
+
+| Graph on a phone                                                          | Connection list                                                        | Topic filter on a phone                                             | Ask on a phone                                                                  |
+| ------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| ![Overview with a named note and a partial-results notice](graph-390.png) | ![Three connection explanations below the graph](connections-1440.png) | ![Suggested tags inside the filters panel above Done](tags-390.png) | ![Add to question menu beside an editable draft](ask-390.png) |
+
+| New chat | Answer effort |
+| --- | --- |
+| ![Desktop composer with three visible starter questions](ask-start-1440.png) | ![Quick, Balanced and Thorough choices on a phone](ask-effort-390.png) |
+
 ## Settings at phone width
 
 Chromium dashboard fixture with production CSS at `f64a9cc`. The

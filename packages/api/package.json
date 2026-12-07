@@ -1,6 +1,6 @@
 {
   "name": "@miniaxolotl/grove-server",
-  "version": "1.12.4",
+  "version": "1.12.5",
   "type": "module",
   "description": "Grove private PostgreSQL memory API and worker",
   "repository": {

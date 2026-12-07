@@ -226,7 +226,13 @@ function SectionQuote({
 // Stable renderer identities preserve the focused task control during autosave.
 const components: Components = {
   p: function Paragraph({ node, children }) {
-    const { sections, quoted } = useContext(MarkdownContext);
+    const { sections, quoted, shared, media } = useContext(MarkdownContext);
+    const onlyChild = node?.children.length === 1 && node.children[0];
+    if (shared && media && onlyChild && onlyChild.type === "element") {
+      const url = onlyChild.properties.src ?? onlyChild.properties.href;
+      if (typeof url === "string" && mediaReferenceId(url))
+        return <figure>{children}</figure>;
+    }
     const section = sections?.get(node?.position?.start.offset ?? -1);
     return section ? (
       <SectionQuote
