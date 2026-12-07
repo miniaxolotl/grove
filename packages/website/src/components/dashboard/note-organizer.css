@@ -1,11 +1,12 @@
 .note-order-scope {
+  overflow-wrap: anywhere;
   margin-bottom: 12px;
   font-size: 13px;
   line-height: 1.5;
   color: var(--color-muted);
 }
 .note-order-feedback {
-  min-height: 80px;
+  min-height: 36px;
   display: flex;
   align-items: start;
   flex-wrap: wrap;
@@ -25,6 +26,7 @@
   overscroll-behavior: contain;
 }
 .note-order-list > li {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -32,6 +34,33 @@
   min-height: 52px;
   padding: 6px 0;
   border-bottom: 1px solid var(--color-line);
+}
+.order-target {
+  position: absolute;
+  inset-inline: 0;
+  height: 50%;
+  pointer-events: none;
+}
+.order-target.before {
+  top: 0;
+}
+.order-target.after {
+  bottom: 0;
+}
+.order-target.before[data-over] {
+  border-top: 2px solid var(--color-leaf);
+}
+.order-target.after[data-over] {
+  border-bottom: 2px solid var(--color-leaf);
+}
+.note-order-list li[data-dragging] {
+  background: var(--color-sage);
+}
+.note-order-list li[data-dragging] .app-icon {
+  cursor: grabbing;
+}
+.note-order-actions > button {
+  cursor: grab;
 }
 .note-order-list > li > span {
   min-width: 0;
@@ -47,6 +76,9 @@
 .note-order-actions .app-icon {
   min-width: 36px;
   min-height: 36px;
+}
+.note-order-actions .app-icon:focus-visible {
+  outline-offset: -2px;
 }
 @media (pointer: coarse) {
   .note-order-actions .app-icon {

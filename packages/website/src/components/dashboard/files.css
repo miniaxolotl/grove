@@ -219,6 +219,9 @@
 .files-filter-grid[hidden] {
   display: none;
 }
+.files-filter-grid:not(:has(.files-notebook-filter)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .files-filter-grid > label,
 .files-notebook-filter {
   display: grid;

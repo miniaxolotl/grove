@@ -260,6 +260,86 @@ test("reader states fit desktop, tablet and narrow phone widths", async ({
   }
 });
 
+test("landscape notebook navigation reveals the note and Back restores contents", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.goto(`${root}/notes/${one}`);
+  const contents = page.locator(".shared-navigation");
+  await contents.locator("summary").click();
+  await contents.getByRole("link", { name: "More notes" }).click();
+  await contents.getByRole("link", { name: "Another shared note" }).click();
+  await expect(page.locator("article h1")).toHaveText("Another shared note");
+  await expect(contents).not.toHaveAttribute("open", "");
+  await expect(page.locator("article h1")).toBeInViewport();
+  await page.goBack();
+  await expect(page.locator("article h1")).toHaveText("A shared idea");
+  await expect(contents).toHaveAttribute("open", "");
+});
+
+test("shared search keeps the field in place as touch results arrive", async ({
+  browser,
+  baseURL,
+}, info) => {
+  const context = await browser.newContext({
+    baseURL,
+    isMobile: true,
+    hasTouch: true,
+    viewport: { width: 320, height: 568 },
+  });
+  try {
+    const page = await context.newPage();
+    await page.goto(`${root}/notes/${one}`);
+    await page.getByRole("button", { name: "Find a note" }).tap();
+    const dialog = page.getByRole("dialog", { name: "Find a note" });
+    const field = dialog.getByRole("combobox");
+    await expect(field).toBeFocused();
+    expect((await dialog.boundingBox())!.height).toBeLessThan(120);
+    const top = (await field.boundingBox())!.y;
+    await field.fill("Another");
+    const result = dialog.getByRole("option", { name: /Another shared note/ });
+    await expect(result).toBeInViewport({ ratio: 1 });
+    expect((await field.boundingBox())!.y).toBeCloseTo(top, 0);
+    await page.route("**/read", async (route) => {
+      if (route.request().postDataJSON().kind !== "search")
+        return route.continue();
+      await route.fulfill({
+        json: {
+          folder: null,
+          previous: null,
+          next: null,
+          nextCursor: null,
+          results: Array.from({ length: 20 }, (_, index) => ({
+            id:
+              index === 19
+                ? two
+                : `00000000-0000-4000-a000-${String(index + 100).padStart(12, "0")}`,
+            title:
+              index === 19
+                ? "Another shared note"
+                : `Reading note ${index + 1}`,
+            updatedAt: "2026-10-21T12:00:00.000Z",
+            notebookName: "Reading list",
+          })),
+        },
+      });
+    });
+    await field.fill("note");
+    await expect(dialog.getByRole("option")).toHaveCount(20);
+    for (let index = 1; index < 20; index++) await field.press("ArrowDown");
+    await expect(result).toHaveAttribute("aria-selected", "true");
+    await expect(result).toBeInViewport({ ratio: 1 });
+    await expect(field).toBeFocused();
+    await page.screenshot({
+      path: info.outputPath("reader-active-result-phone.png"),
+    });
+    await result.tap();
+    await expect(page.locator("article h1")).toHaveText("Another shared note");
+  } finally {
+    await context.close();
+  }
+});
+
 test("slow navigation keeps the shell stable and an obsolete response cannot replace the selection", async ({
   page,
 }) => {
