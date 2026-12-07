@@ -734,9 +734,11 @@ body:has(.shared-page) {
   background: var(--color-leaf);
 }
 .shared-reader .memory-markdown {
-  max-width: 70ch;
   font-size: 17px;
   line-height: 1.7;
+}
+.shared-reader .memory-markdown > :is(p, ul, ol, blockquote) {
+  max-width: 70ch;
 }
 .shared-reader .memory-markdown > * + * {
   margin-top: 16px;
