@@ -5835,11 +5835,15 @@ test("the Notes and Graph opening shells reserve the view controls without expos
 test("a sparse set of connections keeps a named note at overview zoom", async ({
   page,
 }) => {
-  const others = Array.from({ length: 12 }, () => ({
+  const others = Array.from({ length: 12 }, (_, index) => ({
     ...note,
     id: crypto.randomUUID(),
+    enrichment: {
+      ...note.enrichment!,
+      title: `Field observation ${index + 1}`,
+    },
   }));
-  await fixture(page, [
+  const state = await fixture(page, [
     {
       ...note,
       projectId: project.id,
@@ -5858,6 +5862,18 @@ test("a sparse set of connections keeps a named note at overview zoom", async ({
     handoff,
     ...others.map((item) => ({ ...item, projectId: project.id })),
   ]);
+  await page.route("**/api/grove/memories/search", (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        data: {
+          items: [...state.records.values()],
+          nextCursor: null,
+          searchMode: "hybrid",
+        },
+      },
+    }),
+  );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${base}/app/graph`);
   await expect(page.locator(".react-flow__edge")).toHaveCount(2);
