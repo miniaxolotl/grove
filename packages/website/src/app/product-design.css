@@ -28,9 +28,6 @@
   --product-ink: var(--brand-ink);
   color: var(--product-ink);
 }
-.product-redesign .page-container {
-  max-width: 1280px;
-}
 .product-redesign .product-hero {
   display: grid;
   grid-template-columns: minmax(0, 0.94fr) minmax(0, 1.06fr);
@@ -449,7 +446,7 @@
 .product-redesign .pricing-intro {
   background: transparent;
   max-width: none;
-  padding-inline: max(calc((100vw - 1184px) / 2), 20px);
+  padding-inline: clamp(20px, 3.34vw, 48px);
   margin-bottom: 48px;
 }
 .marketing-site .site-footer .bramble-family nav {

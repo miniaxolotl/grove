@@ -99,7 +99,7 @@ export function ConnectAgent({ id }: { id: string }) {
     };
   }, [id, attempt?.status, attempt?.expiresAt, error]);
   return (
-    <div className="mx-auto max-w-xl">
+    <div>
       <div className="app-page-heading connect-page-heading">
         <div>
           <h1>

@@ -5,7 +5,6 @@ body:has(.shared-page) {
   background: var(--color-paper);
 }
 .shared-page {
-  max-width: 1440px;
   margin: auto;
   padding: 0 32px;
   min-height: 100dvh;
@@ -32,13 +31,12 @@ body:has(.shared-page) {
      with two 32px gutters. Below 1180px the outline folds above the article. */
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 740px);
-  justify-content: center;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0 32px;
   align-items: start;
 }
 .shared-workspace[data-outline] {
-  grid-template-columns: minmax(0, 740px) 232px;
+  grid-template-columns: minmax(0, 1fr) 232px;
 }
 .shared-reader {
   grid-column: 1;
@@ -415,7 +413,7 @@ body:has(.shared-page) {
 }
 @media (min-width: 1100px) {
   .shared-workspace[data-notebook] {
-    grid-template-columns: 208px minmax(0, 740px);
+    grid-template-columns: 208px minmax(0, 1fr);
   }
   .shared-workspace[data-notebook] .shared-navigation {
     grid-column: 1;
@@ -467,7 +465,7 @@ body:has(.shared-page) {
 }
 @media (min-width: 1180px) {
   .shared-workspace[data-notebook][data-outline] {
-    grid-template-columns: 208px minmax(0, 740px) 232px;
+    grid-template-columns: 208px minmax(0, 1fr) 232px;
   }
   .shared-workspace[data-notebook] .shared-reader {
     grid-row: 1;
@@ -507,7 +505,7 @@ body:has(.shared-page) {
 @media (max-width: 1099px) {
   .shared-workspace,
   .shared-workspace[data-outline] {
-    grid-template-columns: minmax(0, 740px);
+    grid-template-columns: minmax(0, 1fr);
   }
   .shared-outline {
     grid-column: 1;

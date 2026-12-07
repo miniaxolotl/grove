@@ -13,9 +13,6 @@
 .settings-section-picker {
   display: none;
 }
-.settings-page > :is(.settings-writing, .settings-ai, .files-panel) {
-  max-width: 66rem;
-}
 .settings-writing .writing-preferences-panel,
 .settings-content.settings-ai {
   display: grid;
@@ -69,9 +66,6 @@
 }
 .settings-page .ai-preference-group legend {
   font-size: 14px;
-}
-.settings-page > .settings-ai {
-  max-width: 44rem;
 }
 .settings-ai .settings-search-status {
   display: flex;
@@ -315,7 +309,6 @@
 }
 @container settings-pane (min-width: 52rem) {
   .settings-writing .writing-preferences-panel {
-    max-width: 56rem;
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
     column-gap: 2rem;
   }

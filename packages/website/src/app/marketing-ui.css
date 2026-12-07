@@ -3,7 +3,6 @@
 .site-header .page-container,
 .site-footer .page-container {
   width: 100%;
-  max-width: 1280px;
   margin-inline: auto;
   padding-inline: clamp(20px, 3.75vw, 48px);
 }

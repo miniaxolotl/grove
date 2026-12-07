@@ -15,7 +15,7 @@
   color-scheme: light;
 }
 .column {
-  width: min(100%, 26rem);
+  width: 100%;
   min-width: 0;
   margin-inline: auto;
 }
