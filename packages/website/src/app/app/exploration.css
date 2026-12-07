@@ -617,11 +617,10 @@
   max-height: calc(100dvh - 340px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 24px max(16px, calc((100% - 800px) / 2));
+  padding: 24px 16px;
   scroll-padding: 28px;
 }
 .ask-welcome {
-  max-width: 440px;
   margin: clamp(24px, 6vh, 64px) auto 24px;
 }
 .ask-welcome h2 {
@@ -832,7 +831,6 @@
   margin-top: 3px;
 }
 .ask-composer {
-  max-width: 800px;
   margin: 8px auto 14px;
   width: calc(100% - 32px);
   padding: 12px 14px 10px;
@@ -886,7 +884,6 @@
   line-height: 1.8;
 }
 .ask-search {
-  max-width: 850px;
   margin: auto;
   padding: 20px;
   min-height: 380px;
@@ -1120,7 +1117,6 @@
   }
 }
 .connection-panel {
-  max-width: 48rem;
   margin-block: 0.5rem;
   font-size: 0.875rem;
 }

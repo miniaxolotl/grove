@@ -255,10 +255,6 @@
 .notebook-insertion[data-drop-disabled] {
   pointer-events: none;
 }
-.app-content:has(> .notebook-status-nav) {
-  max-width: 56rem;
-  margin-inline-start: 0;
-}
 .project-toolbar {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;

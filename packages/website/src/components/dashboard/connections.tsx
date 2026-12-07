@@ -489,7 +489,7 @@ export function BrowserConnectionApproval({ id }: { id: string }) {
       Date.parse(connection.expiresAt) <=
         Math.max(openedAt, query.dataUpdatedAt));
   return (
-    <div className="mx-auto max-w-xl">
+    <div>
       <h1 className="settings-section-heading mb-4">Connect your browser</h1>
       {query.error ? (
         <LoadError

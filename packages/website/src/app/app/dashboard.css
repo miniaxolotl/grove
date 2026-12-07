@@ -24,8 +24,6 @@
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  max-width: 640px;
-  margin: auto;
   padding: 16px 20px;
 }
 .connect-content {
@@ -1423,9 +1421,6 @@
 .handoff-list button > span > span {
   color: var(--color-muted);
   font-size: 12px;
-}
-.provider-overview {
-  max-width: 880px;
 }
 .provider-intro {
   max-width: 640px;

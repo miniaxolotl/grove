@@ -74,7 +74,7 @@
     margin-block-start: 0.75em;
   }
   .page-container {
-    @apply mx-auto w-full max-w-[1280px] px-5 sm:px-8 lg:px-12;
+    @apply w-full px-5 sm:px-8 lg:px-12;
   }
   .section-space {
     @apply py-16 sm:py-20 lg:py-24;

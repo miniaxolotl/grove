@@ -163,9 +163,6 @@ html:has(.grove-app) {
 .app-detail-panel:has(.note-workspace) > .dialog-heading {
   display: none;
 }
-.note-workspace .writing-paper {
-  max-width: 960px;
-}
 .app-detail-panel:has(.note-editor-drawer) {
   width: min(1120px, 94vw);
   max-width: 100%;
@@ -196,8 +193,7 @@ html:has(.grove-app) {
   padding: clamp(24px, 5vw, 56px);
 }
 .feature-placeholder-content {
-  width: min(100%, 896px);
-  margin-inline: auto;
+  min-width: 0;
 }
 .feature-placeholder-message {
   color: var(--color-muted);
@@ -324,8 +320,6 @@ html:has(.grove-app) {
   width: 120px;
 }
 .document-skeleton-paper {
-  width: min(100%, 960px);
-  margin-inline: auto;
   padding: clamp(24px, 5vw, 64px);
   display: grid;
   gap: 16px;
@@ -498,10 +492,6 @@ html:has(.grove-app) {
   flex: 1;
   min-height: 0;
   padding: 0 8px 24px 0;
-}
-.settings-page > *,
-.settings-content {
-  max-width: 760px;
 }
 .settings-section-heading {
   font-size: 16px;
@@ -2036,7 +2026,6 @@ html:has(.grove-app) {
 .settings-content {
   display: grid;
   gap: 14px;
-  max-width: 760px;
 }
 .settings-content .app-form {
   margin-top: 14px;
@@ -2509,7 +2498,6 @@ html:has(.grove-app) {
   background: var(--color-sage);
 }
 .editor-focus .writing-paper {
-  max-width: 1300px;
   padding-top: 24px;
 }
 @media (max-width: 1023px) {
@@ -2945,7 +2933,6 @@ html:has(.grove-app) {
 }
 .ask-question-ideas {
   width: calc(100% - 32px);
-  max-width: 800px;
   margin: 0 auto 16px;
 }
 .ask-question-ideas h2 {
