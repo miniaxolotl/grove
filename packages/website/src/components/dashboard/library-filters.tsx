@@ -214,7 +214,7 @@ export function LibraryFilterBar({
           inputRef={input}
           value={query}
           onChange={setQuery}
-          placeholder="Search your notes…"
+          placeholder={fixedProject ? "Search notebook…" : "Search your notes…"}
         />
         <button
           type="button"

@@ -8,7 +8,8 @@ import type { ReactNode } from "react";
 export function LibrarySelection({
   count,
   allSelected,
-  limited,
+  loadedCount,
+  hasMore,
   busy,
   archive,
   onSelectAll,
@@ -20,7 +21,8 @@ export function LibrarySelection({
 }: {
   count: number;
   allSelected: boolean;
-  limited: boolean;
+  loadedCount: number;
+  hasMore: boolean;
   busy: boolean;
   archive: boolean;
   onSelectAll: (selected: boolean) => void;
@@ -31,6 +33,10 @@ export function LibrarySelection({
   assistance?: ReactNode;
 }) {
   const checkbox = useRef<HTMLInputElement>(null);
+  const selectLabel =
+    loadedCount > 50
+      ? "Select first 50 notes"
+      : `Select ${loadedCount}${hasMore ? " loaded" : ""} ${loadedCount === 1 ? "note" : "notes"}`;
   function clear() {
     checkbox.current?.focus({ preventScroll: true });
     onClear();
@@ -60,15 +66,13 @@ export function LibrarySelection({
             if (element) element.indeterminate = count > 0 && !allSelected;
           }}
           type="checkbox"
-          disabled={busy}
+          disabled={busy || loadedCount === 0}
           checked={allSelected}
-          aria-label={`Select these notes${limited ? " (first 50)" : ""}`}
+          aria-label={selectLabel}
           onChange={(event) => onSelectAll(event.target.checked)}
         />
         <span role="status" aria-live="polite" aria-atomic="true">
-          {count > 0
-            ? `${count} selected`
-            : `Select these notes${limited ? " (first 50)" : ""}`}
+          {count > 0 ? `${count} selected` : selectLabel}
         </span>
       </label>
       {count > 0 && (

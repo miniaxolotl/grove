@@ -13,6 +13,7 @@ import {
   RefreshCw,
   Upload,
   Archive,
+  ListOrdered,
 } from "lucide-react";
 import type { Memory, MemoryList } from "@lib/shared/contracts";
 import { noteSorts } from "@lib/shared/search";
@@ -45,6 +46,7 @@ import {
   type LibraryFilters,
 } from "./library-filters";
 import { PageHeading } from "./ui/page-heading";
+import { IconButton } from "./ui/button";
 import { LibraryViewSwitch, type LibraryView } from "./library-view-switch";
 import { ActionMenu } from "./ui/action-menu";
 import { NotebookSelect } from "./notebook-select";
@@ -620,13 +622,12 @@ export function MemoryLibrary({
               </span>
               {(sort === "custom" || scopedProject !== undefined) &&
               !archive ? (
-                <button
-                  type="button"
-                  className="text-button whitespace-nowrap"
+                <IconButton
+                  label="Arrange notes"
                   onClick={() => setArranging(true)}
                 >
-                  Arrange notes
-                </button>
+                  <ListOrdered size={16} aria-hidden="true" />
+                </IconButton>
               ) : null}
               <span className="library-sync" role="status">
                 {search && (searchCancelled || loading) ? (
@@ -847,10 +848,14 @@ export function MemoryLibrary({
                     )
                   }
                   count={selectedItems.length}
-                  allSelected={items
-                    .slice(0, 50)
-                    .every((memory) => checked.includes(memory.id))}
-                  limited={items.length > 50}
+                  allSelected={
+                    items.length > 0 &&
+                    items
+                      .slice(0, 50)
+                      .every((memory) => checked.includes(memory.id))
+                  }
+                  loadedCount={items.length}
+                  hasMore={!!next}
                   busy={pendingSelected}
                   archive={archive}
                   onSelectAll={(selected) =>

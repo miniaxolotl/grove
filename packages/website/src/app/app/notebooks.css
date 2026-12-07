@@ -101,6 +101,16 @@
   font-size: 11px;
   color: #626e66;
 }
+@media (max-width: 480px) {
+  .app-page-heading.notebook-heading {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px;
+  }
+  .app-page-heading.notebook-heading .heading-actions {
+    grid-area: 2 / 1;
+    justify-self: start;
+  }
+}
 .notebook-breadcrumbs ol,
 .notebook-breadcrumbs li {
   display: flex;

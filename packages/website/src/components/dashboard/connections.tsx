@@ -137,7 +137,7 @@ export function Connections({ origin }: { origin: string }) {
       <div className="connection-list-heading">
         <div>
           <h3>Your connections</h3>
-          <p>Revoke a connection to stop its access.</p>
+          {items.length > 0 && <p>Revoke a connection to stop its access.</p>}
         </div>
         <IconButton
           label="Refresh connections"
@@ -157,13 +157,7 @@ export function Connections({ origin }: { origin: string }) {
       {loading ? (
         <p role="status">Loading connections…</p>
       ) : !items.length && !error ? (
-        <div className="app-empty">
-          <KeyRound size={28} className="mx-auto mb-4" strokeWidth={1.3} />
-          <h2 className="font-editorial text-3xl">No connections yet.</h2>
-          <p className="mt-3 text-sm text-muted">
-            Connect an app to use your Grove notes there.
-          </p>
-        </div>
+        <p className="text-sm text-muted">No connections yet.</p>
       ) : (
         <>
           {!shownItems.length && !!hiddenItems.length && (
@@ -184,12 +178,9 @@ export function Connections({ origin }: { origin: string }) {
           )}
         </>
       )}
-      <details
-        className="settings-options connection-add-options"
-        open={!items.length && !loading}
-      >
-        <summary>Add a connection</summary>
-        <section className="connection-methods" aria-label="Add a connection">
+      <section className="connection-add-options" aria-label="Add a connection">
+        <h3 className="text-sm font-semibold">Add a connection</h3>
+        <div className="connection-methods">
           <div className="connection-method">
             <Puzzle size={18} aria-hidden="true" />
             <div>
@@ -228,8 +219,8 @@ export function Connections({ origin }: { origin: string }) {
               Create API key
             </Button>
           </div>
-        </section>
-      </details>
+        </div>
+      </section>
       {revokeTarget && (
         <Dialog
           title="Revoke connection?"

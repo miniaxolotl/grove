@@ -848,7 +848,7 @@ for (const width of [1440, 390, 320]) {
       const header = page.locator(".library-selection-header");
       const headerBefore = await header.boundingBox();
       const all = page.getByRole("checkbox", {
-        name: "Select these notes",
+        name: "Select 2 notes",
         exact: true,
       });
       await rows.first().getByRole("checkbox").check();
@@ -7508,7 +7508,7 @@ test("multi-select drag moves preserve handoff references and provenance, and un
   const state = await fixture(page, [note, { ...handoff, projectId: null }]);
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto(`${base}/app`);
-  await page.getByLabel("Select these notes").check();
+  await page.getByLabel("Select 2 notes").check();
   const source = (await page
     .locator(".memory-row .drag-handle")
     .first()
@@ -7868,7 +7868,7 @@ test("partial bulk failures are identifiable and undo never overwrites a concurr
 }) => {
   const state = await fixture(page);
   await page.goto(`${base}/app`);
-  await page.getByLabel("Select these notes").check();
+  await page.getByLabel("Select 2 notes").check();
   state.records.set(handoff.id, {
     ...handoff,
     version: 2,
@@ -8942,7 +8942,7 @@ test("bulk delete removes selected notes at once with one confirmation", async (
   const state = await fixture(page);
   await page.goto(`${base}/app`);
   await expect(page.locator(".memory-open")).toHaveCount(2);
-  await page.getByLabel("Select these notes").check();
+  await page.getByLabel("Select 2 notes").check();
   await page
     .getByRole("group", { name: "Selected notes" })
     .getByRole("button", { name: "Delete", exact: true })
