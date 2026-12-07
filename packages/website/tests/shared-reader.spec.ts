@@ -105,6 +105,34 @@ test("shared reading hierarchy handles long nested headings and notebook navigat
   }
 });
 
+test("the outline shortcut focuses a lone heading directly", async ({
+  page,
+  request,
+}) => {
+  const share = `gsh_${"U".repeat(43)}`;
+  const title = "Winter garden";
+  await request.post(`${fixture}/_fixture/${share}`, {
+    data: {
+      notebook: true,
+      title,
+      content: `# ${title}\n\nLeave the mulch in place.`,
+    },
+  });
+  try {
+    await page.goto(`/s/${share}/notes/${one}`);
+    await expect(page.locator("article h1")).toHaveText(title);
+    await page.keyboard.press("Control+Alt+o");
+    const outline = page.locator(".shared-outline");
+    await expect(outline.getByRole("textbox")).toHaveCount(0);
+    const section = outline.getByRole("link", { name: title });
+    await expect(section).toBeFocused();
+    await section.press("Enter");
+    await expect(page).toHaveURL(/#section-winter-garden$/);
+  } finally {
+    await request.post(`${fixture}/_fixture/${share}`, { data: {} });
+  }
+});
+
 test("cold nested note supports intent preload, live validation and history without a document request", async ({
   page,
 }) => {

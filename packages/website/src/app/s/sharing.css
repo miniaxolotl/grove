@@ -145,7 +145,7 @@ body:has(.shared-page) {
   flex: none;
 }
 .shared-outline > nav {
-  padding-top: 4px;
+  padding: 4px;
 }
 .shared-outline .app-search {
   margin-bottom: 12px;
