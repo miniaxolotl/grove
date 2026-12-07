@@ -1,6 +1,38 @@
 # Notebook, settings and Ask states
 
-Scroll through all 137 screenshots below, or use the page outline to jump to a feature. Select any image for the full-resolution capture. The state sequences use synthetic records and controlled request outcomes.
+Scroll through all 144 screenshots below, or use the page outline to jump to a feature. Select any image for the full-resolution capture. The state sequences use synthetic records and controlled request outcomes.
+
+## Full-width pages
+
+The latest layout fills the space between the page gutters. On desktop, the workspace rail keeps its own column.
+
+### Notebooks · 1440 px
+
+![Notebooks · 1440 px](full-width/notebooks-1440.webp)
+
+### Notebooks · 1920 px
+
+![Notebooks · 1920 px](full-width/notebooks-1920.webp)
+
+### Notebooks · 768 px
+
+![Notebooks · 768 px](full-width/notebooks-768.webp)
+
+### Notebooks · 320 px
+
+![Notebooks · 320 px](full-width/notebooks-320.webp)
+
+### Ask · 1440 px
+
+![Ask · 1440 px](full-width/ask-1440.webp)
+
+### Connections · 1920 px
+
+![Connections · 1920 px](full-width/settings-1920.webp)
+
+### Pricing · 1920 px
+
+![Pricing · 1920 px](full-width/pricing-1920.webp)
 
 ## Button and component spacing
 
@@ -407,6 +439,8 @@ The original-download check compares the downloaded bytes with the synthetic pre
 ## Capture details
 
 7 December 2026. Playwright Chromium rendered the dashboard components with production CSS and the public reader through the website fixture. Most state captures use a 390 px viewport; selected notebook controls use 320 px, saved AI preferences use 1200 px, and the public reader also uses desktop widths. Dialog and panel captures are cropped to the relevant element. The phone comparisons use the same viewport and records before and after the changes. All people, notes, files and service outcomes are fixtures.
+
+Full-width pages were captured with the layout in `b9e2a14` (website build `y57Ho12AVYriujA0Q-r4X`). The earlier spacing comparisons below that section predate the removal of the directory width cap.
 
 The button and component spacing captures compare `d040ebe` with `072419f` (website build `Q8t8uVnoBH9qUU0ANlX_V`). The rail is cropped from a 1024 px touch viewport; desktop catalog captures use 1440 px. Search and picker states use synthetic notebooks and notes, with controlled failures and retries.
 
