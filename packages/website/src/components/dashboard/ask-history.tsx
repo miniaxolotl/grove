@@ -87,6 +87,9 @@ export function AskHistory({
   const focusSearchAfterDelete = useRef(false);
   useEffect(() => () => openRequest.current?.abort(), []);
   const searching = input.trim() !== query;
+  const finding = searching || history.isPending;
+  const waiting = !searching && history.isPaused;
+  const requestBusy = history.isFetching || history.isPaused;
   const items = (
     history.data?.pages.flatMap((page) => page.items) ?? []
   ).filter(
@@ -95,6 +98,20 @@ export function AskHistory({
       all.findIndex((item) => item.id === chat.id) === index,
   );
   const groups = Map.groupBy(items, (chat) => dateGroup(chat.updatedAt));
+  let status;
+  if (opening) status = "Opening conversation…";
+  else if (waiting) status = "Waiting for a connection…";
+  else if (finding) status = "Finding conversations…";
+  else if (history.data)
+    status = (
+      <>
+        {items.length}
+        {history.hasNextPage && "+"}{" "}
+        {items.length === 1 ? "conversation" : "conversations"}
+        {query && " found"}
+        {!query && items.length > 0 && <span>Most recent first</span>}
+      </>
+    );
   async function openConversation(event: MouseEvent<HTMLButtonElement>) {
     const id = event.currentTarget.dataset.conversationId!;
     const controller = new AbortController();
@@ -125,19 +142,12 @@ export function AskHistory({
             label="Find a conversation"
             clearActionName="Clear conversation search"
             maxLength={200}
-            placeholder="Search titles and questions…"
+            placeholder="Title or question…"
             value={input}
             onChange={setInput}
           />
           <p className="ask-history-status" role="status">
-            {searching || history.isPending
-              ? "Finding conversations…"
-              : opening
-                ? "Opening conversation…"
-                : `${items.length}${history.hasNextPage ? "+" : ""} ${items.length === 1 ? "conversation" : "conversations"}${query ? " found" : ""}`}
-            {!query && !searching && !history.isPending && !opening && (
-              <span>Most recent first</span>
-            )}
+            {status}
           </p>
         </div>
         {openError && (
@@ -147,8 +157,21 @@ export function AskHistory({
         )}
         <div
           className="ask-history-results"
-          aria-busy={history.isFetching || searching}
+          hidden={
+            waiting && !items.length && !history.error && !history.hasNextPage
+          }
+          aria-busy={searching || history.isFetching}
         >
+          {!searching && history.isLoading && (
+            <div aria-hidden="true" className="ask-history-skeleton">
+              {[0, 1, 2].map((row) => (
+                <div key={row}>
+                  <i className="workspace-bone" />
+                  <i className="workspace-bone" />
+                </div>
+              ))}
+            </div>
+          )}
           {!searching &&
             [...groups].map(([label, chats]) => (
               <section key={label} aria-label={label}>
@@ -220,6 +243,7 @@ export function AskHistory({
             ))}
           {!searching &&
             !history.isPending &&
+            !waiting &&
             !history.error &&
             !items.length && (
               <div className="ask-history-empty">
@@ -236,7 +260,7 @@ export function AskHistory({
                 </p>
               </div>
             )}
-          {history.error && (
+          {!searching && history.error && (
             <div className="ask-history-retry" role="alert">
               <p>
                 {errorMessage(
@@ -246,7 +270,7 @@ export function AskHistory({
               </p>
               <Button
                 variant="secondary"
-                disabled={history.isFetching}
+                disabled={requestBusy}
                 onClick={() =>
                   void (history.isFetchNextPageError
                     ? history.fetchNextPage()
@@ -261,7 +285,7 @@ export function AskHistory({
             <Button
               variant="secondary"
               className="ask-history-more"
-              disabled={history.isFetching}
+              disabled={requestBusy}
               onClick={() => void history.fetchNextPage()}
             >
               {history.isFetchingNextPage ? "Loading…" : "More conversations"}
