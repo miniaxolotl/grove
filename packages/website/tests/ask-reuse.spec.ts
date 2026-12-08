@@ -6,6 +6,163 @@ import { answerChat } from "./fixtures/ask-answer";
 
 const base = `http://127.0.0.1:${process.env.DASHBOARD_TEST_PORT || 3101}`;
 
+for (const width of [1440, 390]) {
+  test(`Ask keeps the message box at the bottom through opening, failure and retry at ${width}px`, async ({
+    page,
+  }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    const state = await fixture(page);
+    const chat = answerChat(1);
+    chat.scope = { includePersonal: true };
+    chat.title = "Garden notes";
+    chat.turns[0].question = "When should I move the seedlings?";
+    const answer = "Move them once they have two sets of true leaves.";
+    chat.turns[0].result = {
+      message: answer,
+      statements: [],
+      webStatements: [],
+      sources: [],
+      proposal: null,
+    };
+    state.chats.set(chat.id, chat);
+    const surface = page.locator(".ask-draft-surface");
+    async function bottom() {
+      const box = (await surface.boundingBox())!;
+      const panel = (await page.locator(".ask-console").boundingBox())!;
+      expect(panel.y + panel.height - box.y - box.height).toBeLessThanOrEqual(
+        17,
+      );
+      expect(box.y + box.height).toBeLessThanOrEqual(900);
+      return box.y + box.height;
+    }
+    await page.goto(`${base}/app/ask?fixtureOpening`);
+    await expect(page.getByRole("status")).toHaveText("Opening Ask Grove…");
+    await expect(page.locator(".ask-console").getByRole("button")).toHaveCount(
+      0,
+    );
+    const shellBottom = await bottom();
+    const shellHeight = (await surface.boundingBox())!.height;
+    const shellTop = (await page.locator(".ask-console").boundingBox())!.y;
+    await page.screenshot({ path: info.outputPath("route-opening.png") });
+
+    const release = Promise.withResolvers<void>();
+    await page.route(
+      `**/api/grove/conversations/${chat.id}`,
+      async (route) => {
+        await release.promise;
+        await route.fulfill({
+          status: 503,
+          json: {
+            success: false,
+            error: { code: "unavailable", message: "Unavailable" },
+          },
+        });
+      },
+      { times: 1 },
+    );
+    await page.goto(`${base}/app/ask?chat=${chat.id}`);
+    const log = page.getByRole("log", { name: "Conversation" });
+    await expect(log.getByRole("status")).toHaveText("Opening conversation…");
+    const openingBottom = await bottom();
+    expect(
+      Math.abs((await surface.boundingBox())!.height - shellHeight),
+    ).toBeLessThanOrEqual(8);
+    expect(openingBottom).toBeCloseTo(shellBottom, 0);
+    expect((await page.locator(".ask-console").boundingBox())!.y).toBeCloseTo(
+      shellTop,
+      0,
+    );
+    await page.screenshot({ path: info.outputPath("opening.png") });
+    release.resolve();
+    await expect(
+      log.getByRole("heading", { name: "This conversation couldn’t open" }),
+    ).toBeVisible();
+    expect(await bottom()).toBeCloseTo(openingBottom, 0);
+    await page.screenshot({ path: info.outputPath("error.png") });
+    await log.getByRole("button", { name: "Retry conversation" }).click();
+    await expect(log.getByText(answer)).toBeVisible();
+    expect(await bottom()).toBeCloseTo(openingBottom, 0);
+    await expect(log.getByRole("alert")).toHaveCount(0);
+    await page.screenshot({ path: info.outputPath("ready.png") });
+  });
+}
+
+test("History distinguishes a loading list, failed lookup and confirmed empty list", async ({
+  page,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixture(page);
+  const release = Promise.withResolvers<void>();
+  await page.route(
+    "**/api/grove/conversations/search",
+    async (route) => {
+      await release.promise;
+      await route.fulfill({
+        status: 503,
+        json: {
+          success: false,
+          error: { code: "unavailable", message: "Unavailable" },
+        },
+      });
+    },
+    { times: 1 },
+  );
+  await page.goto(`${base}/app/ask`);
+  await page.getByRole("button", { name: "History" }).click();
+  const dialog = page.getByRole("dialog", { name: "Conversations" });
+  await expect(dialog.getByRole("status")).toHaveText("Finding conversations…");
+  await expect(dialog.locator(".ask-history-skeleton")).toBeVisible();
+  await page.screenshot({ path: info.outputPath("history-loading.png") });
+  release.resolve();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await expect(dialog.getByRole("status")).toBeEmpty();
+  await expect(dialog.locator(".ask-history-skeleton")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Retry" }).click();
+  await expect(dialog.getByRole("status")).toHaveText("0 conversations");
+  await expect(
+    dialog.getByRole("heading", {
+      name: "Your conversations will appear here.",
+    }),
+  ).toBeVisible();
+});
+
+test("History explains a paused search and resumes after reconnecting", async ({
+  page,
+  context,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixture(page);
+  await page.goto(`${base}/app/ask`);
+  await page.getByRole("button", { name: "History" }).click();
+  const dialog = page.getByRole("dialog", { name: "Conversations" });
+  const status = dialog.getByRole("status");
+  const search = dialog.getByRole("textbox", { name: "Find a conversation" });
+  await expect(status).toHaveText("0 conversations");
+  await context.setOffline(true);
+  await search.fill("seedlings");
+  await expect(status).toHaveText("Waiting for a connection…");
+  await expect(dialog.locator(".ask-history-skeleton")).toHaveCount(0);
+  await expect(dialog.getByText("No matching conversations")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("history-offline.png") });
+  await search.press("Tab");
+  const clear = dialog.getByRole("button", {
+    name: "Clear conversation search",
+  });
+  await expect(clear).toBeFocused();
+  await clear.press("Enter");
+  await expect(search).toBeFocused();
+  await expect(status).toHaveText("Waiting for a connection…");
+  await expect(
+    dialog.getByText("Your conversations will appear here."),
+  ).toBeHidden();
+  await search.fill("seedlings");
+  await expect(status).toHaveText("Waiting for a connection…");
+  await context.setOffline(false);
+  await expect(status).toHaveText("0 conversations found");
+  await expect(dialog.getByText("No matching conversations")).toBeVisible();
+  await expect(search).toBeFocused();
+});
+
 test("an empty Ask console shows the question field on a short phone", async ({
   page,
 }) => {

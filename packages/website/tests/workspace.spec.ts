@@ -5437,6 +5437,7 @@ test("conversation history keeps failed deletions retryable and removes old empt
 
 test("conversation history retries the failed next page and keeps open failures inside the dialog", async ({
   page,
+  context,
 }) => {
   const state = await fixture(page, []);
   const chats = Array.from({ length: 34 }, (_, index) =>
@@ -5487,9 +5488,19 @@ test("conversation history retries the failed next page and keeps open failures 
     exact: true,
   });
   await expect(history.locator(".ask-history-open")).toHaveCount(30);
-  await history
-    .getByRole("button", { name: "More conversations", exact: true })
-    .click();
+  await context.setOffline(true);
+  const more = history.getByRole("button", {
+    name: "More conversations",
+    exact: true,
+  });
+  await more.click();
+  await expect(history.getByRole("status")).toHaveText(
+    "Waiting for a connection…",
+  );
+  await expect(more).toBeDisabled();
+  await expect(history.locator(".ask-history-open").first()).toBeVisible();
+  await expect(history.locator(".ask-history-open")).toHaveCount(30);
+  await context.setOffline(false);
   await expect(history.getByRole("alert")).toContainText(
     "Conversation history is unavailable.",
   );

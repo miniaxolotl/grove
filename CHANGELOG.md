@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.12.7](https://github.com/miniaxolotl/grove/compare/v1.12.6...v1.12.7) (2026-12-08)
+
+
+### Bug Fixes
+
+* **ask:** anchor the message box and align conversation states ([#430](https://github.com/miniaxolotl/grove/issues/430)) ([337e458](https://github.com/miniaxolotl/grove/commit/337e4585b1848846622df4176ef974d280b320ea))
+* **ask:** show when History is waiting for a connection ([#432](https://github.com/miniaxolotl/grove/issues/432)) ([f1f4087](https://github.com/miniaxolotl/grove/commit/f1f4087bde03f82a5521a023ee7603f8bdea0f1f))
+
 ## [1.12.6](https://github.com/miniaxolotl/grove/compare/v1.12.5...v1.12.6) (2026-12-08)
 
 
