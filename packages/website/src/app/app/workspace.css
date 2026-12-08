@@ -1160,6 +1160,9 @@ html:has(.grove-app) {
   min-height: 0;
   flex: 1;
 }
+.app-dialog.inspector-dialog:has(.ask-history-results[hidden]) {
+  min-height: 0;
+}
 .ask-history-search {
   flex-shrink: 0;
   padding: 0 20px 10px;
