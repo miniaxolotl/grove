@@ -1,5 +1,15 @@
 # Ask Grove tools — visual verification
 
+## Starter questions inside the conversation
+
+| Desktop (1440×900)                                                                              | Phone (390×900)                                                                      |
+| ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| ![Three starter questions in the conversation above the message box](inline-starters-1440.webp) | ![Starter questions wrap above the message box on a phone](inline-starters-390.webp) |
+
+Chromium, synthetic dashboard, source `0929a66`, production CSS build
+`8DrSehH9q-jOTvoAnamSa`. Selecting a question focuses the unsent draft;
+clearing it restores the choices. The older captures below show earlier layouts.
+
 ## First question on a short phone
 
 ![Empty conversation with the question field and Send visible at 320×568](empty-ask-phone.webp)

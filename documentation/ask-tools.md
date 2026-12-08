@@ -12,8 +12,10 @@ it becomes available. Existing saved conversations remain readable.
 
 Open **Add to question** (+) in the message box to attach documents, choose
 notes or notebooks, or visit Files & storage. Use **Markdown** to format the
-draft. An empty chat shows three example questions. Choosing one fills the
-message box and focuses it for editing; only Send submits the question.
+draft. In a new conversation, **Try a question** appears above the message box,
+inside the chat. Choosing an example focuses the message box with an editable,
+unsent draft. The examples disappear while you write. See the
+[desktop and phone layouts](design/screenshots/ask-tools/README.md#starter-questions-inside-the-conversation).
 
 Choose **Quick**, **Balanced** or **Thorough** beside your question. Balanced is the
 default; Quick favors a direct answer and Thorough asks for more careful evidence
