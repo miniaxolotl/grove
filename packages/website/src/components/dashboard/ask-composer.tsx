@@ -169,6 +169,31 @@ export function AskComposer({
     >
       <div className="ask-draft-surface">
         {sources}
+        {blocker && !pending && (
+          <p
+            id={`${id}-blocker`}
+            data-blocker={blocker.kind}
+            className={
+              blocker.kind === "opening" ? "sr-only" : "ask-send-status"
+            }
+          >
+            {blocker.message}{" "}
+            {blocker.action && (
+              <button
+                type="button"
+                className="text-button"
+                onClick={blocker.action.run}
+              >
+                {blocker.action.label}
+              </button>
+            )}
+          </p>
+        )}
+        {limit && (
+          <p className="app-error" role="alert">
+            Message is full. Shorten it before adding formatting.
+          </p>
+        )}
         {formatted && (
           <div
             className="ask-formatting"
@@ -353,49 +378,30 @@ export function AskComposer({
               {value.length.toLocaleString()} / {ASK_QUERY_MAX.toLocaleString()}
             </small>
           )}
-          {pending ? (
-            <button
-              type="button"
-              className="ask-send"
-              aria-label="Stop answer"
-              onClick={onStop}
-            >
-              <Square size={15} />
-            </button>
-          ) : (
-            <button
-              className="ask-send"
-              aria-label="Send question"
-              disabled={disabled || !!blocker || !value.trim()}
-              aria-describedby={blocker ? `${id}-blocker` : undefined}
-            >
-              <ArrowUp size={18} />
-            </button>
-          )}
-        </div>
-      </div>
-      {tools && <div className="ask-response-options">{tools}</div>}
-      <div className="ask-send-status">
-        {blocker && !pending && (
-          <p id={`${id}-blocker`} data-blocker={blocker.kind}>
-            {blocker.message}{" "}
-            {blocker.action && (
+          <div className="ask-response-options">
+            {tools}
+            {pending ? (
               <button
                 type="button"
-                className="text-button"
-                onClick={blocker.action.run}
+                className="ask-send"
+                aria-label="Stop answer"
+                onClick={onStop}
               >
-                {blocker.action.label}
+                <Square size={15} />
+              </button>
+            ) : (
+              <button
+                className="ask-send"
+                aria-label="Send question"
+                disabled={disabled || !!blocker || !value.trim()}
+                aria-describedby={blocker ? `${id}-blocker` : undefined}
+              >
+                <ArrowUp size={18} />
               </button>
             )}
-          </p>
-        )}
+          </div>
+        </div>
       </div>
-      {limit && (
-        <p className="app-error" role="alert">
-          Message is full. Shorten it before adding formatting.
-        </p>
-      )}
     </form>
   );
 }

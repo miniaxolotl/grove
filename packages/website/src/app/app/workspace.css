@@ -585,9 +585,12 @@ html:has(.grove-app) {
   padding-block: 8px;
 }
 .app-content > .ask-console[data-empty-chat] .ask-conversation {
-  flex-basis: auto;
+  flex-basis: 4.5rem;
   height: auto;
-  min-height: min-content;
+  min-height: 0;
+}
+.app-content:has(> .ask-console[data-empty-chat]) {
+  min-height: 0;
 }
 .ask-reading-controls {
   display: flex;
@@ -852,12 +855,12 @@ html:has(.grove-app) {
   box-shadow: none;
 }
 .ask-composer-footer {
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   padding-top: 4px;
   justify-content: flex-start;
 }
 .ask-composer-footer .ask-send {
-  margin-inline-start: auto;
   border-radius: 50%;
 }
 .ask-composer-footer .action-menu {
@@ -874,10 +877,12 @@ html:has(.grove-app) {
 }
 .ask-response-options {
   display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  margin-inline-start: auto;
   justify-content: flex-end;
   align-items: center;
   gap: 6px;
-  margin-top: 4px;
 }
 .ask-effort .app-select-trigger {
   min-height: var(--icon-control-size);
@@ -1152,10 +1157,8 @@ html:has(.grove-app) {
   line-height: 1.6;
 }
 .ask-send-status {
-  min-height: 24px;
-}
-.ask-send-status p {
-  margin-top: 4px;
+  padding: 4px 4px 8px;
+  overflow-wrap: anywhere;
 }
 .ask-continuity {
   display: flex;
@@ -2681,7 +2684,7 @@ html:has(.grove-app) {
   .ask-scope {
     flex: 1;
     width: auto;
-    min-width: min(100%, 130px);
+    min-width: min(100%, 6.25rem);
     gap: 8px;
   }
   .ask-scope > .app-select-field {

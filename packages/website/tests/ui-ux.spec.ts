@@ -32,9 +32,24 @@ for (const width of [1440, 768, 390, 320]) {
     });
     await expect(composer).toBeInViewport();
     await expect(conversation.getByRole("button")).toHaveCount(3);
-    await expect(conversation.getByRole("button").last()).toBeInViewport({
+    const surface = page.locator(".ask-draft-surface");
+    await expect(
+      surface.getByRole("combobox", { name: "Answer effort" }),
+    ).toBeVisible();
+    const consoleBounds = (await page.locator(".ask-console").boundingBox())!;
+    const box = (await surface.boundingBox())!;
+    expect(
+      consoleBounds.y + consoleBounds.height - box.y - box.height,
+    ).toBeLessThanOrEqual(17);
+    await expect(
+      surface.getByRole("button", { name: "Send question" }),
+    ).toBeInViewport({ ratio: 1 });
+    const last = conversation.getByRole("button").last();
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({
       ratio: 1,
     });
+    await example.scrollIntoViewIfNeeded();
     await page.screenshot({
       path: info.outputPath(`ask-starters-${width}.png`),
     });
