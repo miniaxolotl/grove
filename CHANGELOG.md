@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.6](https://github.com/miniaxolotl/grove/compare/v1.12.5...v1.12.6) (2026-12-08)
+
+
+### Bug Fixes
+
+* **release:** share the npm propagation window across packages ([#427](https://github.com/miniaxolotl/grove/issues/427)) ([dd20295](https://github.com/miniaxolotl/grove/commit/dd202959add9fedc940fe48c3b54a109298ff2e7))
+
 ## [1.12.5](https://github.com/miniaxolotl/grove/compare/v1.12.4...v1.12.5) (2026-12-07)
 
 
