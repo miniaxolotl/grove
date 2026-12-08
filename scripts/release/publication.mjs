@@ -32,16 +32,19 @@ export function registryIntegrity(name) {
 
 export async function waitForPublication(
   artifact,
-  { lookup = registryIntegrity, wait = setTimeout, attempts = 60 } = {},
+  deadline,
+  { lookup = registryIntegrity, wait = setTimeout, now = Date.now } = {},
 ) {
-  for (let attempt = 0; attempt < attempts; attempt++) {
+  for (;;) {
     const integrity = await lookup(artifact.name);
     if (integrity === artifact.integrity) return;
     if (integrity)
       throw new Error(
         `Publication readback differs for ${artifact.name}; inspect before retrying`,
       );
-    if (attempt + 1 < attempts) await wait(5000);
+    const remaining = deadline - now();
+    if (remaining <= 0) break;
+    await wait(Math.min(5000, remaining));
   }
   throw new Error(
     `Publication not visible for ${artifact.name}; inspect and retry without overwriting`,
