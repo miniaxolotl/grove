@@ -1,4 +1,5 @@
-import { Brand } from "@/components/brand";
+import { Brand, GroveMark } from "@/components/brand";
+import { AskRouteOpening } from "./ask-opening";
 import { LibraryViewSwitch } from "./library-view-switch";
 import { PageHeading } from "./ui/page-heading";
 
@@ -99,6 +100,7 @@ export function GraphSkeleton() {
 }
 
 export function WorkspaceRouteSkeleton({ path }: { path: string }) {
+  if (path === "/app/ask") return <AskRouteOpening />;
   if (path.startsWith("/app/memories/") || path === "/app/notes/new")
     return (
       <div className="note-document">
@@ -157,10 +159,13 @@ export function WorkspaceOpening({ path }: { path: string }) {
       <div className="app-sidebar" aria-hidden="true" inert>
         <div className="app-sidebar-heading">
           <Brand href="/app" />
+          <div className="workspace-mobile-toggle">
+            <GroveMark className="size-5" />
+            <i className="workspace-bone skeleton-location" />
+          </div>
           <div className="workspace-header-actions">
             <i className="workspace-bone sidebar-create skeleton-create" />
             <i className="workspace-bone workspace-search-launcher skeleton-search" />
-            <div className="sidebar-account-avatar workspace-bone lg:hidden" />
           </div>
         </div>
         <div className="workspace-utilities">

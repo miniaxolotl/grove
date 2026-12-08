@@ -58,6 +58,8 @@ import { SearchField } from "./ui/search-field";
 import { deferredFeature } from "./deferred-feature";
 import { useWorkspaceSearch } from "./workspace-search";
 import { AskComposer } from "./ask-composer";
+import { AskTranscriptOpening } from "./ask-opening";
+import { RecoveryState } from "@/components/recovery-state";
 import { AskCopyAnswer } from "./ask-copy-answer";
 import { documentLocation } from "@/lib/ask-answer";
 import { askEffortSchema, type AskEffort } from "@lib/shared/ask-effort";
@@ -842,6 +844,7 @@ export function AskGrove({
           : undefined,
       }
     : undefined;
+  const retryConversation = useRef<HTMLButtonElement>(null);
   const emptyChat =
     !loading &&
     (!conversationId || !!conversation) &&
@@ -1004,9 +1007,8 @@ export function AskGrove({
               )}
             <div
               className="ask-conversation"
-              hidden={emptyChat}
               ref={conversationElement}
-              tabIndex={0}
+              tabIndex={emptyChat ? -1 : 0}
               onScroll={(event) => {
                 const element = event.currentTarget;
                 const near =
@@ -1022,21 +1024,55 @@ export function AskGrove({
               aria-live="polite"
               aria-relevant="additions text"
             >
-              {loading ? (
-                <p role="status">Opening conversation…</p>
-              ) : conversationId && !conversation ? (
-                <div className="ask-welcome">
-                  <h2>This conversation couldn’t open</h2>
-                  {error && <p role="alert">{error}</p>}
-                  <Button
-                    variant="secondary"
-                    onClick={() =>
-                      void openChat(conversationId, undefined, true)
-                    }
+              {emptyChat ? (
+                !draft.trim() && (
+                  <section
+                    className="ask-question-ideas"
+                    aria-label="Try a question"
                   >
-                    <RefreshCw size={14} aria-hidden="true" /> Retry conversation
-                  </Button>
-                </div>
+                    <h2>Try a question</h2>
+                    <div className="ask-suggestions">
+                      {[
+                        "Find my recent plans",
+                        "Research a topic for a note",
+                        "Organize my unfiled notes",
+                      ].map((question) => (
+                        <button
+                          key={question}
+                          type="button"
+                          onClick={() => {
+                            setDraft(question);
+                            setComposerFocus((request) => request + 1);
+                          }}
+                        >
+                          <span>{question}</span>
+                          <ArrowUpRight size={15} aria-hidden="true" />
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )
+              ) : loading ? (
+                <AskTranscriptOpening label="Opening conversation…" />
+              ) : conversationId && !conversation ? (
+                <RecoveryState
+                  compact
+                  title="This conversation couldn’t open"
+                  description={error}
+                  icon={<MessageSquare size={18} />}
+                  actions={
+                    <Button
+                      ref={retryConversation}
+                      variant="secondary"
+                      onClick={() =>
+                        void openChat(conversationId, undefined, true)
+                      }
+                    >
+                      <RefreshCw size={14} aria-hidden="true" /> Retry
+                      conversation
+                    </Button>
+                  }
+                />
               ) : (
                 conversation?.turns.map((turn, index) => (
                   <section className="ask-turn" key={turn.id}>
@@ -1439,12 +1475,7 @@ export function AskGrove({
                               message: "Open this conversation before sending.",
                               action: {
                                 label: "Review conversation",
-                                run: () =>
-                                  conversationElement.current
-                                    ?.querySelector<HTMLButtonElement>(
-                                      ".ask-welcome button",
-                                    )
-                                    ?.focus(),
+                                run: () => retryConversation.current?.focus(),
                               },
                             }
                           : (conversation?.version ?? 0) >= 100
@@ -1586,33 +1617,6 @@ export function AskGrove({
                 />
               )}
             </AskDocuments>
-            {emptyChat && !draft.trim() && (
-              <section
-                className="ask-welcome ask-question-ideas"
-                aria-label="Try a question"
-              >
-                <h2>Try a question</h2>
-                <div className="ask-suggestions">
-                  {[
-                    "Find my recent plans",
-                    "Research a topic for a note",
-                    "Organize my unfiled notes",
-                  ].map((question) => (
-                    <button
-                      key={question}
-                      type="button"
-                      onClick={() => {
-                        setDraft(question);
-                        setComposerFocus((request) => request + 1);
-                      }}
-                    >
-                      <span>{question}</span>
-                      <ArrowUpRight size={15} aria-hidden="true" />
-                    </button>
-                  ))}
-                </div>
-              </section>
-            )}
           </>
         ) : (
           <div className="ask-search">

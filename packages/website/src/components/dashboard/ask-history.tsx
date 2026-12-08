@@ -87,6 +87,7 @@ export function AskHistory({
   const focusSearchAfterDelete = useRef(false);
   useEffect(() => () => openRequest.current?.abort(), []);
   const searching = input.trim() !== query;
+  const finding = searching || history.isPending;
   const items = (
     history.data?.pages.flatMap((page) => page.items) ?? []
   ).filter(
@@ -130,12 +131,14 @@ export function AskHistory({
             onChange={setInput}
           />
           <p className="ask-history-status" role="status">
-            {searching || history.isPending
+            {finding
               ? "Finding conversations…"
               : opening
                 ? "Opening conversation…"
-                : `${items.length}${history.hasNextPage ? "+" : ""} ${items.length === 1 ? "conversation" : "conversations"}${query ? " found" : ""}`}
-            {!query && !searching && !history.isPending && !opening && (
+                : !history.data
+                  ? null
+                  : `${items.length}${history.hasNextPage ? "+" : ""} ${items.length === 1 ? "conversation" : "conversations"}${query ? " found" : ""}`}
+            {!query && !finding && !opening && !!items.length && (
               <span>Most recent first</span>
             )}
           </p>
@@ -149,6 +152,16 @@ export function AskHistory({
           className="ask-history-results"
           aria-busy={history.isFetching || searching}
         >
+          {finding && (
+            <div aria-hidden="true" className="ask-history-skeleton">
+              {[0, 1, 2].map((row) => (
+                <div key={row}>
+                  <i className="workspace-bone" />
+                  <i className="workspace-bone" />
+                </div>
+              ))}
+            </div>
+          )}
           {!searching &&
             [...groups].map(([label, chats]) => (
               <section key={label} aria-label={label}>
@@ -236,7 +249,7 @@ export function AskHistory({
                 </p>
               </div>
             )}
-          {history.error && (
+          {!searching && history.error && (
             <div className="ask-history-retry" role="alert">
               <p>
                 {errorMessage(

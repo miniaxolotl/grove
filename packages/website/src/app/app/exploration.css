@@ -620,22 +620,6 @@
   padding: 24px 16px;
   scroll-padding: 28px;
 }
-.ask-welcome {
-  margin: clamp(24px, 6vh, 64px) auto 24px;
-}
-.ask-welcome h2 {
-  font-size: 24px;
-  font-weight: 500;
-  letter-spacing: -0.035em;
-  line-height: 1.35;
-}
-.ask-welcome > p {
-  margin: 12px auto 0;
-  max-width: 360px;
-  font-size: 13px;
-  line-height: 1.9;
-  color: var(--color-muted);
-}
 .ask-suggestions {
   margin-top: 20px;
   text-align: left;
@@ -729,11 +713,11 @@
   margin-top: 16px;
 }
 .ask-work-status {
-  display: grid;
-  align-content: start;
-  justify-items: start;
-  gap: 8px;
-  min-height: 72px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 44px;
 }
 .ask-work-status > button {
   flex-shrink: 0;
@@ -1064,9 +1048,6 @@
   }
   .ask-search {
     padding: 20px 14px;
-  }
-  .ask-welcome {
-    margin-top: 0;
   }
   .full-page-reader .reader-main {
     padding: 16px;

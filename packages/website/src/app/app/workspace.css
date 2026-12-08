@@ -354,18 +354,20 @@ html:has(.grove-app) {
   align-self: center;
 }
 @media (max-width: 1023px) {
+  .workspace-opening .app-sidebar > :not(.app-sidebar-heading) {
+    display: none;
+  }
+  .workspace-opening .skeleton-location {
+    width: 5rem;
+  }
   .workspace-opening .skeleton-create {
-    width: 92px;
+    width: 44px;
     height: 44px;
     margin-left: auto;
   }
   .workspace-opening .skeleton-search {
     width: 44px;
     height: 44px;
-  }
-  .workspace-opening .skeleton-notebooks {
-    grid-row: 3;
-    margin-left: 10px;
   }
   .grove-app:has(.note-document > .document-skeleton) {
     grid-template-rows: minmax(0, 1fr);
@@ -537,6 +539,14 @@ html:has(.grove-app) {
   display: flex;
   gap: 8px;
 }
+.ask-heading-bone.app-button {
+  width: 5.5rem;
+  background: var(--color-line);
+  border: 0;
+}
+.ask-heading-bone.app-button:last-child {
+  width: 9rem;
+}
 .grove-app:has(.ask-console) {
   height: 100dvh;
   min-height: 0;
@@ -557,6 +567,7 @@ html:has(.grove-app) {
   flex-shrink: 0;
 }
 .ask-console {
+  --ask-inset: 16px;
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -566,6 +577,56 @@ html:has(.grove-app) {
   flex: 1;
   min-height: 0;
   max-height: none;
+  padding-inline: var(--ask-inset);
+}
+@media (max-width: 800px) {
+  .ask-console {
+    --ask-inset: 12px;
+  }
+}
+.ask-transcript-opening {
+  display: grid;
+  gap: 16px;
+  font-size: 13px;
+  color: var(--color-muted);
+}
+.ask-opening-lines {
+  display: grid;
+  gap: 10px;
+  width: min(100%, 44rem);
+}
+.ask-opening-lines > :first-child {
+  width: 36%;
+  margin-bottom: 12px;
+}
+.ask-opening-lines > :last-child {
+  width: 68%;
+}
+.ask-route-opening .ask-toolbar > i {
+  width: 9rem;
+  height: 36px;
+}
+.ask-route-opening .ask-toolbar > i:last-child {
+  flex: 1;
+  max-width: 12rem;
+  min-width: min(100%, 6.25rem);
+  margin-left: auto;
+}
+.ask-route-opening .ask-draft-surface > i {
+  width: min(40%, 12rem);
+  margin: 10px 4px 24px;
+}
+.ask-route-opening .ask-composer-footer > i {
+  width: 6rem;
+  margin-block: calc((var(--icon-control-size) - 10px) / 2);
+}
+.ask-route-opening .ask-response-options > i:first-child {
+  width: 10.5rem;
+}
+.ask-route-opening .ask-response-options > i:last-child {
+  width: var(--icon-control-size);
+  height: var(--icon-control-size);
+  border-radius: 50%;
 }
 /* Fill roomy windows, but grow with the composer instead of clipping controls or
    shrinking the reading/return-focus scroller. Embedded Ask keeps its own layout. */
@@ -579,8 +640,18 @@ html:has(.grove-app) {
   min-height: 15rem;
   overscroll-behavior-y: auto;
 }
-.app-content > .ask-console[data-empty-chat] .ask-compose-area {
-  margin-top: clamp(8px, calc(30dvh - 145px), 124px);
+.ask-console[data-empty-chat] .ask-conversation {
+  display: flex;
+  flex-direction: column;
+  padding-block: 8px;
+}
+.app-content > .ask-console[data-empty-chat] .ask-conversation {
+  flex-basis: 4.5rem;
+  height: auto;
+  min-height: 0;
+}
+.app-content:has(> .ask-console[data-empty-chat]) {
+  min-height: 0;
 }
 .ask-reading-controls {
   display: flex;
@@ -602,6 +673,7 @@ html:has(.grove-app) {
 }
 .ask-toolbar {
   flex-shrink: 0;
+  padding-inline: var(--ask-inset);
 }
 .ask-toolbar .segmented-control {
   flex-shrink: 0;
@@ -627,6 +699,7 @@ html:has(.grove-app) {
   flex-shrink: 0;
 }
 .ask-compose-area > .ask-composer {
+  width: calc(100% - 2 * var(--ask-inset));
   padding: 0;
   background: transparent;
   border: 0;
@@ -845,12 +918,12 @@ html:has(.grove-app) {
   box-shadow: none;
 }
 .ask-composer-footer {
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 4px 8px;
   padding-top: 4px;
   justify-content: flex-start;
 }
 .ask-composer-footer .ask-send {
-  margin-inline-start: auto;
   border-radius: 50%;
 }
 .ask-composer-footer .action-menu {
@@ -867,10 +940,12 @@ html:has(.grove-app) {
 }
 .ask-response-options {
   display: flex;
+  flex-wrap: wrap;
+  max-width: 100%;
+  margin-inline-start: auto;
   justify-content: flex-end;
   align-items: center;
   gap: 6px;
-  margin-top: 4px;
 }
 .ask-effort .app-select-trigger {
   min-height: var(--icon-control-size);
@@ -1106,6 +1181,18 @@ html:has(.grove-app) {
   min-height: 0;
   padding: 4px 16px 16px;
 }
+.ask-history-skeleton > div {
+  display: grid;
+  gap: 10px;
+  padding: 16px 8px;
+  border-bottom: 1px solid var(--color-line);
+}
+.ask-history-skeleton i:first-child {
+  width: min(65%, 16rem);
+}
+.ask-history-skeleton i:last-child {
+  width: min(40%, 9rem);
+}
 .ask-history-group {
   font-size: 11px;
   font-weight: 500;
@@ -1145,10 +1232,8 @@ html:has(.grove-app) {
   line-height: 1.6;
 }
 .ask-send-status {
-  min-height: 24px;
-}
-.ask-send-status p {
-  margin-top: 4px;
+  padding: 4px 4px 8px;
+  overflow-wrap: anywhere;
 }
 .ask-continuity {
   display: flex;
@@ -1280,6 +1365,9 @@ html:has(.grove-app) {
   margin: 8px 0 16px;
 }
 .ask-history-retry {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
   padding: 12px 8px;
   font-size: 12px;
 }
@@ -1295,7 +1383,7 @@ html:has(.grove-app) {
   display: flex;
   align-items: baseline;
   gap: 16px;
-  padding: 10px 20px;
+  padding: 10px var(--ask-inset);
   border-bottom: 1px solid var(--color-line);
   min-width: 0;
 }
@@ -1319,9 +1407,6 @@ html:has(.grove-app) {
   }
   .ask-history-results {
     padding-inline: 8px;
-  }
-  .ask-current-conversation {
-    padding-inline: 12px;
   }
 }
 .ask-proposal {
@@ -2654,7 +2739,8 @@ html:has(.grove-app) {
   .live-editor .segmented-control button {
     min-height: 44px;
   }
-  .ask-page-actions .app-button {
+  .ask-page-actions .app-button,
+  .ask-page-actions .ask-heading-bone:last-child {
     padding: 0;
     width: var(--icon-control-size);
     height: var(--icon-control-size);
@@ -2674,7 +2760,7 @@ html:has(.grove-app) {
   .ask-scope {
     flex: 1;
     width: auto;
-    min-width: min(100%, 130px);
+    min-width: min(100%, 6.25rem);
     gap: 8px;
   }
   .ask-scope > .app-select-field {
@@ -2717,9 +2803,6 @@ html:has(.grove-app) {
     max-height: none;
     min-height: 0;
     padding: 16px 12px;
-  }
-  .ask-welcome h2 {
-    font-size: 20px;
   }
   .ask-suggestions {
     margin-top: 12px;
@@ -2932,8 +3015,7 @@ html:has(.grove-app) {
   margin-top: 8px;
 }
 .ask-question-ideas {
-  width: calc(100% - 32px);
-  margin: 0 auto 16px;
+  margin-top: auto;
 }
 .ask-question-ideas h2 {
   font-size: 16px;

@@ -12,16 +12,24 @@ it becomes available. Existing saved conversations remain readable.
 
 Open **Add to question** (+) in the message box to attach documents, choose
 notes or notebooks, or visit Files & storage. Use **Markdown** to format the
-draft. An empty chat shows three example questions. Choosing one fills the
-message box and focuses it for editing; only Send submits the question.
+draft. In a new conversation, **Try a question** appears above the message box,
+inside the chat. Choosing an example focuses the message box with an editable,
+unsent draft. The examples disappear while you write. See the
+[desktop and phone layouts](design/screenshots/ask-tools/README.md#starter-questions-inside-the-conversation).
 
-Choose **Quick**, **Balanced** or **Thorough** beside your question. Balanced is the
+The message box sits at the bottom of the chat panel. Effort, Tools, and Send
+share its bottom row; on narrow screens the controls wrap inside the box.
+Choose **Quick**, **Balanced** or **Thorough** there. Balanced is the
 default; Quick favors a direct answer and Thorough asks for more careful evidence
 coverage. The choice stays with that question through retry and source refresh.
 It does not change tools, permissions or response limits. These choices belong in
 Ask Grove, not Settings. Both Ask APIs accept optional `effort` values `quick`,
 `balanced` and `thorough`; older requests retain their configured behavior. See
 [bounded effort and rollout](models.md#routing-policy-and-admission-foundation).
+
+Opening Ask shows a placeholder in the shape of the chat. Opening a saved
+conversation shows a loading message until the answer is available. If opening
+fails, **Retry conversation** stays beside the explanation in the transcript.
 
 Full-page Ask keeps a separate conversation scroller for reading and **Latest reply**.
 Latest reply has its own reserved strip and never covers answer text or controls.
@@ -36,7 +44,7 @@ Embedded Ask keeps its existing layout. This reading behavior needs no API or da
 the [expanded-composer evidence](design/screenshots/ask-tools/README.md#reading-with-an-expanded-composer).
 
 Send explains blocked tool saves, missing source choices, attachments and conversation
-limits beside the composer. **Review attachments** returns to the owning file
+limits inside the message box. **Review attachments** returns to the owning file
 status/recovery controls rather than repeating its error. A retryable reading
 failure offers Retry or removal. Passive recovery does not open a phone keyboard.
 
@@ -46,6 +54,8 @@ Inline **Note**, **Document** and **Web** citations match their evidence rows.
 Note citations retain the cited revision; document rows open the exact extracted
 passage and page range. History leads with the title, followed by one preview line
 and notebook/date metadata; deletion stays a separate confirmed action.
+History shows placeholders while finding conversations. An unsuccessful lookup
+offers Retry; only a successful empty lookup reports zero conversations.
 
 **Copy answer** rechecks conversation access before copying plain answer text and
 cited source labels. It excludes evidence bodies, uncited sources, proposals and
