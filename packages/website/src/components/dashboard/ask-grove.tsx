@@ -58,6 +58,8 @@ import { SearchField } from "./ui/search-field";
 import { deferredFeature } from "./deferred-feature";
 import { useWorkspaceSearch } from "./workspace-search";
 import { AskComposer } from "./ask-composer";
+import { AskTranscriptOpening } from "./ask-opening";
+import { RecoveryState } from "@/components/recovery-state";
 import { AskCopyAnswer } from "./ask-copy-answer";
 import { documentLocation } from "@/lib/ask-answer";
 import { askEffortSchema, type AskEffort } from "@lib/shared/ask-effort";
@@ -842,6 +844,7 @@ export function AskGrove({
           : undefined,
       }
     : undefined;
+  const retryConversation = useRef<HTMLButtonElement>(null);
   const emptyChat =
     !loading &&
     (!conversationId || !!conversation) &&
@@ -1050,21 +1053,26 @@ export function AskGrove({
                   </section>
                 )
               ) : loading ? (
-                <p role="status">Opening conversation…</p>
+                <AskTranscriptOpening label="Opening conversation…" />
               ) : conversationId && !conversation ? (
-                <div className="ask-welcome">
-                  <h2>This conversation couldn’t open</h2>
-                  {error && <p role="alert">{error}</p>}
-                  <Button
-                    variant="secondary"
-                    onClick={() =>
-                      void openChat(conversationId, undefined, true)
-                    }
-                  >
-                    <RefreshCw size={14} aria-hidden="true" /> Retry
-                    conversation
-                  </Button>
-                </div>
+                <RecoveryState
+                  compact
+                  title="This conversation couldn’t open"
+                  description={error}
+                  icon={<MessageSquare size={18} />}
+                  actions={
+                    <Button
+                      ref={retryConversation}
+                      variant="secondary"
+                      onClick={() =>
+                        void openChat(conversationId, undefined, true)
+                      }
+                    >
+                      <RefreshCw size={14} aria-hidden="true" /> Retry
+                      conversation
+                    </Button>
+                  }
+                />
               ) : (
                 conversation?.turns.map((turn, index) => (
                   <section className="ask-turn" key={turn.id}>
@@ -1467,12 +1475,7 @@ export function AskGrove({
                               message: "Open this conversation before sending.",
                               action: {
                                 label: "Review conversation",
-                                run: () =>
-                                  conversationElement.current
-                                    ?.querySelector<HTMLButtonElement>(
-                                      ".ask-welcome button",
-                                    )
-                                    ?.focus(),
+                                run: () => retryConversation.current?.focus(),
                               },
                             }
                           : (conversation?.version ?? 0) >= 100
