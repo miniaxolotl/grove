@@ -109,6 +109,11 @@ SHA. Supersession or unavailable authority stops further writes; it does not und
 already accepted packages. This check is not an atomic lock on the remote branch
 or an in-flight npm request.
 
+The five packages share a 25-minute publication window. After npm accepts each
+tarball, Deploy waits for its exact integrity to appear before publishing the
+next package. A missing version can use the remaining window; conflicting
+bytes or a registry error stop publication immediately.
+
 A retry first compares every package with its exact expected bytes, reuses matching
 versions and publishes only missing ones. Lost acknowledgements require readback,
 not overwrites or changed bytes under an existing version. Dry-run and verify-only

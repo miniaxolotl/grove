@@ -33,26 +33,31 @@ test("every published artifact identifies the provenance repository", () => {
 
 test("registry readback tolerates propagation and fails closed on conflicts, provider errors and timeout", async () => {
   const artifact = { name: "package@1.2.0", integrity: "correct" };
-  let reads = 0,
-    waits = 0;
-  await waitForPublication(artifact, {
-    lookup: () => (++reads === 3 ? "correct" : null),
-    wait: async () => {
-      waits++;
+  let elapsed = 0;
+  const clock = {
+    now: () => elapsed,
+    wait: async (delay) => {
+      elapsed += delay;
     },
-    attempts: 3,
+  };
+  const deadline = 365_100;
+  await waitForPublication(artifact, deadline, {
+    ...clock,
+    lookup: () => (elapsed >= 360_000 ? "correct" : null),
   });
-  assert.equal(reads, 3);
-  assert.equal(waits, 2);
+  assert.equal(elapsed, 360_000);
   const failWait = async () => {
     assert.fail("must not retry conflicts or provider errors");
   };
   await assert.rejects(
-    waitForPublication(artifact, { lookup: () => "wrong", wait: failWait }),
+    waitForPublication(artifact, deadline, {
+      lookup: () => "wrong",
+      wait: failWait,
+    }),
     /differs/,
   );
   await assert.rejects(
-    waitForPublication(artifact, {
+    waitForPublication(artifact, deadline, {
       lookup: () => {
         throw new Error("unavailable");
       },
@@ -61,11 +66,11 @@ test("registry readback tolerates propagation and fails closed on conflicts, pro
     /unavailable/,
   );
   await assert.rejects(
-    waitForPublication(artifact, {
+    waitForPublication({ ...artifact, name: "sibling@1.2.0" }, deadline, {
+      ...clock,
       lookup: () => null,
-      wait: async () => {},
-      attempts: 2,
     }),
     /not visible/,
   );
+  assert.equal(elapsed, deadline);
 });
