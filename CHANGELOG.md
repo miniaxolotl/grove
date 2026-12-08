@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.8](https://github.com/miniaxolotl/grove/compare/v1.12.7...v1.12.8) (2026-12-08)
+
+
+### Bug Fixes
+
+* **cli:** use an available loopback port for browser sign-in ([#433](https://github.com/miniaxolotl/grove/issues/433)) ([aaf7dec](https://github.com/miniaxolotl/grove/commit/aaf7dec39d525ac52e0b1597689d3ec3091e00bc))
+
 ## [1.12.7](https://github.com/miniaxolotl/grove/compare/v1.12.6...v1.12.7) (2026-12-08)
 
 
