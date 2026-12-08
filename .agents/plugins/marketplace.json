@@ -9,7 +9,7 @@
       "source": {
         "source": "npm",
         "package": "@miniaxolotl/grove-codex-plugin",
-        "version": "1.12.6"
+        "version": "1.12.7"
       },
       "policy": {
         "installation": "AVAILABLE",
