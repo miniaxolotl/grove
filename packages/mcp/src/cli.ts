@@ -1,5 +1,7 @@
 #!/usr/bin/env node
-import { createServer, type ServerResponse } from "node:http";
+import { createServer, type Server, type ServerResponse } from "node:http";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
 import { readFile } from "node:fs/promises";
 import { parseArgs } from "node:util";
 import { auth } from "@modelcontextprotocol/sdk/client/auth.js";
@@ -53,6 +55,25 @@ let observedCommand: Properties["command"];
 let commandStarted = 0;
 let commandFailure: unknown;
 
+async function bindCallback(server: Server, preferredPort: number) {
+  const listen = async (port: number) => {
+    server.listen(port, "127.0.0.1");
+    await once(server, "listening");
+  };
+  try {
+    await listen(preferredPort).catch((error: NodeJS.ErrnoException) => {
+      if (error.code === "EADDRINUSE") return listen(0);
+      throw error;
+    });
+  } catch {
+    throw new GroveError(
+      "callback_busy",
+      "Could not open a local port for sign-in. Try again.",
+    );
+  }
+  return `http://127.0.0.1:${(server.address() as AddressInfo).port}/callback`;
+}
+
 async function login(
   origin: string,
   agent: AgentName,
@@ -89,7 +110,8 @@ async function login(
     claude: 34143,
     codex: 34144,
   }[agent];
-  const redirectUrl = `http://127.0.0.1:${callbackPort}/callback`;
+  const server = createServer();
+  const redirectUrl = await bindCallback(server, callbackPort);
   const provider = new BrowserOAuthProvider(
     {
       origin,
@@ -104,7 +126,7 @@ async function login(
       openBrowser(url, noBrowser);
     },
   );
-  const server = createServer((request, response) => {
+  server.on("request", (request, response) => {
     const url = new URL(request.url ?? "/", "http://127.0.0.1");
     response.setHeader("Content-Type", "text/plain");
     response.setHeader("Cache-Control", "no-store");
@@ -128,17 +150,6 @@ async function login(
     if (!options.afterLogin)
       response.end("Authorization received. Return to your terminal.");
     finish(result);
-  });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", () =>
-      reject(
-        new GroveError(
-          "callback_busy",
-          `Loopback callback port ${callbackPort} is unavailable`,
-        ),
-      ),
-    );
-    server.listen(callbackPort, "127.0.0.1", resolve);
   });
   // Mark an early callback rejection handled while discovery/registration is still running.
   void code.catch(() => {});
