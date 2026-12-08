@@ -83,9 +83,15 @@ try {
         integrity: digest,
       });
   }
+  // Share the registry propagation window across all pending packages.
+  const publicationDeadline = Date.now() + 25 * 60_000;
   for (const pkg of pending) {
     if (dryRun) process.stdout.write(`Would publish ${pkg.name}\n`);
     else {
+      if (Date.now() >= publicationDeadline)
+        throw new Error(
+          `Publication window expired before publishing ${pkg.name}`,
+        );
       assertCurrentRef(workflowContext());
       execFileSync(
         "npm",
@@ -99,7 +105,7 @@ try {
         ],
         { stdio: "inherit" },
       );
-      await waitForPublication(pkg);
+      await waitForPublication(pkg, publicationDeadline);
     }
   }
   if (verifyOnly) {
