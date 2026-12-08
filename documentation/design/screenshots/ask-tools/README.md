@@ -6,9 +6,25 @@
 | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
 | ![Three starter questions in the conversation above the message box](inline-starters-1440.webp) | ![Starter questions wrap above the message box on a phone](inline-starters-390.webp) |
 
-Chromium, synthetic dashboard, source `0929a66`, production CSS build
-`8DrSehH9q-jOTvoAnamSa`. Selecting a question focuses the unsent draft;
-clearing it restores the choices. The older captures below show earlier layouts.
+The message box sits at the bottom of the console, with effort, Tools and Send
+inside it. Selecting a question focuses the unsent draft; clearing it restores
+the choices.
+
+## Opening, waiting for a reply and recovery
+
+| Opening Ask                                                                           | Opening a saved conversation                                                      | Reply in progress                                                       |
+| ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| ![Phone shell with a compact header and an inert message box](route-opening-390.webp) | ![Desktop transcript placeholders above the disabled composer](opening-1440.webp) | ![Reply status and Check status above the next draft](pending-390.webp) |
+
+| Couldn't open                                                                | Ready after retry                                            | Looking up history                                                       |
+| ---------------------------------------------------------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| ![Error explanation and Retry conversation grouped together](error-390.webp) | ![Garden answer and bottom-aligned composer](ready-390.webp) | ![Finding conversations with placeholder rows](history-loading-390.webp) |
+
+Chromium dashboard fixture at `61e92f6`, production CSS build
+`ZeW9xPfVrXSHgordpeCqR`. Desktop is 1440×900; phone is 390×900 (390×844 for
+History). A held read, a failed response and a successful retry exercise the
+same chat panel. These are synthetic responses, not live-provider or physical
+keyboard tests. The captures below document earlier layouts.
 
 ## First question on a short phone
 
