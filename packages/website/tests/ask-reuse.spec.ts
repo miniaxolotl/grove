@@ -136,15 +136,31 @@ test("History explains a paused search and resumes after reconnecting", async ({
   await page.getByRole("button", { name: "History" }).click();
   const dialog = page.getByRole("dialog", { name: "Conversations" });
   const status = dialog.getByRole("status");
+  const search = dialog.getByRole("textbox", { name: "Find a conversation" });
   await expect(status).toHaveText("0 conversations");
   await context.setOffline(true);
-  await dialog.getByRole("textbox").fill("seedlings");
+  await search.fill("seedlings");
   await expect(status).toHaveText("Waiting for a connection…");
+  await expect(dialog.locator(".ask-history-skeleton")).toHaveCount(0);
   await expect(dialog.getByText("No matching conversations")).toHaveCount(0);
   await page.screenshot({ path: info.outputPath("history-offline.png") });
+  await search.press("Tab");
+  const clear = dialog.getByRole("button", {
+    name: "Clear conversation search",
+  });
+  await expect(clear).toBeFocused();
+  await clear.press("Enter");
+  await expect(search).toBeFocused();
+  await expect(status).toHaveText("Waiting for a connection…");
+  await expect(
+    dialog.getByText("Your conversations will appear here."),
+  ).toBeHidden();
+  await search.fill("seedlings");
+  await expect(status).toHaveText("Waiting for a connection…");
   await context.setOffline(false);
   await expect(status).toHaveText("0 conversations found");
   await expect(dialog.getByText("No matching conversations")).toBeVisible();
+  await expect(search).toBeFocused();
 });
 
 test("an empty Ask console shows the question field on a short phone", async ({
