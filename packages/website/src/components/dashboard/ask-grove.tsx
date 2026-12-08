@@ -1004,9 +1004,8 @@ export function AskGrove({
               )}
             <div
               className="ask-conversation"
-              hidden={emptyChat}
               ref={conversationElement}
-              tabIndex={0}
+              tabIndex={emptyChat ? -1 : 0}
               onScroll={(event) => {
                 const element = event.currentTarget;
                 const near =
@@ -1022,7 +1021,35 @@ export function AskGrove({
               aria-live="polite"
               aria-relevant="additions text"
             >
-              {loading ? (
+              {emptyChat ? (
+                !draft.trim() && (
+                  <section
+                    className="ask-question-ideas"
+                    aria-label="Try a question"
+                  >
+                    <h2>Try a question</h2>
+                    <div className="ask-suggestions">
+                      {[
+                        "Find my recent plans",
+                        "Research a topic for a note",
+                        "Organize my unfiled notes",
+                      ].map((question) => (
+                        <button
+                          key={question}
+                          type="button"
+                          onClick={() => {
+                            setDraft(question);
+                            setComposerFocus((request) => request + 1);
+                          }}
+                        >
+                          <span>{question}</span>
+                          <ArrowUpRight size={15} aria-hidden="true" />
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )
+              ) : loading ? (
                 <p role="status">Opening conversation…</p>
               ) : conversationId && !conversation ? (
                 <div className="ask-welcome">
@@ -1034,7 +1061,8 @@ export function AskGrove({
                       void openChat(conversationId, undefined, true)
                     }
                   >
-                    <RefreshCw size={14} aria-hidden="true" /> Retry conversation
+                    <RefreshCw size={14} aria-hidden="true" /> Retry
+                    conversation
                   </Button>
                 </div>
               ) : (
@@ -1586,33 +1614,6 @@ export function AskGrove({
                 />
               )}
             </AskDocuments>
-            {emptyChat && !draft.trim() && (
-              <section
-                className="ask-welcome ask-question-ideas"
-                aria-label="Try a question"
-              >
-                <h2>Try a question</h2>
-                <div className="ask-suggestions">
-                  {[
-                    "Find my recent plans",
-                    "Research a topic for a note",
-                    "Organize my unfiled notes",
-                  ].map((question) => (
-                    <button
-                      key={question}
-                      type="button"
-                      onClick={() => {
-                        setDraft(question);
-                        setComposerFocus((request) => request + 1);
-                      }}
-                    >
-                      <span>{question}</span>
-                      <ArrowUpRight size={15} aria-hidden="true" />
-                    </button>
-                  ))}
-                </div>
-              </section>
-            )}
           </>
         ) : (
           <div className="ask-search">

@@ -579,8 +579,15 @@ html:has(.grove-app) {
   min-height: 15rem;
   overscroll-behavior-y: auto;
 }
-.app-content > .ask-console[data-empty-chat] .ask-compose-area {
-  margin-top: clamp(8px, calc(30dvh - 145px), 124px);
+.ask-console[data-empty-chat] .ask-conversation {
+  display: flex;
+  flex-direction: column;
+  padding-block: 8px;
+}
+.app-content > .ask-console[data-empty-chat] .ask-conversation {
+  flex-basis: auto;
+  height: auto;
+  min-height: min-content;
 }
 .ask-reading-controls {
   display: flex;
@@ -2932,8 +2939,7 @@ html:has(.grove-app) {
   margin-top: 8px;
 }
 .ask-question-ideas {
-  width: calc(100% - 32px);
-  margin: 0 auto 16px;
+  margin-top: auto;
 }
 .ask-question-ideas h2 {
   font-size: 16px;

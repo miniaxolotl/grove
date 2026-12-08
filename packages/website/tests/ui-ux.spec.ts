@@ -20,7 +20,8 @@ for (const width of [1440, 768, 390, 320]) {
     await expect(
       page.getByRole("heading", { name: "What’s on your mind?" }),
     ).toHaveCount(0);
-    const example = page.getByRole("button", {
+    const conversation = page.getByRole("log", { name: "Conversation" });
+    const example = conversation.getByRole("button", {
       name: "Find my recent plans",
       exact: true,
     });
@@ -30,6 +31,13 @@ for (const width of [1440, 768, 390, 320]) {
       exact: true,
     });
     await expect(composer).toBeInViewport();
+    await expect(conversation.getByRole("button")).toHaveCount(3);
+    await expect(conversation.getByRole("button").last()).toBeInViewport({
+      ratio: 1,
+    });
+    await page.screenshot({
+      path: info.outputPath(`ask-starters-${width}.png`),
+    });
     await example.click();
     await expect(composer).toHaveValue("Find my recent plans");
     await expect(composer).toBeFocused();
@@ -40,6 +48,8 @@ for (const width of [1440, 768, 390, 320]) {
     await page.screenshot({
       path: info.outputPath(`ask-primary-${width}.png`),
     });
+    await composer.fill("");
+    await expect(example).toBeVisible();
   });
 }
 
