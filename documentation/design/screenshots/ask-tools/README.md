@@ -1,5 +1,12 @@
 # Ask Grove tools — visual verification
 
+## History while offline
+
+![Conversation History with “seedlings” in the search field and “Waiting for a connection…” below it](history-offline-390.webp)
+
+Chromium at 390×844 with a synthetic History fixture. The search starts while
+offline and returns zero matches after reconnection.
+
 ## Starter questions inside the conversation
 
 | Desktop (1440×900)                                                                              | Phone (390×900)                                                                      |

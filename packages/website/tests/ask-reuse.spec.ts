@@ -126,6 +126,27 @@ test("History distinguishes a loading list, failed lookup and confirmed empty li
   ).toBeVisible();
 });
 
+test("History explains a paused search and resumes after reconnecting", async ({
+  page,
+  context,
+}, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixture(page);
+  await page.goto(`${base}/app/ask`);
+  await page.getByRole("button", { name: "History" }).click();
+  const dialog = page.getByRole("dialog", { name: "Conversations" });
+  const status = dialog.getByRole("status");
+  await expect(status).toHaveText("0 conversations");
+  await context.setOffline(true);
+  await dialog.getByRole("textbox").fill("seedlings");
+  await expect(status).toHaveText("Waiting for a connection…");
+  await expect(dialog.getByText("No matching conversations")).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath("history-offline.png") });
+  await context.setOffline(false);
+  await expect(status).toHaveText("0 conversations found");
+  await expect(dialog.getByText("No matching conversations")).toBeVisible();
+});
+
 test("an empty Ask console shows the question field on a short phone", async ({
   page,
 }) => {

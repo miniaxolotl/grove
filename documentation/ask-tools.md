@@ -54,8 +54,10 @@ Inline **Note**, **Document** and **Web** citations match their evidence rows.
 Note citations retain the cited revision; document rows open the exact extracted
 passage and page range. History leads with the title, followed by one preview line
 and notebook/date metadata; deletion stays a separate confirmed action.
-History shows placeholders while finding conversations. An unsuccessful lookup
-offers Retry; only a successful empty lookup reports zero conversations.
+History shows placeholders while finding conversations. If the connection drops
+before a search starts, History says it is waiting and resumes the search on
+reconnection. An unsuccessful lookup offers Retry; only a successful empty
+lookup reports zero conversations.
 
 **Copy answer** rechecks conversation access before copying plain answer text and
 cited source labels. It excludes evidence bodies, uncited sources, proposals and

@@ -131,16 +131,20 @@ export function AskHistory({
             onChange={setInput}
           />
           <p className="ask-history-status" role="status">
-            {finding
-              ? "Finding conversations…"
-              : opening
-                ? "Opening conversation…"
-                : !history.data
-                  ? null
-                  : `${items.length}${history.hasNextPage ? "+" : ""} ${items.length === 1 ? "conversation" : "conversations"}${query ? " found" : ""}`}
-            {!query && !finding && !opening && !!items.length && (
-              <span>Most recent first</span>
-            )}
+            {!searching && history.isPaused
+              ? "Waiting for a connection…"
+              : finding
+                ? "Finding conversations…"
+                : opening
+                  ? "Opening conversation…"
+                  : !history.data
+                    ? null
+                    : `${items.length}${history.hasNextPage ? "+" : ""} ${items.length === 1 ? "conversation" : "conversations"}${query ? " found" : ""}`}
+            {!query &&
+              !finding &&
+              !history.isPaused &&
+              !opening &&
+              !!items.length && <span>Most recent first</span>}
           </p>
         </div>
         {openError && (
@@ -150,7 +154,7 @@ export function AskHistory({
         )}
         <div
           className="ask-history-results"
-          aria-busy={history.isFetching || searching}
+          aria-busy={finding || history.isFetching || history.isPaused}
         >
           {finding && (
             <div aria-hidden="true" className="ask-history-skeleton">
@@ -259,7 +263,7 @@ export function AskHistory({
               </p>
               <Button
                 variant="secondary"
-                disabled={history.isFetching}
+                disabled={history.isFetching || history.isPaused}
                 onClick={() =>
                   void (history.isFetchNextPageError
                     ? history.fetchNextPage()
@@ -274,7 +278,7 @@ export function AskHistory({
             <Button
               variant="secondary"
               className="ask-history-more"
-              disabled={history.isFetching}
+              disabled={history.isFetching || history.isPaused}
               onClick={() => void history.fetchNextPage()}
             >
               {history.isFetchingNextPage ? "Loading…" : "More conversations"}
