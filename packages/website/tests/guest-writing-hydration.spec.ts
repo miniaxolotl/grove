@@ -1,3 +1,4 @@
+import { expectWritingResult } from "./fixtures/guest-writing";
 import { expect, test } from "./telemetry-fixtures";
 
 test("checks a guest draft typed before the page becomes interactive", async ({
@@ -30,9 +31,7 @@ test("checks a guest draft typed before the page becomes interactive", async ({
   const check = page.getByRole("button", { name: "Check writing" });
   await expect(check).toBeEnabled();
   await check.click();
-  await expect(
-    page.getByRole("status").filter({ hasText: "No issues found." }),
-  ).toBeVisible();
+  await expectWritingResult(page, "No issues found.");
   await page.screenshot({
     path: info.outputPath("guest-writing-hydration.png"),
   });
