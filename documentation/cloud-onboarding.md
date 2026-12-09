@@ -82,6 +82,8 @@ and returns to the pending setup. Fresh `grove login` defaults to Cloud.
   a successful connection result. Install failure leaves approval reusable.
 - CLI approval waiting is bounded to ten minutes. `--no-browser` prints URLs; OAuth
   still needs the loopback callback on the CLI machine. It is not a device-code flow.
+  If the agent's usual callback port is busy, the CLI binds another port on
+  `127.0.0.1` and registers that exact callback URL before opening the browser.
 - Browser account creation/sign-in has a ten-minute callback window. Saved credentials
   are selected per agent and origin, including when Cloud and self-hosted editions
   are used on the same machine. Explicit URL/environment overrides take precedence.
@@ -118,7 +120,8 @@ Production rollout and package publication are separate from merging this featur
 The disposable PostgreSQL suite covers pending isolation, owner-only approval, project
 creation, replay, account isolation, cancellation, expiry, replacement, manual edits,
 revocation, API-key limits and narrowed-scope resume. Packed executables exercise
-PKCE/state validation, same-tab approval redirect, polling and credential reuse.
+PKCE/state validation with the usual callback port occupied, same-tab approval
+redirect, polling and credential reuse.
 Browser tests cover selected-agent commands, approval customization/retry, ended
 requests, wrong-account handling and desktop/mobile accessibility. See
 [verification commands](development/testing.md).
