@@ -93,7 +93,10 @@ pnpm test:website
 ```
 
 The Chromium suite uses two workers locally. GitHub Actions uses up to four
-workers on the existing runner. To compare contention locally, use
+for the website suite. The Website and Browser Extension jobs each allow 30 minutes
+for setup and tests. Even on a Playwright cache hit, the runner still installs
+Chromium's system dependencies from Ubuntu. If a job times out, check the download
+duration before diagnosing a slow test. To compare worker contention locally, use
 `pnpm --filter website exec playwright test --workers=4` against the same build.
 
 The telemetry identifiers above are synthetic; the suites intercept SDK traffic.
