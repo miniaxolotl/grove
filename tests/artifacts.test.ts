@@ -12,6 +12,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { execFile } from "node:child_process";
+import { once } from "node:events";
 import { promisify } from "node:util";
 import { createServer } from "node:http";
 import { createHash, randomUUID } from "node:crypto";
@@ -947,7 +948,7 @@ test("a running packed bridge picks up first login and an explicit origin switch
 });
 
 test(
-  "packed Cloud connect completes PKCE, redirects the same browser to approval and resumes saved credentials",
+  "packed Cloud connect completes PKCE with a busy callback port and resumes saved credentials",
   { timeout: 30000 },
   async () => {
     const home = await mkdtemp(join(directory, "connect-"));
@@ -963,6 +964,7 @@ test(
     let endpoint = "";
     let approved = false;
     let authorization: URL | undefined;
+    let registeredRedirect: string;
     let registrations = 0;
     let polls = 0;
     const attempt = () => ({
@@ -1006,8 +1008,10 @@ test(
         });
       if (url.pathname === "/register") {
         registrations++;
+        const metadata = JSON.parse(raw);
+        [registeredRedirect] = metadata.redirect_uris;
         return reply({
-          ...JSON.parse(raw),
+          ...metadata,
           client_id: "fixture-public-client",
         });
       }
@@ -1016,6 +1020,7 @@ test(
         assert.equal(url.searchParams.get("code_challenge_method"), "S256");
         assert.equal(url.searchParams.get("resource"), `${endpoint}/mcp`);
         const callback = new URL(url.searchParams.get("redirect_uri")!);
+        assert.equal(callback.href, registeredRedirect);
         callback.searchParams.set("code", "fixture-code");
         callback.searchParams.set("state", url.searchParams.get("state")!);
         response.writeHead(302, { Location: callback.href }).end();
@@ -1025,6 +1030,7 @@ test(
         const body = new URLSearchParams(raw);
         assert.equal(body.get("grant_type"), "authorization_code");
         assert.equal(body.get("code"), "fixture-code");
+        assert.equal(body.get("redirect_uri"), registeredRedirect);
         assert.equal(
           createHash("sha256")
             .update(body.get("code_verifier")!)
@@ -1135,12 +1141,24 @@ test(
         ]),
       };
     };
+    const occupied = createServer();
     try {
+      occupied.listen(34142, "127.0.0.1");
+      await once(occupied, "listening").catch(
+        (error: NodeJS.ErrnoException) => {
+          // The runner may already have allocated the preferred port.
+          if (error.code !== "EADDRINUSE") throw error;
+        },
+      );
       const first = launch();
       const url = await first.browserUrl;
       const consent = await fetch(url, { redirect: "manual" });
       const callback = consent.headers.get("location")!;
       const bad = new URL(callback);
+      assert.equal(bad.protocol, "http:");
+      assert.equal(bad.hostname, "127.0.0.1");
+      assert.equal(bad.pathname, "/callback");
+      if (occupied.listening) assert.notEqual(bad.port, "34142");
       bad.searchParams.set("state", "wrong");
       assert.equal((await fetch(bad)).status, 400);
       const continued = await fetch(callback, { redirect: "manual" });
@@ -1234,6 +1252,8 @@ test(
       );
     } finally {
       child?.kill();
+      if (occupied.listening)
+        await new Promise<void>((done) => occupied.close(() => done()));
       oauth.closeAllConnections();
       await new Promise<void>((done) => oauth.close(() => done()));
     }
