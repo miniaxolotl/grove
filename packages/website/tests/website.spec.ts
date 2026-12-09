@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { expectWritingResult } from "./fixtures/guest-writing";
 import { expect, test } from "./telemetry-fixtures";
 import { canonical, indexable } from "./site-fixture";
 
@@ -24,9 +25,7 @@ test("a guest can check writing without sending text or opening an account", asy
   const input = page.getByRole("textbox", { name: "Text to check" });
   await input.fill(text);
   await page.getByRole("button", { name: "Check writing" }).click();
-  await expect(
-    page.locator(".guest-writing-form > p[role='status']").last(),
-  ).toHaveText("2 issues found.", { timeout: 30000 });
+  await expectWritingResult(page, "2 issues found.");
   await expect(
     page
       .getByRole("list", { name: "Writing suggestions" })
