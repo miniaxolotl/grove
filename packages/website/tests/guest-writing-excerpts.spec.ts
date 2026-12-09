@@ -1,4 +1,13 @@
+import type { Page } from "@playwright/test";
 import { expect, test } from "./telemetry-fixtures";
+
+function expectWritingResult(page: Page, text: string) {
+  const form = page.locator(".guest-writing-form");
+  const status = form
+    .getByRole("status")
+    .and(form.getByText(text, { exact: true }));
+  return expect(status).toBeVisible({ timeout: 30_000 });
+}
 
 test("a warm guest worker stays manual and checks offline without sending prose", async ({
   page,
@@ -18,9 +27,7 @@ test("a warm guest worker stays manual and checks offline without sending prose"
   await input.fill("The notebook is ready.");
   expect(page.workers()).toHaveLength(0);
   await submit.click();
-  await expect(
-    page.getByText("No issues found.", { exact: true }),
-  ).toBeVisible();
+  await expectWritingResult(page, "No issues found.");
   await context.setOffline(true);
   try {
     await input.fill("Guest marker: the the notebok.");
@@ -28,6 +35,7 @@ test("a warm guest worker stays manual and checks offline without sending prose"
       page.getByRole("list", { name: "Writing suggestions" }),
     ).toHaveCount(0);
     await submit.click();
+    await expectWritingResult(page, "2 issues found.");
     await expect(
       page.getByRole("list", { name: "Writing suggestions" }),
     ).toContainText("notebok");
@@ -49,6 +57,7 @@ test("checks just the misspelled component of a technical note", async ({
     .getByRole("textbox", { name: "Text to check" })
     .fill("Watchlist: the serializer writes to a read-onyl datastore.");
   await page.getByRole("button", { name: "Check writing" }).click();
+  await expectWritingResult(page, "1 issue found.");
   await expect(
     page
       .getByRole("list", { name: "Writing suggestions" })
@@ -69,6 +78,7 @@ test("Watchlist is accepted while a nearby typo is still identified", async ({
     "Watchlist\nAdd this film to the watchlist. Share both watchlists with teh team.",
   );
   await page.getByRole("button", { name: "Check writing" }).click();
+  await expectWritingResult(page, "1 issue found.");
   const issues = page.getByRole("list", { name: "Writing suggestions" });
   await expect(issues.getByRole("listitem")).toHaveText([
     /“teh”\s+Possible spelling mistake\./,
@@ -91,13 +101,9 @@ for (const width of [320, 390, 1440]) {
     await input.fill("Please bring the the notebok.");
     await input.press("Tab");
     const submit = page.getByRole("button", { name: "Check writing" });
-    const status = page
-      .locator(".guest-writing-form > p[role='status']")
-      .last();
     await expect(submit).toBeFocused();
     await page.keyboard.press("Enter");
-    // Worker startup has the same bounded budget as the webapp writing checks.
-    await expect(status).toHaveText("2 issues found.", { timeout: 30000 });
+    await expectWritingResult(page, "2 issues found.");
     const issues = page
       .getByRole("list", { name: "Writing suggestions" })
       .getByRole("listitem");
@@ -113,9 +119,7 @@ for (const width of [320, 390, 1440]) {
     await input.fill(`Hello,world. Read  &<note> and ${long}.`);
     await expect(issues).toHaveCount(0);
     await submit.click();
-    // The long synthetic typo can outlast the default locator timeout under
-    // contention. Wait for the real check to finish before reviewing excerpts.
-    await expect(status).toHaveText("3 issues found.", { timeout: 30000 });
+    await expectWritingResult(page, "3 issues found.");
     await expect(
       issues.filter({ hasText: "Missing space before “world”" }),
     ).toContainText("Check spacing");
