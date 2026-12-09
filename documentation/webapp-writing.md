@@ -173,8 +173,14 @@ Options and keyboard dismissal, scrolling within short cards, selected text and
 the single-overlay handoff to review at 1440, 390 and 320px. The canonical
 WebKit qualification includes both writing and enhanced-writing journeys;
 `enhanced-writing.spec.ts` separately checks consent, bounded paragraphs,
-locale/range integrity and late replies. The guest checker and language settings
-retain their own regression suites.
+locale/range integrity and late replies. Language settings have a separate
+regression suite.
+
+`guest-writing-excerpts.spec.ts` waits for the guest form to report its result
+before inspecting suggestions. The first manual check loads the worker and can
+take longer than Playwright’s default five-second assertion timeout. The offline
+case disconnects only after that first result, then checks new text and verifies
+that no prose was sent.
 
 Use the [shared browser procedure](development/testing.md#website-and-browsers)
 against a built website. [Reviewed synthetic captures](design/screenshots/webapp-writing/README.md)
