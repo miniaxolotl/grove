@@ -1,13 +1,5 @@
-import type { Page } from "@playwright/test";
+import { expectWritingResult } from "./fixtures/guest-writing";
 import { expect, test } from "./telemetry-fixtures";
-
-function expectWritingResult(page: Page, text: string) {
-  const form = page.locator(".guest-writing-form");
-  const status = form
-    .getByRole("status")
-    .and(form.getByText(text, { exact: true }));
-  return expect(status).toBeVisible({ timeout: 30_000 });
-}
 
 test("a warm guest worker stays manual and checks offline without sending prose", async ({
   page,
