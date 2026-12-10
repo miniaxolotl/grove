@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.12.9](https://github.com/miniaxolotl/grove/compare/v1.12.8...v1.12.9) (2026-12-09)
+
+
+### Bug Fixes
+
+* **ci:** allow time for Chromium system dependencies ([#436](https://github.com/miniaxolotl/grove/issues/436)) ([4781a48](https://github.com/miniaxolotl/grove/commit/4781a48a8e43bd40e8624a2a9912e6a011fe1ca1))
+
 ## [1.12.8](https://github.com/miniaxolotl/grove/compare/v1.12.7...v1.12.8) (2026-12-08)
 
 
